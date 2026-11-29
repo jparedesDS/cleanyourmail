@@ -189,14 +189,22 @@ def unsubscribe_targets(header: str) -> list[dict]:
             if "?" in address:
                 address, query = address.split("?", 1)
             params = {}
+            # RFC 6068: `to=` fields add recipients; keep them all so the
+            # sender check sees every address that would be mailed.
+            recipients = [address.strip()] if address.strip() else []
             for part in query.split("&"):
                 if "=" in part:
                     key, value = part.split("=", 1)
+                    if key.lower() == "to":
+                        if value.strip():
+                            recipients.append(value.strip())
+                        continue
                     params[key.lower()] = _urldecode(value)
-            if "@" in address:
+            address = ",".join(recipients)
+            if "@" in address or "%40" in address.lower():
                 out.append({
                     "scheme": "mailto",
-                    "address": address.strip(),
+                    "address": address,
                     "subject": params.get("subject") or "unsubscribe",
                     "body": params.get("body") or "unsubscribe",
                     "raw": target,

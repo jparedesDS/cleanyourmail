@@ -88,6 +88,15 @@ class MailParseTest(unittest.TestCase):
         self.assertEqual(targets[1]["scheme"], "https")
         self.assertEqual(targets[1]["url"], "https://example.com/u/1")
 
+    def test_unsubscribe_targets_merge_query_to_fields(self):
+        targets = unsubscribe_targets(
+            "<mailto:u@example.com?to=a@example.com,b@example.com&TO=c%40example.com>")
+        # Kept percent-encoded; unsub.mailto_recipients decodes once and checks each.
+        self.assertEqual(targets[0]["address"],
+                         "u@example.com,a@example.com,b@example.com,c%40example.com")
+        only_query = unsubscribe_targets("<mailto:?to=u@example.com>")
+        self.assertEqual(only_query[0]["address"], "u@example.com")
+
     def test_choose_unsubscribe(self):
         options = UnsubscribeOptions(one_click=True, mailto=True, http_get=False)
         chosen = choose_unsubscribe(

@@ -353,5 +353,89 @@ class UnsubTest(unittest.TestCase):
         self.assertEqual(slept, [2])
 
 
+class _RecordingSMTP:
+    sent: list = []
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def starttls(self, context):
+        pass
+
+    def login(self, email, secret):
+        pass
+
+    def send_message(self, message):
+        _RecordingSMTP.sent.append(message)
+
+
+class MailtoRecipientsTest(unittest.TestCase):
+    """A5-01: every mailto recipient must pass the sender-domain check."""
+
+    def setUp(self):
+        _RecordingSMTP.sent = []
+        self.account = Account(email="me@example.com", smtp_host="smtp.example.com",
+                               smtp_port=587, smtp_ssl=False, smtp_starttls=True)
+
+    def perform(self, address):
+        with patch("unsub.smtplib.SMTP", _RecordingSMTP):
+            return perform(self.account, "secret", {
+                "mode": "mailto", "address": address, "sender": "deals@shop.example",
+            }, UnsubscribeOptions())
+
+    def test_unrelated_first_recipient_is_manual(self):
+        result = self.perform("someone@unrelated.example,unsub@shop.example")
+        self.assertEqual(result.status, "manual")
+        self.assertEqual(_RecordingSMTP.sent, [])
+
+    def test_unrelated_last_recipient_is_manual(self):
+        result = self.perform("unsub@shop.example, someone@unrelated.example")
+        self.assertEqual(result.status, "manual")
+        self.assertEqual(_RecordingSMTP.sent, [])
+
+    def test_percent_encoded_comma_is_checked(self):
+        result = self.perform("someone%40unrelated.example%2Cunsub@shop.example")
+        self.assertEqual(result.status, "manual")
+        self.assertEqual(_RecordingSMTP.sent, [])
+
+    def test_malformed_recipient_is_manual(self):
+        for address in ("unsub@shop.example,", "Bob <unsub@shop.example>",
+                        "unsub@shop.example;x@unrelated.example", ""):
+            with self.subTest(address=address):
+                self.assertEqual(self.perform(address).status, "manual")
+        self.assertEqual(_RecordingSMTP.sent, [])
+
+    def test_all_allowed_recipients_are_mailed(self):
+        result = self.perform("unsub@shop.example,bounce@mail.shop.example")
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(len(_RecordingSMTP.sent), 1)
+        to = [str(item.addr_spec) for item in _RecordingSMTP.sent[0]["To"].addresses]
+        self.assertEqual(to, ["unsub@shop.example", "bounce@mail.shop.example"])
+
+    def test_query_to_field_from_header_is_checked(self):
+        from mailparse import choose_unsubscribe
+        chosen = choose_unsubscribe(
+            "<mailto:unsub@shop.example?to=someone@unrelated.example&subject=stop>", "",
+            UnsubscribeOptions())
+        self.assertEqual(chosen["mode"], "mailto")
+        self.assertIn("someone@unrelated.example", chosen["address"])
+        self.assertEqual(self.perform(chosen["address"]).status, "manual")
+        self.assertEqual(_RecordingSMTP.sent, [])
+
+    def test_mailto_unsubscribe_refuses_malformed_address(self):
+        with patch("unsub.smtplib.SMTP", _RecordingSMTP):
+            result = mailto_unsubscribe(self.account, "secret", "a@shop.example,,b",
+                                        "unsubscribe", "unsubscribe")
+        self.assertEqual(result.status, "manual")
+        self.assertEqual(_RecordingSMTP.sent, [])
+
+
+
 if __name__ == "__main__":
     unittest.main()

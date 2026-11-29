@@ -191,9 +191,16 @@ def perform(account: Account, secret: str, chosen: dict, options,
                                 timeout=int(options.timeout_seconds), pinned_ip=pinned_ip)
     if mode == "mailto":
         address = chosen.get("address") or ""
-        if not _mailto_allowed(address, chosen.get("sender") or account.email):
+        recipients = mailto_recipients(address)
+        if not recipients:
             return UnsubResult("manual", "mailto", address,
-                               note="mailto domain is unrelated to the sender; open it manually",
+                               note="mailto address could not be parsed; open it manually",
+                               manual_url="mailto:" + address)
+        sender = chosen.get("sender") or account.email
+        if not all(_mailto_allowed(item, sender) for item in recipients):
+            return UnsubResult("manual", "mailto", address,
+                               note="a mailto recipient is unrelated to the sender; "
+                                    "open it manually",
                                manual_url="mailto:" + address)
         if dry_run:
             return UnsubResult("skipped", "mailto", address, note="dry run")
@@ -205,6 +212,21 @@ def perform(account: Account, secret: str, chosen: dict, options,
                        note=chosen.get("reason") or "manual confirmation required",
                        manual_url=chosen.get("url") or (
                            "mailto:" + chosen["address"] if chosen.get("address") else None))
+
+
+_ADDR_SPEC = re.compile(r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]+@[A-Za-z0-9.-]+")
+
+
+def mailto_recipients(address: str) -> list[str]:
+    """Every recipient of a mailto path (comma-separated, percent-decoded).
+
+    Returns [] if any part is not a bare addr-spec, so a caller can never mail
+    a subset of what the header asked for.
+    """
+    parts = [part.strip() for part in urllib.parse.unquote(address or "").split(",")]
+    if not parts or not all(_ADDR_SPEC.fullmatch(part) for part in parts):
+        return []
+    return parts
 
 
 def _mailto_allowed(address: str, sender: str) -> bool:
@@ -288,11 +310,16 @@ def mailto_unsubscribe(account: Account, secret: str, address: str, subject: str
     if not account.smtp_host:
         return UnsubResult("manual", "mailto", address,
                            note="no SMTP host configured", manual_url="mailto:" + address)
+    recipients = mailto_recipients(address)
+    if not recipients:
+        return UnsubResult("manual", "mailto", address,
+                           note="mailto address could not be parsed; open it manually",
+                           manual_url="mailto:" + address)
     subject = _clean_header(subject) or "unsubscribe"
     body = _clean_body(body) or "unsubscribe"
     message = EmailMessage()
     message["From"] = account.email
-    message["To"] = _clean_header(address)
+    message["To"] = ", ".join(recipients)
     message["Subject"] = subject
     message["Auto-Submitted"] = "auto-generated"
     message.set_content(body)
