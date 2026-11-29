@@ -124,6 +124,11 @@ class CliTest(unittest.TestCase):
         self.assertEqual(raised.exception.code, 2)
         self.assertFalse(path.exists())
 
+    def test_init_rejects_unknown_lang(self):
+        with self.assertRaises(SystemExit) as raised:
+            run_cli("init", "--config", str(self.temp / "fr.toml"), "--lang", "fr")
+        self.assertEqual(raised.exception.code, 2)
+
     def test_doctor(self):
         code, out, err = self.cli("doctor", "--json")
         self.assertEqual(code, 0, err)

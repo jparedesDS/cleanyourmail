@@ -66,6 +66,19 @@ class ConfigTest(unittest.TestCase):
         self.assertIn("imap_ssl = false", text)
         self.assertIn("imap_starttls = true", text)
 
+    def test_template_tls_mode_picks_port(self):
+        text = init_template("me@gmail.com", security="starttls")
+        self.assertIn("imap_port = 143", text)
+        self.assertIn("imap_starttls = true", text)
+        text = init_template("me@gmail.com", security="ssl")
+        self.assertIn("imap_port = 993", text)
+        self.assertIn("imap_ssl = true", text)
+        text = init_template("me@proton.me", security="starttls")
+        self.assertIn("imap_port = 1143", text)
+        self.assertIn("imap_starttls = true", text)
+        text = init_template("me@gmail.com", security="starttls", port=1999)
+        self.assertIn("imap_port = 1999", text)
+
     def test_provider_defaults(self):
         with TempDir() as temp:
             path = write_config(temp, '[account]\nemail = "me@gmail.com"\n')

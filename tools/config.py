@@ -619,7 +619,7 @@ def init_template(email: str = "you@example.com", host: str = "imap.example.com"
         ssl = True
     elif security == "starttls":
         ssl = False
-    if port is None and security is not None and not (preset and host == preset[0]):
+    if port is None and security is not None and _preset_port in (993, 143):
         port = 143 if security == "starttls" else 993
     port = port if port is not None else _preset_port
     note = provider_note(email, host)
