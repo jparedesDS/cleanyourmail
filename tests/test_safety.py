@@ -162,6 +162,64 @@ class SafetyTest(unittest.TestCase):
                 self.assertFalse(result.protected)
                 self.assertNotEqual(result.category, "transactional")
 
+    # Audit A3-01: transactional, security, banking, medical, government and travel mail that
+    # carries List-Unsubscribe (many ESPs add it) and has no advertising cue.
+    IMPORTANT_LISTED = (
+        "Your package is out for delivery", "Your package has been delivered",
+        "Tu paquete está en camino", "Su envío ha sido entregado", "Aviso de entrega de tu paquete",
+        "Delivery update: your parcel is arriving today", "Your bill is ready",
+        "Tu factura ya está disponible", "Payment due tomorrow",
+        "Your subscription has been renewed", "Tu suscripción se ha renovado", "Cargo en tu tarjeta",
+        "Movimiento en tu cuenta", "Transferencia recibida", "Bizum recibido",
+        "Confirm your email address", "Verify your email", "Confirma tu dirección de correo",
+        "Action required: verify your identity", "Your Uber receipt", "Tu billete de tren",
+        "Check in now for your flight", "Your trip to Madrid", "Your rental confirmation",
+        "Your appointment tomorrow", "Recordatorio: tu cita es mañana",
+        "Your lab results are ready", "Resultados de tus análisis", "Your tax return",
+        "Declaración de la renta", "Unusual sign-in activity",
+        "Inicio de sesión desde un nuevo dispositivo", "New login to your account",
+        "Your password was changed", "Se ha cambiado tu contraseña",
+        "Your account has been locked", "Tu cuenta ha sido bloqueada",
+        "Your refund has been processed", "Hemos recibido tu pago", "Your payment was successful",
+        "Your order is on its way", "Tu pedido está en camino", "Order confirmation",
+        "Gracias por tu compra", "Thanks for your purchase", "Your Amazon.es order has shipped",
+    )
+
+    def test_important_mail_with_list_unsubscribe_stays_protected(self):
+        self.assertEqual(len(self.IMPORTANT_LISTED), 46)
+        for subject in self.IMPORTANT_LISTED:
+            with self.subTest(subject=subject):
+                result = classify(headers("noreply@service.example", subject,
+                                          list_unsub="<https://service.example/u>"))
+                self.assertTrue(result.protected)
+                self.assertNotIn(result.category, {"newsletter", "promotion"})
+
+    def test_bank_and_payment_notices_with_an_amount_stay_protected(self):
+        # A currency amount is a marketing cue, but bank notices quote amounts too.
+        for subject in ("Cargo de 49,99 € en tu tarjeta", "You were charged $9.99",
+                        "Transferencia recibida de 200 €", "Bizum recibido: 20 €",
+                        "Your payment of $25.00 was successful", "Hemos recibido tu pago de 30 €",
+                        "Your bill of €45 is ready", "Movimiento de 120 € en tu cuenta",
+                        "Payment due tomorrow: $80", "Your subscription renews at 9,99 €",
+                        "Tu cuenta ha sido bloqueada: 3 intentos", "Account suspended: $0 balance"):
+            with self.subTest(subject=subject):
+                result = classify(headers("noreply@bank.example", subject,
+                                          list_unsub="<https://bank.example/u>"))
+                self.assertTrue(result.protected)
+                self.assertNotIn(result.category, {"newsletter", "promotion"})
+
+    def test_new_strong_words_protect_direct_and_cue_less_listed_mail(self):
+        subjects = ("Transferencia enviada", "Transfer completed", "Cargo de 12,30 en tu cuenta",
+                    "You were charged", "Charge pending", "Nuevo movimiento",
+                    "New transaction", "Usuario bloqueado", "Acceso bloqueado",
+                    "Account locked", "Service suspended", "Línea suspendida",
+                    "Resultados disponibles", "Your test results", "Devolución aprobada",
+                    "Tax return filed", "Out for delivery", "Tu paquete está en reparto")
+        for subject in subjects:
+            for extra in ({}, {"list_unsub": "<https://x.example/u>"}):
+                with self.subTest(subject=subject, listed=bool(extra)):
+                    self.assertTrue(classify(headers(subject=subject, **extra)).protected)
+
     def test_commerce_words_still_protect_direct_mail(self):
         for subject in ("Tu pedido llega mañana", "Cita con el dentista"):
             with self.subTest(subject=subject):

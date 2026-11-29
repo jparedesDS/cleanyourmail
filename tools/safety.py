@@ -15,12 +15,20 @@ STRONG_SUBJECT = re.compile(
     r"sign[- ]?in|login|statement|invoice|receipt|payment|paid|refund|tax|payroll|"
     r"payslip|bank|card|loan|mortgage|insurance|policy|claim|appointment|prescription|medical|"
     r"lab result|visa|passport|boarding|flight|booking|reservation|itinerary|order|shipment|"
-    r"delivery|contract|legal|court|government|immigration|social security|tuition|rent|utility)\b|"
+    r"delivery|contract|legal|court|government|immigration|social security|tuition|rent|utility|"
+    r"transfer|transfers|transferred|charge|charges|charged|transaction|transactions|locked|"
+    r"suspended|(?:lab|test) results?|tax return|out for delivery|delivered|bill|billing|"
+    r"renewed|renewal|rental|tickets?|(?:your|the) (?:trip|purchase)|"
+    r"confirm (?:your )?e-?mail(?: address)?)\b|"
     r"\b(?:c[oó]digo|contrase[nñ]a|extracto|factura|recibo|"
     r"pago|pagado|reembolso|impuesto|n[oó]mina|banco|tarjeta|pr[eé]stamo|hipoteca|seguro|p[oó]liza|"
     r"reclamaci[oó]n|cita|receta|m[eé]dico|resultado|visado|pasaporte|embarque|vuelo|reserva|"
     r"itinerario|pedido|env[ií]o|entrega|contrato|legal|juzgado|gobierno|inmigraci[oó]n|"
-    r"matr[ií]cula|alquiler|luz|agua|gas)\b)",
+    r"matr[ií]cula|alquiler|luz|agua|gas|transferencias?|bizum|cargos?|movimientos?|"
+    r"bloquead[oa]s?|suspendid[oa]s?|resultados|devoluci[oó]n|devoluciones|en reparto|"
+    r"en camino|entregad[oa]s?|renovad[oa]s?|renovaci[oó]n|billetes?|"
+    r"(?:tu|su) (?:viaje|compra)|declaraci[oó]n de (?:la )?renta|"
+    r"confirma (?:tu|su) (?:direcci[oó]n de )?(?:correo|e-?mail))\b)",
     re.IGNORECASE,
 )
 
@@ -59,7 +67,18 @@ BULK_SAFE_SUBJECT = re.compile(
     r"payment (?:\w+\s+){0,2}(?:received|confirmation|failed|declined|pending)|"
     r"boarding pass|security alert|security code|"
     r"verification code|one[- ]time code|password reset|sign[- ]in attempt|policy renewal|"
-    r"e-?tickets?|check[- ]in\s+(?:\w+\s+){0,2}open)\b|"
+    r"e-?tickets?|check[- ]in\s+(?:\w+\s+){0,2}open|"
+    # Bank and payment events: they quote amounts, which also count as a marketing cue.
+    r"charged|transfer (?:received|sent|completed|confirmed)|new transaction|"
+    r"payment\s+(?:\S+\s+){0,3}(?:successful|processed|due|received|failed|declined)|"
+    r"bill\s+(?:\S+\s+){0,3}(?:is ready|is due|due|available)|"
+    r"subscription (?:has been |was |will be )?renew(?:ed|s)|"
+    r"(?:account|card) (?:\w+\s+){0,2}(?:locked|suspended)|(?:has been|was) (?:locked|suspended))\b|"
+    r"\b(?:cargo (?:de|en|por)|transferencia (?:recibida|enviada|realizada|emitida|programada)|"
+    r"bizum (?:recibido|enviado)|movimiento (?:de [\d.,]+|en (?:tu|su) cuenta)|nuevo movimiento|"
+    r"(?:hemos recibido|recibimos) (?:tu|su) pago|"
+    r"(?:cuenta|tarjeta) (?:\w+\s+){0,3}(?:bloqueada|suspendida)|"
+    r"ha sido (?:bloquead[oa]|suspendid[oa]))\b|"
     r"\b(?:contrase[nñ]a|factura|facturaci[oó]n|recibo|extracto|reembolso|n[oó]mina|"
     r"pasaporte|visado|embarque|receta|juzgado|inmigraci[oó]n|"
     r"pedido\s+(?:\S+\s+){0,4}(?:enviado|entregado|confirmado|en camino)|"
@@ -96,6 +115,36 @@ SECURITY_PROMO = re.compile(
     r"coupons?)\b", re.IGNORECASE)
 
 
+# Advertising cues. In List-Unsubscribe mail, single commerce and generic words (order, envío,
+# tarjeta, cuenta...) stop protecting only when the subject also carries one of these.
+# Without a cue, List-Unsubscribe mail keeps the direct-mail rules (audit A3-01).
+_AMOUNT = r"(?:[€$£]\s?\d|\d(?:[.,]\d+)?\s?(?:[€$£]|eur\b|usd\b|euros?\b)|\b(?:eur|usd)\s?\d)"
+MARKETING_CUE = re.compile(
+    r"\d+\s?%|" + _AMOUNT + r"|"
+    r"\b(?:gratis|free|descuentos?|discounts?|ofertas?|offers?|deals?|ahorra|ahorro|save|"
+    r"savings|rebajas|sales?|gana|win|regalos?|gifts?|cup[oó]n(?:es)?|coupons?|promo\w*|"
+    r"black friday|cyber monday|novedades|new arrivals|new collection|nueva colecci[oó]n|"
+    r"solo hoy|today only|[uú]ltimos d[ií]as|[uú]ltimo d[ií]a|last chance|last day)\b|"
+    r"\d\s?(?:%\s?)?off\b|"
+    # "hasta 50", "up to 3 offers"; not "up to 3 days" (a delivery window, not a price).
+    r"\b(?:hasta|up to)\s+(?:un\s+|el\s+|a\s+)?-?\d+(?![\d.,]*\s*(?:d[ií]as?|days?|horas?|"
+    r"hours?|h\b|semanas?|weeks?|minutos?|minutes?|min\b|business days|laborables))|"
+    r"\b(?:desde|from)\s+" + _AMOUNT + r"|"
+    r"\bexclusiv[eoa]s?\s+(?:\w+\s+){0,2}(?:offers?|ofertas?)\b",
+    re.IGNORECASE,
+)
+
+
+def direct_hits(subject: str) -> list[str]:
+    """Words that protect direct mail, and List-Unsubscribe mail without an advertising cue."""
+    hits = security_hits(subject)
+    for pattern in (STRONG_SUBJECT, TRANSACTIONAL, WEAK_SUBJECT):
+        match = pattern.search(subject)
+        if match:
+            hits.append(match.group(0))
+    return hits
+
+
 def security_hits(subject: str) -> list[str]:
     hits = SECURITY_SUBJECT.findall(subject)
     if not hits and not SECURITY_PROMO.search(subject):
@@ -130,6 +179,8 @@ def transactional_hits(subject: str, listed: bool) -> list[str]:
     if not listed:
         return TRANSACTIONAL.findall(subject)
     hits = security_hits(subject) + BULK_SAFE_SUBJECT.findall(subject)
+    if not MARKETING_CUE.search(subject):
+        hits += direct_hits(subject)
     code = CODE_WORD.search(subject)
     if not hits and code and CODE_NUMBER.search(subject) and not PROMO_WORD.search(subject):
         hits = [code.group(0)]
@@ -202,13 +253,8 @@ def protect_verdict(headers: ParsedHeaders, protect_domains: list[str] | None = 
     if reason:
         return Verdict(True, reason)
     subject = clean_subject(headers.subject)
-    if is_listed(headers):
-        hits = transactional_hits(subject, True)
-        word = hits[0] if hits else None
-    else:
-        match = (STRONG_SUBJECT.search(subject) or TRANSACTIONAL.search(subject)
-                 or WEAK_SUBJECT.search(subject))
-        word = match.group(0) if match else None
+    hits = transactional_hits(subject, True) if is_listed(headers) else direct_hits(subject)
+    word = hits[0] if hits else None
     if word:
         return Verdict(True, f"subject looks transactional ({word.lower()!r})")
     return Verdict(False, None)
