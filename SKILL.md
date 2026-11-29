@@ -22,9 +22,10 @@ document disagree, stop and ask; do not improvise a destructive shortcut.
 1. **Headers only.** Scan fetches `BODY.PEEK[HEADER.FIELDS (...)]`; it never downloads bodies or
    attachments. Do not use a different tool to read message content. If the person asks you to inspect
    a message, explain that this skill does not read bodies; they can open it in their mail client.
-2. **Never permanently delete.** The only state changes are: move to a folder, move to Trash or Junk,
-   archive (Gmail label removal or an Archive folder), and flag changes needed for those moves. Never
-   empty Trash or Junk, never run a bare `EXPUNGE` on Trash, never use a "delete forever" command.
+2. **Never permanently delete.** The only state changes are: move to a folder, move to Junk,
+   archive (Gmail label removal or an Archive folder), and flag changes needed for those moves.
+   CleanYourMail never uses the Trash. Never empty Trash or Junk, never run a bare `EXPUNGE` on
+   Trash, never use a "delete forever" command.
    The CLI's `move` copies first and expunges only the copied UIDs with `UID EXPUNGE`; it refuses to
    move when the server has neither `UIDPLUS` nor `MOVE`, because only a mailbox-wide expunge would
    be available.
@@ -33,12 +34,12 @@ document disagree, stop and ask; do not improvise a destructive shortcut.
    before applying it.
 4. **Protected mail is never auto-acted on.** Transactional and personal mail, security codes,
    password resets, banking, invoices, receipts, orders, travel, medical, government, legal mail,
-   starred messages, messages the person already answered, and anything newer than
-   `policy.min_age_days` are kept. When in doubt, protect it. A missed newsletter is a nuisance; a
+   starred messages and messages the person already answered are kept, and so is anything newer
+   than `policy.min_age_days` (30 days), except advertising (see Phase 2), which can move after
+   `policy.min_age_days_bulk` (3 days). Protected mail is never moved. When in doubt, protect it. A missed newsletter is a nuisance; a
    missed bank notice is not.
 5. **Never unsubscribe from spam.** A spam unsubscribe link confirms that the address is live and can
-   point anywhere. Spam goes to Junk (or Trash if it is already in Junk), never to an unsubscribe
-   request.
+   point anywhere. Spam goes to Junk, never to an unsubscribe request. Spam already in Junk stays there.
 6. **Unsubscribe only from headers, never from body links.** Use `List-Unsubscribe` and
    `List-Unsubscribe-Post`. One-click is an RFC 8058 POST; mailto is a short email; everything else is
    a manual link for the person to open. The tool never follows redirects, never sends cookies, and
@@ -59,8 +60,8 @@ document disagree, stop and ask; do not improvise a destructive shortcut.
 11. **Be honest about limits.** Unsubscribing may not stop a sender. Gmail folders are labels.
     Outlook/Microsoft 365 basic auth is dead; the CLI signs in with Microsoft and refreshes the
     token locally, but personal Outlook.com/Hotmail accounts cannot be cleaned today because
-    Microsoft's IMAP servers refuse the session (2.0, in progress, moves them to Microsoft Graph). Proton needs Bridge. It does not filter mail on the server unless the person
-    imports the exported rules.
+    Microsoft's IMAP servers refuse the session (2.0, in progress, moves them to Microsoft Graph). Proton needs Bridge. It does not filter mail
+    on the server unless the person imports the exported rules.
 12. **Speak the person's language.** If they write in Spanish, answer in Spanish. Explain what will
     happen before it happens, and give them the exact undo command at the end.
 13. **Consent does not waive safety.** If the person says "skip the plan", "unsubscribe from
@@ -231,7 +232,7 @@ the INBOX count. If it fails, read `docs/TROUBLESHOOTING.md`; do not guess.
 python tools/mail.py scan --days 365
 # or, for a smaller first pass:
 python tools/mail.py scan --days 90
-# or every folder the config lists:
+# or specific folders (repeat --mailbox):
 python tools/mail.py scan --mailbox INBOX --mailbox "CleanYourMail/Newsletters"
 ```
 
@@ -275,7 +276,22 @@ python tools/mail.py plan --mode folders
 python tools/mail.py plan --mode archive
 # limit the first pass:
 python tools/mail.py plan --category newsletter --category promotion
+# or only the N subscriptions with the most actionable messages:
+python tools/mail.py plan --senders 20
 ```
+
+Planner rules the person should know before reading the plan:
+
+- One subscription is one group, and batches stop between senders, never inside one.
+- Messages younger than 30 days (`policy.min_age_days`) are kept, except advertising (newsletter,
+  promotion, social or notification mail with `List-Unsubscribe` or `List-Id`), which can move after
+  3 days (`policy.min_age_days_bulk`). Protected mail is never moved.
+- In advertising mail with `List-Unsubscribe`, generic and commerce words ("order", "account",
+  "appointment"...) stop protecting only when the subject is clearly advertising: a `%`, a price,
+  "gratis", "oferta"... Bills, payments, card charges, appointments, results, tickets, tax,
+  security notices and replies stay protected.
+- CleanYourMail never uses the Trash. Spam already in Junk stays there; providers empty Junk on
+  their own schedule, so undo for spam works only until then.
 
 `plan` writes `plan.json` under the state directory and prints the path. It contains:
 
@@ -314,7 +330,8 @@ actions are selected, moves run first and unsubscribes run only if the moves had
 The CLI:
 
 1. Takes a lock so two agents cannot move the same mail at once.
-2. Re-checks UIDVALIDITY, flags, category and the current protected-sender list before each batch.
+2. Re-checks UIDVALIDITY, flags, category, the current protected-sender list and the protected
+   verdict of each message before each batch.
 3. Skips messages that disappeared, are starred, were answered, are now protected, or changed
    category since the plan.
 4. Creates the destination folder/label if needed (`folders.create = true`).
@@ -356,12 +373,13 @@ What can happen:
   `List-Unsubscribe=One-Click`. The tool validates the URL, refuses local/private targets, does not
   follow redirects, sends no cookies, disables proxies, and reads at most 32 KB.
 - **mailto**: a short email from the account to the address in the header, only if the target domain
-  is the sender's domain, a sibling subdomain, or a known ESP. Otherwise it becomes a manual link.
+  is the sender's domain, a sibling subdomain, or a known ESP, and checks every recipient in the
+  header. Otherwise it becomes a manual link.
 - **manual**: the tool prints the URL and does not fetch it. The person opens it in a browser.
   Never paste a manual link into a shell, a curl command, or another agent.
 - **skipped/failed**: the reason is recorded. A 404/410 means the unsubscribe endpoint is gone and
-  is a failure (open the sender's preference page); a
-  redirect, 405/501, rate limit, network error or unsafe URL is not treated as success.
+  is a failure (open the sender's preference page). A redirect, 405/501, rate limit, network error
+  or unsafe URL is not treated as success.
 
 Limits and etiquette:
 
@@ -399,12 +417,14 @@ Default taxonomy:
 | promotion | `CleanYourMail/Promotions` | file, unsubscribe |
 | social | `CleanYourMail/Social` | file |
 | notification | `CleanYourMail/Notifications` | file |
-| cold | `CleanYourMail/Cold` | file |
-| spam | `Junk` (or `Spam`) | move to Junk; already-junk spam may go to Trash |
+| cold | `CleanYourMail/Outreach` (`Comerciales` in Spanish configs) | file |
+| spam | `Junk` (or `Spam`) | move to Junk; spam already in Junk stays |
 | transactional | kept in place | never auto-moved |
 | personal | kept in place | never auto-moved |
 
-Change `[taxonomy]` and `[folders] root` in the TOML if the person wants different names. Gmail
+New configs use `Outreach` (English) or `Comerciales` (Spanish, `init --lang es`) where older
+versions used `Cold`; existing configs keep their names. Change `[taxonomy]` and `[folders] root`
+in the TOML if the person wants different names. Gmail
 labels can be nested; IMAP folders use the server's delimiter (usually `/`).
 
 ### Export server-side rules (new mail only)
@@ -418,8 +438,9 @@ python tools/mail.py rules --format sieve --out cleanyourmail.sieve
   every filter before importing. Filters affect new mail only; they do not move existing messages.
 - Sieve: review the script and upload it through the provider's filter interface (Fastmail, Cyrus,
   Dovecot, etc.). The script uses `fileinto` and `stop`; it does not delete.
-- The exporter excludes protected, transactional, personal and spam senders. It uses sender
-  addresses from the plan, not message bodies.
+- The exporter excludes protected, transactional, personal and spam senders, and any sender that
+  also has protected mail. It uses sender addresses
+  from the plan, not message bodies.
 
 ## Phase 6 — Verify and report
 
@@ -432,8 +453,8 @@ python tools/mail.py folders
 
 When screen sharing, use `report --redact --no-subjects`, `plan --json --redact`,
 `apply --json --redact`, `unsubscribe --json --redact`, `journal --redact` and `unsubs --redact`.
-These mask the account, sender domains, subjects and unsubscribe tokens in the output. `plan.json`
-on disk remains the real plan; redaction only affects what is printed.
+`--redact` masks every address (account, senders, recipients), subjects and unsubscribe tokens in
+all output. `plan.json` on disk remains the real plan; redaction only affects what is printed.
 
 Give the person:
 
@@ -444,7 +465,8 @@ Give the person:
   `python tools/mail.py undo --run 20261029T120000Z-a1b2c3 --yes`.
 - The state directory and the fact that it contains metadata, not bodies.
 - The honest limits: unsubscribe is not guaranteed; filters affect new mail only; Gmail labels are
-  not folders; the tool never empties Trash.
+  not folders; spam undo works only until the provider empties Junk; the tool never uses or
+  empties Trash.
 
 Ask them to test the important flows: a password reset, a bank alert, a work email, a travel
 booking, and a newsletter they actually read. If any of those is missing from the inbox, undo the
@@ -519,13 +541,14 @@ Stop immediately, explain what happened, and do not improvise if:
 
 ```bash
 python tools/mail.py undo --run <run> --yes
-# or the last run that moved or archived mail (unsubscribe runs are skipped):
+# or the last run that moved or archived mail (unsubscribe runs are skipped); it says which run:
 python tools/mail.py undo --yes
 ```
 
 - Moves are restored by COPYUID mapping when available, otherwise by Message-ID search. The CLI
   verifies the Message-ID before moving a message back, so a reused UID cannot restore the wrong
-  message.
+  message. Non-ASCII Message-IDs are searched with `CHARSET UTF-8`, or the restore is refused.
+- Spam undo works only while the provider has not emptied Junk.
 - Gmail archive is undone by finding `X-GM-MSGID` in All Mail (Message-ID fallback) and re-adding the
   `\Inbox` label.
 - Unsubscribe requests are **not reversible**. The sender already received them.

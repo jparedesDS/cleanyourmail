@@ -80,8 +80,10 @@ rotate the secret if the file was ever shared.
 - Use an **app password** for Gmail, Yahoo, iCloud, Fastmail, GMX and Zoho. Normal passwords fail
   when 2FA is on.
 - Gmail: enable IMAP in Gmail settings and create an App Password with 2FA.
-- Outlook/Microsoft 365: basic auth is disabled. Run `python tools/mail.py connect outlook`; the
-  CLI signs in with Microsoft, stores a refresh token and refreshes it automatically.
+- Outlook/Microsoft 365 work accounts: basic auth is disabled. Run `python tools/mail.py connect
+  outlook`; the CLI signs in with Microsoft, stores a refresh token and refreshes it automatically.
+  Personal Outlook.com/Hotmail accounts sign in but Microsoft's IMAP servers refuse the session
+  today.
 - Proton: use the Proton Bridge password, not the Proton login password, and make sure Bridge is
   running.
 - A work/school tenant may block IMAP. Stop and ask the administrator; do not bypass policy.
@@ -185,7 +187,9 @@ CLI will not run a mailbox-wide expunge.
 
 The planner skips:
 
-- messages younger than `policy.min_age_days`;
+- messages younger than `policy.min_age_days` (30 days), unless they are advertising
+  (`List-Unsubscribe` or `List-Id`), which can move after `policy.min_age_days_bulk` (3 days);
+- spam already in Junk (it stays there);
 - starred/answered messages;
 - protected domains/addresses;
 - transactional/personal categories;

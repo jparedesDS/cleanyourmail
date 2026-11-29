@@ -34,8 +34,9 @@ What is different:
   anything.
 - **Archive is a label removal.** The message stays in All Mail. The tool removes `\Inbox` with
   `X-GM-LABELS` and records `X-GM-MSGID` for undo.
-- **Junk/Spam** is a special-use folder. The planner sends spam there; spam already in Junk may go to
-  Trash (still reversible; Trash is not emptied).
+- **Junk/Spam** is a special-use folder. The planner sends spam there; spam already in Junk stays there. CleanYourMail
+  never uses the Trash. Providers empty Junk on their own schedule, so undo for spam works only
+  until then.
 - **Gmail filters** can be exported as XML. Create the labels first, then import the XML in Settings →
   Filters → Import. Filters affect new mail only.
 - **Rate limits** exist. Keep the first runs small; Gmail may throttle IMAP after a large batch.

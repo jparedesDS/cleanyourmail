@@ -71,14 +71,14 @@ annullarlo.
   automaticamente.
 - **Pianifica prima di agire.** Scrive un `plan.json` revisionabile con UID esatti, destinazioni e
   obiettivi di disiscrizione. Nulla cambia durante `scan`, `report` o `plan`.
-- **Archivia in modo reversibile.** Sposta in cartelle/etichette, Junk o Trash; l’archivio Gmail rimuove
+- **Archivia in modo reversibile.** Sposta in cartelle/etichette o Junk; l’archivio Gmail rimuove
   l’etichetta Inbox. Ogni spostamento è registrato con COPYUID e Message-ID, e `undo` lo ripristina.
 - **Si disiscrive in sicurezza.** POST one-click RFC 8058, `mailto:` o link manuale. Nessun link dal
   corpo, nessun redirect, nessun cookie, nessuna destinazione locale/privata.
 - **Esporta regole** per filtri Gmail e Sieve, così le nuove email vengono archiviate automaticamente
   dopo la revisione.
-- **Non elimina mai definitivamente.** Non svuota Trash, non ha “elimina per sempre” e non esegue
-  expunge globali su Trash.
+- **Non elimina mai definitivamente.** Non usa mai Trash e non lo svuota, non ha “elimina per sempre” e non esegue
+  expunge globali.
 
 ## Cosa non fa
 
@@ -113,7 +113,7 @@ invia le richieste di disiscrizione. Non salta la revisione.
 ```bash
 git clone https://github.com/jparedesDS/cleanyourmail.git
 cd cleanyourmail
-python tools/mail.py init --email tu@esempio.com --secret-file ~/.secrets/cleanyourmail.txt
+python tools/mail.py init --email you@example.com --secret-file ~/.secrets/cleanyourmail.txt
 ```
 
 Salva la password per app senza mostrarla (aggiungi `--clipboard` per leggerla dagli appunti):
@@ -161,7 +161,7 @@ fallimenti parziali escono con codice **1**.
 
 | Garanzia | Come funziona |
 |---|---|
-| **Nessuna eliminazione permanente** | Gli spostamenti copiano prima e usano solo `UID EXPUNGE`. Nessun expunge globale; Trash non viene mai svuotata. Senza UIDPLUS/MOVE lo spostamento viene rifiutato. |
+| **Nessuna eliminazione permanente** | Gli spostamenti copiano prima e usano solo `UID EXPUNGE`. Nessun expunge globale; Trash non viene mai usata né svuotata. Senza UIDPLUS/MOVE lo spostamento viene rifiutato. |
 | **Posta protetta** | Banche, codici di sicurezza, fatture, viaggi, salute, governo, legale, personale, preferiti, risposti e recenti non vengono mai spostati né disiscritti automaticamente. |
 | **Spostamenti reversibili** | Un journal JSONL append-only registra COPYUID e Message-ID. L’archivio Gmail registra `X-GM-MSGID`. `undo` verifica il messaggio prima del ripristino. |
 | **Disiscrizione sicura** | Solo intestazioni `List-Unsubscribe`, POST RFC 8058, nessun redirect/cookie/proxy, limite 32 KB, solo HTTPS pubblico, destinazioni private/locali rifiutate. |
@@ -180,7 +180,7 @@ Modello di minaccia completo: [docs/SAFETY.md](docs/SAFETY.md).
 | iCloud | Password specifica per app | Apple richiede 2FA. |
 | Fastmail | Password per app | Password IMAP/SMTP con permessi; export Sieve. |
 | Proton | Proton Mail Bridge | Bridge deve essere attivo; usa host, porta e password IMAP/SMTP. |
-| IMAP personalizzato | Login o XOAUTH2 | Configura host/porta/TLS. I flag special-use sono usati per Trash/Junk/Archive. |
+| IMAP personalizzato | Login o XOAUTH2 | Configura host/porta/TLS. I flag special-use sono usati per Junk/Archive. |
 
 Più dettagli: [docs/PROVIDERS.md](docs/PROVIDERS.md).
 
@@ -215,8 +215,8 @@ macchina. Usa `report --redact --no-subjects` prima di condividere uno schermo.
 | promozione | `CleanYourMail/Promotions` | archivia + disiscrivi se automatico |
 | social | `CleanYourMail/Social` | archivia |
 | notifica | `CleanYourMail/Notifications` | archivia |
-| contatto a freddo | `CleanYourMail/Cold` | archivia |
-| spam | `Junk` (o `Spam`) | sposta in Junk; lo spam già in Junk può andare in Trash |
+| contatto a freddo | `CleanYourMail/Outreach` (`Comerciales` con `init --lang es`) | archivia |
+| spam | `Junk` (o `Spam`) | sposta in Junk; lo spam già in Junk resta lì |
 | transazionale | resta | mai spostato automaticamente |
 | personale | resta | mai spostato automaticamente |
 
@@ -224,9 +224,28 @@ La classificazione usa `List-Unsubscribe`, `List-ID`, `Precedence`, `Auto-Submit
 `Authentication-Results`, header di campagna, domini/parti locali del mittente e il testo dell’oggetto
 in inglese e spagnolo. È volutamente conservativa: un falso “tieni” costa meno di un falso spostamento.
 
-Il planner salta anche i messaggi più recenti di `policy.min_age_days` (30 di default), quelli preferiti
-o già risposti, gli indirizzi/domini protetti, la posta transazionale/personale e tutto ciò che supera i
-limiti per gruppo o per esecuzione.
+Il planner salta anche i messaggi preferiti o già risposti, gli indirizzi/domini protetti, la posta
+transazionale/personale e tutto ciò che supera i limiti per gruppo o per esecuzione. I messaggi più
+recenti di `policy.min_age_days` (30 di default) vengono conservati, tranne la pubblicità (newsletter,
+promozioni, social e notifiche con `List-Unsubscribe` o `List-Id`), che può essere spostata dopo 3 giorni
+(`policy.min_age_days_bulk`). La posta protetta non viene mai spostata.
+
+Nella pubblicità con `List-Unsubscribe`, le parole generiche e commerciali smettono di proteggere solo
+quando l’oggetto è chiaramente pubblicitario (un `%`, un prezzo, “gratis”, “oferta”...). Fatture,
+pagamenti, addebiti su carta, appuntamenti, risultati, biglietti, tasse, avvisi di sicurezza e risposte
+restano protetti.
+
+Un’iscrizione è un gruppo e i lotti si fermano tra un mittente e l’altro. `plan --senders N` pianifica
+solo le N iscrizioni con più messaggi da trattare. CleanYourMail non usa mai Trash; lo spam già in Junk
+resta lì e, poiché i provider svuotano Junk con i propri tempi, l’annullamento per lo spam funziona solo
+fino ad allora. Le nuove configurazioni chiamano `Outreach` (`Comerciales` con `init --lang es`) la
+cartella del contatto a freddo; quelle esistenti mantengono i loro nomi.
+
+`apply` ricontrolla prima di spostare se ogni messaggio è protetto. Le regole esportate non includono mai
+un mittente che ha anche posta protetta. Una disiscrizione `mailto:` controlla tutti i destinatari.
+`--redact` maschera ogni indirizzo in tutto l’output. `undo` senza `--run` ripristina l’ultima esecuzione
+che ha spostato posta e dice quale; i Message-ID non ASCII vengono cercati con `CHARSET UTF-8` o rifiutati.
+Un 404/410 su una disiscrizione con un clic conta come errore.
 
 ## Gmail, etichette e modalità archivio
 

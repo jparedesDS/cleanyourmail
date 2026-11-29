@@ -26,10 +26,10 @@ spam = "Spam"
 | promotion | `CleanYourMail/Promotions` | file; unsubscribe if automatic |
 | social | `CleanYourMail/Social` | file |
 | notification | `CleanYourMail/Notifications` | file |
-| cold | `CleanYourMail/Cold` | file |
+| cold | `CleanYourMail/Outreach` (`Comerciales` with `init --lang es`) | file |
 | transactional | `CleanYourMail/Receipts` (not auto-created) | kept in place; never auto-moved |
 | personal | no folder | kept in place |
-| spam | `Junk` / `Spam` (special folder) | move to Junk; already-junk spam may go to Trash |
+| spam | `Junk` / `Spam` (special folder) | move to Junk; spam already in Junk stays there |
 
 `folders --create` creates the actionable folders/labels (newsletter, promotion, social,
 notification, cold). It does not create `Receipts` because transactional mail is kept, and it does
@@ -61,8 +61,9 @@ Archive mode does **not** mean "delete". The message remains searchable.
 ### Junk and Trash
 
 - Spam goes to the server's `\Junk` folder (or `Spam`, `Bulk Mail`, `Junk Email`).
-- If every message in a spam group is already in Junk/Spam, the planner may send it to Trash. This is
-  still reversible; the tool never empties Trash.
+- Spam already in Junk/Spam stays there. CleanYourMail never uses the Trash, and the planner refuses
+  a plan that targets it. Providers empty Junk on their own schedule, so undo for spam works only
+  until then.
 - `policy.move_spam_to_junk = false` disables spam filing entirely. The group is shown as
   `keep (policy)`.
 - The tool never empties Trash or Junk, and never changes retention.

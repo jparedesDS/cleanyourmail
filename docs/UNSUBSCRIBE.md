@@ -97,6 +97,8 @@ the address. It only does this when:
 Otherwise the target becomes a manual link. This prevents a forged header from making the account
 send mail to an unrelated address.
 
+A `mailto` request checks every recipient in the header, not only the first.
+
 `mailto` requires `smtp_host` and working SMTP AUTH. If SMTP is not configured, the tool returns a
 manual result. If SMTP AUTH is disabled by the provider/tenant, it returns a failure; use the manual
 page.
@@ -146,7 +148,7 @@ Do not run it against a network you do not trust.
 
 A spam unsubscribe link is an address-confirmation oracle: clicking it tells the sender that a human
 reads that inbox, which can increase spam. The planner never creates an unsubscribe action for the
-`spam` category. Spam is moved to Junk (or Trash if it is already in Junk); the tool never fetches a
+`spam` category. Spam is moved to Junk (spam already in Junk stays there); the tool never fetches a
 spam body link.
 
 If a legitimate newsletter lands in Junk by mistake, move it to the inbox, re-scan, and let the

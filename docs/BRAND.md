@@ -15,7 +15,7 @@
 ## Three pillars
 
 1. **Local by construction.** Runs locally today as a Python 3.11+ standard-library CLI and agent skill, with a desktop app in development (MIT). No CleanYourMail account, no telemetry, no third-party API. Reads **headers only** (sender, subject, date, size, flags, unsubscribe headers)—never bodies or attachments.
-2. **Plan before action.** Generates a reviewable plan before moving a single message. Protected mail stays untouched, and there is **no permanent deletion**. Supports Gmail, Outlook/Microsoft 365, Yahoo, iCloud, Fastmail, Proton Bridge, and custom IMAP with `UIDPLUS`/`MOVE`.
+2. **Plan before action.** Generates a reviewable plan before moving a single message. Protected mail stays untouched, and there is **no permanent deletion**. Supports Gmail, Microsoft 365 work accounts (personal Outlook.com/Hotmail do not work today), Yahoo, iCloud, Fastmail, Proton Bridge, and custom IMAP with `UIDPLUS`/`MOVE`.
 3. **A way back.** Every move is logged in an append-only local journal and verified by `Message-ID` (or `X-GM-MSGID`) on undo. **Reversible applies to moves, not unsubscribe; unsubscribe is separate and irreversible.**
 
 ## Voice rules

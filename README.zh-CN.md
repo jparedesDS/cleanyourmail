@@ -63,12 +63,12 @@
   邮件会显示，但绝不会被自动移动或退订。
 - **先计划再执行。** 生成可审阅的 `plan.json`，包含精确 UID、目标和退订对象。`scan`、`report`、
   `plan` 期间不会改变任何东西。
-- **可逆归档。** 移动到文件夹/标签、Junk 或 Trash；Gmail 归档会移除 Inbox 标签。每次移动都用
+- **可逆归档。** 移动到文件夹/标签或 Junk；Gmail 归档会移除 Inbox 标签。每次移动都用
   COPYUID 和 Message-ID 记录，`undo` 可恢复。
 - **安全退订。** RFC 8058 一键 POST、`mailto:` 或手动链接。不使用正文链接、重定向、Cookie 或
   本地/私有目标。
 - **导出规则**：Gmail 过滤器和 Sieve。你审阅后，新邮件可以自动归档。
-- **绝不永久删除。** 不清空 Trash，没有“永久删除”，也不会对 Trash 做全邮箱 EXPUNGE。
+- **绝不永久删除。** 从不使用也不清空 Trash，没有“永久删除”，也不会做全邮箱 EXPUNGE。
 
 ## 它不做什么
 
@@ -150,7 +150,7 @@ python tools/mail.py undo --run <run> --yes
 
 | 保证 | 实现方式 |
 |---|---|
-| **不永久删除** | 移动先复制，只使用 `UID EXPUNGE`。不做全邮箱 EXPUNGE，绝不清空 Trash。服务器不支持 UIDPLUS/MOVE 时拒绝移动。 |
+| **不永久删除** | 移动先复制，只使用 `UID EXPUNGE`。不做全邮箱 EXPUNGE，绝不使用或清空 Trash。服务器不支持 UIDPLUS/MOVE 时拒绝移动。 |
 | **保护邮件** | 银行、安全验证码、发票、旅行、医疗、政府、法律、个人、星标、已回复和近期邮件绝不会被自动移动或退订。 |
 | **可逆移动** | 追加式 JSONL 日志记录 COPYUID 和 Message-ID。Gmail 归档记录 `X-GM-MSGID`。`undo` 在恢复前验证邮件。 |
 | **安全退订** | 仅使用 `List-Unsubscribe` 头，RFC 8058 POST，无重定向/Cookie/代理，32 KB 上限，仅公网 HTTPS，拒绝私有/本地目标。 |
@@ -169,7 +169,7 @@ python tools/mail.py undo --run <run> --yes
 | iCloud | App 专用密码 | 需要 Apple 2FA。 |
 | Fastmail | 应用密码 | 有范围的 IMAP/SMTP 密码；Sieve 导出。 |
 | Proton | Proton Mail Bridge | 必须运行 Bridge；使用其 IMAP/SMTP 主机、端口和密码。 |
-| 自定义 IMAP | Login 或 XOAUTH2 | 设置主机/端口/TLS。Trash/Junk/Archive 使用 special-use 标记。 |
+| 自定义 IMAP | Login 或 XOAUTH2 | 设置主机/端口/TLS。Junk/Archive 使用 special-use 标记。 |
 
 更多细节：[docs/PROVIDERS.md](docs/PROVIDERS.md)。
 
@@ -204,8 +204,8 @@ python tools/mail.py undo --run <run> --yes
 | 促销 | `CleanYourMail/Promotions` | 归档 + 自动退订（如适用） |
 | 社交 | `CleanYourMail/Social` | 归档 |
 | 通知 | `CleanYourMail/Notifications` | 归档 |
-| 冷邮件 | `CleanYourMail/Cold` | 归档 |
-| 垃圾邮件 | `Junk`（或 `Spam`） | 移到 Junk；已在 Junk 的垃圾邮件可移到 Trash |
+| 冷邮件 | `CleanYourMail/Outreach`（`init --lang es` 时为 `Comerciales`） | 归档 |
+| 垃圾邮件 | `Junk`（或 `Spam`） | 移到 Junk；已在 Junk 的垃圾邮件留在原处 |
 | 交易邮件 | 保留 | 永不自动移动 |
 | 个人邮件 | 保留 | 永不自动移动 |
 
@@ -213,8 +213,23 @@ python tools/mail.py undo --run <run> --yes
 营销头、发件人域名/本地部分，以及英语和西班牙语的主题措辞。它刻意保守：错误地“保留”比错误地
 移动代价更低。
 
-规划器还会跳过比 `policy.min_age_days`（默认 30 天）更新的邮件、星标或已回复邮件、配置的保护
-地址/域名、交易/个人邮件，以及超过单组或单次运行上限的邮件。
+规划器还会跳过星标或已回复邮件、配置的保护地址/域名、交易/个人邮件，以及超过单组或单次运行上限的
+邮件。比 `policy.min_age_days`（默认 30 天）更新的邮件会保留，但广告（带 `List-Unsubscribe` 或
+`List-Id` 的新闻通讯、促销、社交和通知邮件）可在 3 天后移动（`policy.min_age_days_bulk`）。受保护邮件
+绝不会被移动。
+
+在带 `List-Unsubscribe` 的广告邮件中，只有当主题明显是广告（`%`、价格、“gratis”、“oferta”等）时，
+通用词和商业词才不再提供保护。账单、付款、刷卡扣款、预约、结果、票据、税务、安全通知和回复仍受保护。
+
+一个订阅就是一个组，批次在发件人之间停止。`plan --senders N` 只规划可处理邮件最多的 N 个订阅。
+CleanYourMail 从不使用 Trash；已在 Junk 的垃圾邮件留在原处，由于服务商按自己的节奏清空 Junk，垃圾邮件的
+撤销只在此之前有效。新配置把冷邮件文件夹命名为 `Outreach`（`init --lang es` 时为 `Comerciales`），
+已有配置保留原名称。
+
+`apply` 在移动前会重新检查每封邮件是否受保护。导出的规则从不包含同时有受保护邮件的发件人。`mailto:`
+退订会检查所有收件人。`--redact` 会在所有输出中遮蔽每个地址。不带 `--run` 的 `undo` 会恢复最后一次
+移动过邮件的运行并说明是哪一次；非 ASCII 的 Message-ID 用 `CHARSET UTF-8` 搜索，否则拒绝。一键退订
+返回 404/410 视为失败。
 
 ## Gmail、标签和归档模式
 

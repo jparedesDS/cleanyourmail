@@ -72,15 +72,15 @@ rückgängig machen kannst.
   verschoben oder abgemeldet.
 - **Plant vor dem Handeln.** Schreibt eine prüfbare `plan.json` mit exakten UIDs, Zielen und
   Abmeldezielen. Während `scan`, `report` und `plan` ändert sich nichts.
-- **Sortiert umkehrbar.** Verschiebt in Ordner/Labels, Junk oder Trash; Gmail-Archiv entfernt das
+- **Sortiert umkehrbar.** Verschiebt in Ordner/Labels oder Junk; Gmail-Archiv entfernt das
   Inbox-Label. Jede Verschiebung wird mit COPYUID und Message-ID protokolliert, `undo` stellt sie
   wieder her.
 - **Meldet sicher ab.** RFC-8058-One-Click-POST, `mailto:` oder manueller Link. Keine Links aus dem
   Nachrichtentext, keine Redirects, keine Cookies, keine lokalen/privaten Ziele.
 - **Exportiert Regeln** für Gmail-Filter und Sieve, damit neue Mails nach deiner Prüfung automatisch
   einsortiert werden.
-- **Löscht nie dauerhaft.** Kein Leeren von Trash, kein „für immer löschen“, kein globales Expunge auf
-  Trash.
+- **Löscht nie dauerhaft.** Nutzt Trash nie und leert ihn nie, kein „für immer löschen“, kein globales
+  Expunge.
 
 ## Was es nicht macht
 
@@ -116,7 +116,7 @@ erst danach Abmeldungen. Die Prüfung wird nicht übersprungen.
 ```bash
 git clone https://github.com/jparedesDS/cleanyourmail.git
 cd cleanyourmail
-python tools/mail.py init --email du@beispiel.com --secret-file ~/.secrets/cleanyourmail.txt
+python tools/mail.py init --email you@example.com --secret-file ~/.secrets/cleanyourmail.txt
 ```
 
 Speichere das App-Passwort, ohne es anzuzeigen (füge `--clipboard` hinzu, um es aus der Zwischenablage
@@ -165,7 +165,7 @@ Code **2**. Teilfehler enden mit Code **1**.
 
 | Garantie | Wie es funktioniert |
 |---|---|
-| **Keine dauerhafte Löschung** | Verschiebungen kopieren zuerst und nutzen nur `UID EXPUNGE`. Kein globales Expunge; Trash wird nie geleert. Ohne UIDPLUS/MOVE wird die Verschiebung verweigert. |
+| **Keine dauerhafte Löschung** | Verschiebungen kopieren zuerst und nutzen nur `UID EXPUNGE`. Kein globales Expunge; Trash wird nie benutzt oder geleert. Ohne UIDPLUS/MOVE wird die Verschiebung verweigert. |
 | **Geschützte Mail** | Banken, Sicherheitscodes, Rechnungen, Reisen, Gesundheit, Behörden, Recht, Privates, Markiertes, Beantwortetes und Neues werden nie automatisch verschoben oder abgemeldet. |
 | **Umkehrbare Verschiebungen** | Ein append-only JSONL-Journal speichert COPYUID und Message-ID. Gmail-Archiv speichert `X-GM-MSGID`. `undo` prüft die Nachricht vor der Wiederherstellung. |
 | **Sichere Abmeldung** | Nur `List-Unsubscribe`-Header, RFC-8058-POST, keine Redirects/Cookies/Proxys, 32-KB-Limit, nur öffentliches HTTPS, private/lokale Ziele abgelehnt. |
@@ -184,7 +184,7 @@ Vollständiges Bedrohungsmodell: [docs/SAFETY.md](docs/SAFETY.md).
 | iCloud | App-spezifisches Passwort | Apple 2FA nötig. |
 | Fastmail | App-Passwort | Begrenztes IMAP/SMTP-Passwort; Sieve-Export. |
 | Proton | Proton Mail Bridge | Bridge muss laufen; nutze Host, Port und Passwort der Bridge. |
-| Eigenes IMAP | Login oder XOAUTH2 | Host/Port/TLS setzen. Special-Use-Flags werden für Trash/Junk/Archive genutzt. |
+| Eigenes IMAP | Login oder XOAUTH2 | Host/Port/TLS setzen. Special-Use-Flags werden für Junk/Archive genutzt. |
 
 Mehr Details: [docs/PROVIDERS.md](docs/PROVIDERS.md).
 
@@ -219,8 +219,8 @@ Nutze `report --redact --no-subjects`, bevor du einen Bildschirm teilst.
 | Werbung | `CleanYourMail/Promotions` | einsortieren + abmelden, wenn automatisch |
 | Social | `CleanYourMail/Social` | einsortieren |
 | Benachrichtigung | `CleanYourMail/Notifications` | einsortieren |
-| Kaltakquise | `CleanYourMail/Cold` | einsortieren |
-| Spam | `Junk` (oder `Spam`) | nach Junk verschieben; bereits Junk-Spam kann nach Trash |
+| Kaltakquise | `CleanYourMail/Outreach` (`Comerciales` mit `init --lang es`) | einsortieren |
+| Spam | `Junk` (oder `Spam`) | nach Junk verschieben; Spam, der schon in Junk liegt, bleibt dort |
 | Transaktion | bleibt | nie automatisch verschoben |
 | Privat | bleibt | nie automatisch verschoben |
 
@@ -229,9 +229,28 @@ Die Klassifizierung nutzt `List-Unsubscribe`, `List-ID`, `Precedence`, `Auto-Sub
 und Spanisch. Sie ist bewusst konservativ: ein falsches „Behalten“ ist billiger als eine falsche
 Verschiebung.
 
-Der Planer überspringt außerdem Nachrichten, die neuer als `policy.min_age_days` sind (Standard 30),
-markierte oder bereits beantwortete, konfigurierte geschützte Adressen/Domains, Transaktions-/Privatmail
-und alles über den Gruppen- oder Lauf-Limits.
+Der Planer überspringt außerdem markierte oder bereits beantwortete Nachrichten, konfigurierte
+geschützte Adressen/Domains, Transaktions-/Privatmail und alles über den Gruppen- oder Lauf-Limits.
+Nachrichten, die neuer als `policy.min_age_days` sind (Standard 30), bleiben erhalten, außer Werbung
+(Newsletter, Aktionen, Social- und Benachrichtigungsmails mit `List-Unsubscribe` oder `List-Id`); sie
+kann nach 3 Tagen verschoben werden (`policy.min_age_days_bulk`). Geschützte Mail wird nie verschoben.
+
+In Werbemails mit `List-Unsubscribe` schützen allgemeine und Handelswörter nur dann nicht mehr, wenn
+der Betreff eindeutig Werbung ist (ein `%`, ein Preis, „gratis“, „oferta“ ...). Rechnungen, Zahlungen,
+Kartenbelastungen, Termine, Ergebnisse, Tickets, Steuern, Sicherheitshinweise und Antworten bleiben
+geschützt.
+
+Ein Abonnement ist eine Gruppe, und Stapel enden zwischen Absendern. `plan --senders N` plant nur die N
+Abonnements mit den meisten bearbeitbaren Nachrichten. CleanYourMail nutzt Trash nie; Spam, der schon in
+Junk liegt, bleibt dort, und da Anbieter Junk nach eigenem Zeitplan leeren, funktioniert Undo für Spam nur
+bis dahin. Neue Konfigurationen nennen den Ordner für Kaltakquise `Outreach` (`Comerciales` mit
+`init --lang es`); bestehende behalten ihre Namen.
+
+`apply` prüft vor dem Verschieben erneut, ob jede Nachricht geschützt ist. Exportierte Regeln enthalten
+nie einen Absender, der auch geschützte Mail hat. Ein `mailto:`-Abmelden prüft alle Empfänger.
+`--redact` maskiert jede Adresse in allen Ausgaben. `undo` ohne `--run` stellt den letzten Lauf wieder
+her, der Mail verschoben hat, und nennt ihn; Message-IDs mit Nicht-ASCII-Zeichen werden mit
+`CHARSET UTF-8` gesucht oder abgelehnt. Ein 404/410 bei One-Click-Abmeldung zählt als Fehler.
 
 ## Gmail, Labels und Archivmodus
 

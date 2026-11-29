@@ -69,12 +69,12 @@
   最近のメール。保護されたメッセージは表示されますが、自動で移動・配信停止されることはありません。
 - **実行前に計画。** 正確な UID、移動先、配信停止対象を含むレビュー可能な `plan.json` を書き出します。
   `scan`、`report`、`plan` の間は何も変更されません。
-- **元に戻せる整理。** フォルダ/ラベル、Junk、Trash に移動します。Gmail のアーカイブは Inbox
+- **元に戻せる整理。** フォルダ/ラベルまたは Junk に移動します。Gmail のアーカイブは Inbox
   ラベルを外します。すべての移動は COPYUID と Message-ID で記録され、`undo` で復元できます。
 - **安全な配信停止。** RFC 8058 のワンクリック POST、`mailto:`、または手動リンク。本文内リンク、
   リダイレクト、Cookie、ローカル/プライベート宛先は使いません。
 - **ルールのエクスポート**：Gmail フィルターと Sieve。レビュー後に新しいメールを自動整理できます。
-- **完全削除はしません。** Trash を空にせず、「完全に削除」もなく、Trash への一括 EXPUNGE も
+- **完全削除はしません。** Trash は使わず空にもせず、「完全に削除」もなく、一括 EXPUNGE も
   行いません。
 
 ## できないこと
@@ -158,7 +158,7 @@ python tools/mail.py undo --run <run> --yes
 
 | 保証 | 仕組み |
 |---|---|
-| **完全削除なし** | 移動はまずコピーし、`UID EXPUNGE` のみを使います。メールボックス全体の EXPUNGE はなく、Trash も空にしません。UIDPLUS/MOVE がない場合は移動を拒否します。 |
+| **完全削除なし** | 移動はまずコピーし、`UID EXPUNGE` のみを使います。メールボックス全体の EXPUNGE はなく、Trash は使用も空にもしません。UIDPLUS/MOVE がない場合は移動を拒否します。 |
 | **保護メール** | 銀行、セキュリティコード、請求書、旅行、医療、行政、法務、個人、スター付き、返信済み、最近のメールは自動で移動・配信停止されません。 |
 | **元に戻せる移動** | 追記専用の JSONL ジャーナルに COPYUID と Message-ID を記録します。Gmail アーカイブは `X-GM-MSGID` を記録します。`undo` は復元前にメッセージを検証します。 |
 | **安全な配信停止** | `List-Unsubscribe` ヘッダーのみ、RFC 8058 POST、リダイレクト/Cookie/プロキシなし、32 KB 上限、公開 HTTPS のみ、プライベート/ローカル宛先は拒否。 |
@@ -177,7 +177,7 @@ python tools/mail.py undo --run <run> --yes
 | iCloud | アプリ専用パスワード | Apple の 2FA が必要。 |
 | Fastmail | アプリパスワード | スコープ付き IMAP/SMTP パスワード。Sieve エクスポート。 |
 | Proton | Proton Mail Bridge | Bridge の起動が必要。IMAP/SMTP のホスト、ポート、パスワードを使用。 |
-| カスタム IMAP | Login または XOAUTH2 | ホスト/ポート/TLS を設定。Trash/Junk/Archive には special-use フラグを使用。 |
+| カスタム IMAP | Login または XOAUTH2 | ホスト/ポート/TLS を設定。Junk/Archive には special-use フラグを使用。 |
 
 詳細：[docs/PROVIDERS.md](docs/PROVIDERS.md)。
 
@@ -212,8 +212,8 @@ python tools/mail.py undo --run <run> --yes
 | プロモーション | `CleanYourMail/Promotions` | 整理 + 自動なら配信停止 |
 | ソーシャル | `CleanYourMail/Social` | 整理 |
 | 通知 | `CleanYourMail/Notifications` | 整理 |
-| コールドメール | `CleanYourMail/Cold` | 整理 |
-| スパム | `Junk`（または `Spam`） | Junk へ移動。既に Junk のスパムは Trash へ |
+| コールドメール | `CleanYourMail/Outreach`（`init --lang es` では `Comerciales`） | 整理 |
+| スパム | `Junk`（または `Spam`） | Junk へ移動。既に Junk のスパムはそのまま残す |
 | トランザクション | 保持 | 自動移動しない |
 | パーソナル | 保持 | 自動移動しない |
 
@@ -221,9 +221,27 @@ python tools/mail.py undo --run <run> --yes
 `Authentication-Results`、キャンペーンヘッダー、送信者ドメイン/ローカル部、英語とスペイン語の
 件名表現を使います。意図的に保守的で、誤って「保持」する方が誤って移動するより安く済みます。
 
-プランナーはさらに、`policy.min_age_days`（既定 30）より新しいメッセージ、スター付き/返信済み、
-設定された保護アドレス/ドメイン、トランザクション/パーソナルメール、グループ/実行ごとの上限を
-超えるものをスキップします。
+プランナーはさらに、スター付き/返信済み、設定された保護アドレス/ドメイン、
+トランザクション/パーソナルメール、グループ/実行ごとの上限を超えるものをスキップします。
+`policy.min_age_days`（既定 30）より新しいメッセージは残しますが、広告（`List-Unsubscribe` または
+`List-Id` を持つニュースレター、プロモーション、ソーシャル、通知メール）は 3 日後から移動できます
+（`policy.min_age_days_bulk`）。保護されたメールは決して移動しません。
+
+`List-Unsubscribe` を持つ広告メールでは、件名が明らかに広告である場合（`%`、価格、「gratis」、
+「oferta」など）にだけ、一般的な語や商取引の語が保護しなくなります。請求書、支払い、カード請求、
+予約、結果、チケット、税金、セキュリティ通知、返信は引き続き保護されます。
+
+1 つの購読は 1 つのグループで、バッチは送信者の間で止まります。`plan --senders N` は、対象メッセージが
+最も多い N 件の購読だけを計画します。CleanYourMail は Trash を使いません。既に Junk にあるスパムは
+そのまま残り、プロバイダーは独自のスケジュールで Junk を空にするため、スパムの undo はそれまでの間だけ
+有効です。新しい設定ではコールドメール用フォルダは `Outreach`（`init --lang es` では `Comerciales`）になり、
+既存の設定は名前を維持します。
+
+`apply` は移動前に各メッセージの保護判定を再確認します。エクスポートされるルールには、保護メールも
+ある送信者は含まれません。`mailto:` の配信停止はすべての宛先を確認します。`--redact` はすべての出力で
+全アドレスをマスクします。`--run` なしの `undo` は、メールを移動した最後の実行を復元し、どの実行かを
+表示します。ASCII 以外の Message-ID は `CHARSET UTF-8` で検索するか、拒否されます。ワンクリック配信停止の
+404/410 は失敗として扱います。
 
 ## Gmail、ラベル、アーカイブモード
 

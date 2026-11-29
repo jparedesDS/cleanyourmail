@@ -22,7 +22,8 @@ The skill and the CLI stay local. `tools/mail.py` never makes a feedback network
 
 `kind` is `feedback` or `bug`. The checklist should contain only app/sidecar versions, the Windows
 version, the provider label, the folder/archive mode, the selected categories and the language. It
-must never contain the account email, config or state paths, subjects, sender addresses, Message-IDs,
+must never contain the account email, config or state paths (the helper does not redact paths,
+so do not paste them), subjects, sender addresses, Message-IDs,
 passwords, OAuth/app passwords, tokens or logs.
 
 The Worker hashes the source IP with a secret salt to rate-limit abuse. It does not store the IP, the
@@ -47,7 +48,8 @@ python scripts/feedback.py --kind feedback --message "Please explain ..."
 python scripts/feedback.py --kind bug --checklist-file feedback.txt
 ```
 
-The preview prints the exact JSON values that will be sent. If it is correct and the person approves:
+The preview prints the kind, message, contact, checklist and app version that will be sent, one
+labeled line each. If it is correct and the person approves:
 
 ```bash
 python scripts/feedback.py --yes --kind bug --checklist-file feedback.txt

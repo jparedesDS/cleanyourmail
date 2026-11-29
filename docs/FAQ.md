@@ -2,8 +2,9 @@
 
 ## Does CleanYourMail delete email?
 
-No. It moves messages to folders, labels, Junk, Trash or archive. It never empties Trash, never runs
-a mailbox-wide `EXPUNGE`, and has no “delete forever” command. Moves copy first and use `UID EXPUNGE`
+No. It moves messages to folders, labels, Junk or archive. It never uses the Trash, never runs
+a mailbox-wide `EXPUNGE`, and has no “delete forever” command. Spam already in Junk stays there;
+providers empty Junk on their own schedule, so undo for spam works only until then. Moves copy first and use `UID EXPUNGE`
 on the copied UIDs. If the server has neither UIDPLUS nor MOVE, moves are refused.
 
 ## Does it read message bodies or attachments?
@@ -24,8 +25,9 @@ Microsoft 365 work/school: possibly, if the tenant allows IMAP and an administra
 Personal Outlook.com/Hotmail/Live: not right now. Basic authentication is disabled, so the CLI uses
 `python tools/mail.py connect outlook`: it opens a Microsoft sign-in page with a short code, stores
 only a refresh token on your machine, and renews the access token automatically. Personal accounts
-sign in successfully, but Microsoft's IMAP servers then refuse the session with `User is authenticated but not connected` (measured 2026-11-29;
-Microsoft Q&A reports it since October 2026 and calls it server-side; no confirmed IMAP fix).
+sign in successfully, but Microsoft's IMAP servers then refuse the session with
+`User is authenticated but not connected` (measured 2026-11-29; Microsoft Q&A reports it since
+October 2026 and calls it server-side; no confirmed IMAP fix).
 CleanYourMail 2.0 (in progress) moves personal Microsoft accounts to Microsoft Graph. Some tenants
 disable SMTP AUTH, so a `mailto:` unsubscribe may need to be done manually. See
 [PROVIDERS.md](PROVIDERS.md) and [MICROSOFT-OAUTH.md](MICROSOFT-OAUTH.md).
@@ -54,8 +56,9 @@ command, but there is no multi-account dashboard.
 ## Is there a hosted service or telemetry?
 
 No. There is no account, server, analytics or third-party API. Apart from the separate
-`scripts/feedback.py` helper, the only network calls are IMAP, SMTP for a `mailto:` unsubscribe, and
-a validated one-click HTTPS request. The helper posts a reviewed payload to the CleanYourMail
+`scripts/feedback.py` helper, the only network calls are IMAP, SMTP for a `mailto:` unsubscribe, a
+validated one-click HTTPS request and, for Outlook, the Microsoft sign-in endpoints
+(`login.microsoftonline.com`) used by `connect outlook`. The helper posts a reviewed payload to the CleanYourMail
 Cloudflare Worker only when the person runs it with `--yes`. Manual unsubscribe links are printed,
 never fetched.
 
@@ -72,8 +75,10 @@ separately. Keep the exact undo command. See [SAFETY.md](SAFETY.md).
 
 ## Why is my message missing from the plan?
 
-The planner skips recent mail (`policy.min_age_days`), starred/answered messages, protected domains
-and addresses, transactional/personal categories, and messages over the per-group or per-run caps.
+The planner keeps messages younger than `policy.min_age_days` (30 days), except advertising with
+`List-Unsubscribe` or `List-Id`, which can move after `policy.min_age_days_bulk` (3 days). It also
+skips starred/answered messages, protected domains and addresses, transactional/personal categories,
+spam already in Junk, and messages over the per-group or per-run caps.
 Check the group’s `skipped` counts in `plan.json` and the report.
 
 ## Can I correct a misclassification?

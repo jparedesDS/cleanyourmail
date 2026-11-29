@@ -72,15 +72,15 @@ déplacement, que vous pouvez annuler.
   déplacés ni désabonnés automatiquement.
 - **Planifie avant d’agir.** Écrit un `plan.json` relisible avec les UID exacts, les destinations et
   les cibles de désabonnement. Rien ne change pendant `scan`, `report` ou `plan`.
-- **Classe de façon réversible.** Déplace vers des dossiers/libellés, Junk ou Trash ; l’archivage Gmail
+- **Classe de façon réversible.** Déplace vers des dossiers/libellés ou Junk ; l’archivage Gmail
   retire le libellé Inbox. Chaque déplacement est journalisé avec COPYUID et Message-ID, et `undo` le
   restaure.
 - **Se désabonne en sécurité.** POST one-click RFC 8058, `mailto:` ou lien manuel. Pas de liens du
   corps, pas de redirections, pas de cookies, pas de cibles locales/privées.
 - **Exporte des règles** pour les filtres Gmail et Sieve, afin que les nouveaux e-mails soient classés
   automatiquement après votre relecture.
-- **Ne supprime jamais définitivement.** Pas de vidage de la Trash, pas de « supprimer pour toujours »,
-  pas d’expunge global sur la Trash.
+- **Ne supprime jamais définitivement.** N’utilise jamais la Trash et ne la vide pas, pas de « supprimer pour toujours »,
+  pas d’expunge global.
 
 ## Ce qu’il ne fait pas
 
@@ -116,7 +116,7 @@ envoie les demandes de désabonnement. Il ne saute pas la relecture.
 ```bash
 git clone https://github.com/jparedesDS/cleanyourmail.git
 cd cleanyourmail
-python tools/mail.py init --email vous@exemple.com --secret-file ~/.secrets/cleanyourmail.txt
+python tools/mail.py init --email you@example.com --secret-file ~/.secrets/cleanyourmail.txt
 ```
 
 Enregistrez le mot de passe d’application sans l’afficher (ajoutez `--clipboard` pour le lire depuis
@@ -165,7 +165,7 @@ le code **2**. Les échecs partiels sortent avec le code **1**.
 
 | Garantie | Fonctionnement |
 |---|---|
-| **Aucune suppression définitive** | Les déplacements copient d’abord et utilisent uniquement `UID EXPUNGE`. Pas d’expunge global ; la Trash n’est jamais vidée. Sans UIDPLUS/MOVE, le déplacement est refusé. |
+| **Aucune suppression définitive** | Les déplacements copient d’abord et utilisent uniquement `UID EXPUNGE`. Pas d’expunge global ; la Trash n’est jamais utilisée ni vidée. Sans UIDPLUS/MOVE, le déplacement est refusé. |
 | **Courrier protégé** | Banques, codes de sécurité, factures, voyages, santé, gouvernement, juridique, personnel, favoris, réponses et récents ne sont jamais déplacés ni désabonnés automatiquement. |
 | **Déplacements réversibles** | Un journal JSONL append-only enregistre COPYUID et Message-ID. L’archivage Gmail enregistre `X-GM-MSGID`. `undo` vérifie le message avant restauration. |
 | **Désabonnement sûr** | Uniquement les en-têtes `List-Unsubscribe`, POST RFC 8058, sans redirections/cookies/proxies, limite de 32 Ko, HTTPS public uniquement, cibles privées/locales refusées. |
@@ -184,7 +184,7 @@ Modèle de menace complet : [docs/SAFETY.md](docs/SAFETY.md).
 | iCloud | Mot de passe spécifique | Apple exige la 2FA. |
 | Fastmail | Mot de passe d’application | Mot de passe IMAP/SMTP limité ; export Sieve. |
 | Proton | Proton Mail Bridge | Bridge doit tourner ; utilisez son hôte, port et mot de passe IMAP/SMTP. |
-| IMAP personnalisé | Login ou XOAUTH2 | Configurez hôte/port/TLS. Les flags special-use servent pour Trash/Junk/Archive. |
+| IMAP personnalisé | Login ou XOAUTH2 | Configurez hôte/port/TLS. Les flags special-use servent pour Junk/Archive. |
 
 Plus de détails : [docs/PROVIDERS.md](docs/PROVIDERS.md).
 
@@ -219,8 +219,8 @@ machine. Utilisez `report --redact --no-subjects` avant de partager un écran.
 | promotion | `CleanYourMail/Promotions` | classer + désabonner si automatique |
 | social | `CleanYourMail/Social` | classer |
 | notification | `CleanYourMail/Notifications` | classer |
-| contact à froid | `CleanYourMail/Cold` | classer |
-| spam | `Junk` (ou `Spam`) | déplacer vers Junk ; le spam déjà dans Junk peut aller dans Trash |
+| contact à froid | `CleanYourMail/Outreach` (`Comerciales` avec `init --lang es`) | classer |
+| spam | `Junk` (ou `Spam`) | déplacer vers Junk ; le spam déjà dans Junk y reste |
 | transactionnel | conservé | jamais déplacé automatiquement |
 | personnel | conservé | jamais déplacé automatiquement |
 
@@ -229,9 +229,29 @@ La classification utilise `List-Unsubscribe`, `List-ID`, `Precedence`, `Auto-Sub
 texte de l’objet en anglais et en espagnol. Elle est volontairement conservatrice : un faux « garder »
 coûte moins cher qu’un faux déplacement.
 
-Le planificateur ignore aussi les messages plus récents que `policy.min_age_days` (30 par défaut), les
-favoris ou déjà répondus, les adresses/domaines protégés, le courrier transactionnel/personnel et tout
-ce qui dépasse les limites par groupe ou par exécution.
+Le planificateur ignore aussi les favoris ou déjà répondus, les adresses/domaines protégés, le courrier
+transactionnel/personnel et tout ce qui dépasse les limites par groupe ou par exécution. Les messages
+plus récents que `policy.min_age_days` (30 par défaut) sont conservés, sauf la publicité (newsletters,
+promotions, réseaux sociaux et notifications avec `List-Unsubscribe` ou `List-Id`), qui peut être
+déplacée après 3 jours (`policy.min_age_days_bulk`). Le courrier protégé n’est jamais déplacé.
+
+Dans la publicité avec `List-Unsubscribe`, les mots génériques et commerciaux ne protègent plus que si
+l’objet est clairement publicitaire (un `%`, un prix, « gratis », « oferta »...). Factures, paiements,
+débits de carte, rendez-vous, résultats, billets, impôts, alertes de sécurité et réponses restent
+protégés.
+
+Un abonnement est un groupe, et les lots s’arrêtent entre deux expéditeurs. `plan --senders N` ne
+planifie que les N abonnements ayant le plus de messages à traiter. CleanYourMail n’utilise jamais la
+Trash ; le spam déjà dans Junk y reste, et comme les fournisseurs vident Junk à leur rythme, l’annulation
+pour le spam ne fonctionne que jusque-là. Les nouvelles configurations nomment le dossier de contact à
+froid `Outreach` (`Comerciales` avec `init --lang es`) ; les configurations existantes gardent leurs noms.
+
+`apply` revérifie avant de déplacer que chaque message n’est pas protégé. Les règles exportées n’incluent
+jamais un expéditeur qui a aussi du courrier protégé. Un désabonnement `mailto:` vérifie tous les
+destinataires. `--redact` masque toutes les adresses dans toute la sortie. `undo` sans `--run` restaure
+la dernière exécution qui a déplacé du courrier et indique laquelle ; les Message-ID non ASCII sont
+cherchés avec `CHARSET UTF-8` ou refusés. Un 404/410 sur un désabonnement en un clic compte comme un
+échec.
 
 ## Gmail, libellés et mode archive
 

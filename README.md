@@ -70,13 +70,13 @@ runs locally, reads headers only and journals every move, so you can undo it.
   answered and recent mail. Protected messages are shown but never auto-moved or auto-unsubscribed.
 - **Plans before acting.** Writes a reviewable `plan.json` with exact UIDs, destinations and
   unsubscribe targets. Nothing changes during `scan`, `report` or `plan`.
-- **Files reversibly.** Moves to folders/labels, Junk or Trash; Gmail archive removes the Inbox label.
+- **Files reversibly.** Moves to folders/labels or Junk; Gmail archive removes the Inbox label.
   Every move is journaled with COPYUID and Message-ID, and `undo` restores it.
 - **Unsubscribes safely.** RFC 8058 one-click POST, `mailto:`, or a manual link. No body links, no
   redirects, no cookies, no local/private targets.
 - **Exports rules** for Gmail filters and Sieve, so new mail can be filed automatically after you
   review the rules.
-- **Never permanently deletes.** No empty Trash, no “delete forever”, no bare expunge on Trash.
+- **Never permanently deletes.** It never uses the Trash, never empties it, has no “delete forever”, and never runs a bare expunge.
 
 ## What it does not do
 
@@ -159,7 +159,7 @@ exit with code **1**.
 
 | Guarantee | How it works |
 |---|---|
-| **No permanent deletion** | Moves copy first and use `UID EXPUNGE` only. No mailbox-wide expunge; Trash is never emptied. If the server lacks UIDPLUS/MOVE, moves are refused. |
+| **No permanent deletion** | Moves copy first and use `UID EXPUNGE` only. No mailbox-wide expunge; the Trash is never used or emptied. If the server lacks UIDPLUS/MOVE, moves are refused. |
 | **Protected mail** | Banks, security codes, invoices, travel, medical, government, legal, personal, starred, answered and recent mail are never auto-moved or auto-unsubscribed. |
 | **Reversible moves** | An append-only JSONL journal records COPYUID and Message-ID. Gmail archive records `X-GM-MSGID`. `undo` verifies the message before restoring. |
 | **Safe unsubscribe** | `List-Unsubscribe` headers only, RFC 8058 POST, no redirects/cookies/proxies, 32 KB cap, public HTTPS only, private/local targets rejected. |
@@ -178,7 +178,7 @@ Full threat model: [docs/SAFETY.md](docs/SAFETY.md).
 | iCloud | App-specific password | Apple 2FA required. |
 | Fastmail | App password | Scoped IMAP/SMTP password; Sieve export. |
 | Proton | Proton Mail Bridge | Bridge must run; use its IMAP/SMTP host, port and password. |
-| Custom IMAP | Login or XOAUTH2 | Set host/port/TLS. Special-use flags are used for Trash/Junk/Archive. |
+| Custom IMAP | Login or XOAUTH2 | Set host/port/TLS. Special-use flags are used for Junk/Archive. |
 
 More detail: [docs/PROVIDERS.md](docs/PROVIDERS.md).
 
@@ -213,8 +213,8 @@ Use `--config path.toml` for a non-default config and `--json` for machine-reada
 | promotion | `CleanYourMail/Promotions` | file + unsubscribe if automatic |
 | social | `CleanYourMail/Social` | file |
 | notification | `CleanYourMail/Notifications` | file |
-| cold | `CleanYourMail/Cold` | file |
-| spam | `Junk` (or `Spam`) | move to Junk; already-junk spam may go to Trash |
+| cold | `CleanYourMail/Outreach` (`Comerciales` with `init --lang es`) | file |
+| spam | `Junk` (or `Spam`) | move to Junk; spam already in Junk stays there |
 | transactional | kept | never auto-moved |
 | personal | kept | never auto-moved |
 
@@ -222,9 +222,27 @@ Classification uses `List-Unsubscribe`, `List-ID`, `Precedence`, `Auto-Submitted
 `Authentication-Results`, campaign headers, sender domains/local parts, and subject wording in
 English and Spanish. It is deliberately conservative: a false “keep” is cheaper than a false move.
 
-The planner also skips messages younger than `policy.min_age_days` (default 30), starred or already
-answered, configured protected addresses/domains, transactional/personal mail, and anything over the
-per-group or per-run limits.
+The planner also skips starred or already answered messages, configured protected addresses/domains,
+transactional/personal mail, and anything over the per-group or per-run limits. Messages younger than
+`policy.min_age_days` (default 30) are kept, except advertising (newsletter, promotion, social or
+notification mail with `List-Unsubscribe` or `List-Id`), which can move after 3 days
+(`policy.min_age_days_bulk`). Protected mail is never moved.
+
+In advertising mail with `List-Unsubscribe`, generic and commerce words stop protecting only when the
+subject is clearly advertising (a `%`, a price, “gratis”, “oferta”...). Bills, payments, card charges,
+appointments, results, tickets, tax, security notices and replies stay protected.
+
+One subscription is one group, and batches stop between senders. `plan --senders N` plans only the
+N subscriptions with the most actionable messages. CleanYourMail never uses the Trash; spam already
+in Junk stays there, and because providers empty Junk on their own schedule, undo for spam works only
+until then. New configs name the cold-outreach folder `Outreach` (`Comerciales` with `init --lang es`);
+existing configs keep their names.
+
+`apply` re-checks the protected verdict of each message before moving it. Exported rules never include
+a sender that also has protected mail. A `mailto:` unsubscribe checks every recipient. `--redact` masks
+every address in all output. `undo` without `--run` restores the last run that moved mail and says
+which run; non-ASCII Message-IDs are searched with `CHARSET UTF-8` or refused. A 404/410 on a one-click
+unsubscribe counts as a failure.
 
 ## Gmail, labels and archive mode
 

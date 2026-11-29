@@ -25,14 +25,20 @@ The planner never auto-moves or auto-unsubscribes:
   contracts, utilities.
 - **Starred messages** (`\Flagged`) and messages the person already answered (`\Answered`), when the
   policy flags are on (they are by default).
-- **Recent messages** — younger than `policy.min_age_days` (default 30).
+- **Recent messages** — younger than `policy.min_age_days` (default 30), except advertising
+  (newsletter, promotion, social or notification mail with `List-Unsubscribe` or `List-Id`), which can
+  move after `policy.min_age_days_bulk` (default 3 days). Protected mail is never moved.
 - **Configured senders** — `policy.protect_addresses` and `policy.protect_domains`, including
   subdomains.
 - **Anything the classifier is not confident about** — it falls back to personal/keep.
 
-The subject matcher is intentionally broad and bilingual (English and Spanish). It will sometimes
-protect a promotion that says "order now" or "your account". That is acceptable. Do not weaken the
-matcher to clean one sender; add a narrower rule or move that sender manually.
+The subject matcher is intentionally broad and bilingual (English and Spanish). In advertising mail
+with `List-Unsubscribe`, generic and commerce words ("order", "account", "appointment"...) stop
+protecting only when the subject is clearly advertising: a `%`, a price, "gratis", "oferta"...
+Bills, payments, card charges, appointments, results, tickets, tax, security notices and replies
+stay protected, and so do important words. `apply` re-checks the protected verdict of every message
+before moving it, and exported rules never include a sender that also has protected mail. Do not
+weaken the matcher to clean one sender; add a narrower rule or move that sender manually.
 
 ### How to protect a sender
 
@@ -178,7 +184,8 @@ Inline `password = "..."` works but produces a warning. Do not use it. Do not pu
 repo, shell history, screenshots, JSON output, issue reports or chat. On Unix, `password_file` should
 be mode 600. The state directory is created with private permissions where supported.
 
-Outlook uses Microsoft sign-in instead of `password_*`. `connect outlook` stores only a refresh token
+Outlook/Microsoft 365 work accounts use Microsoft sign-in instead of `password_*` (personal
+Outlook.com/Hotmail accounts do not work today). `connect outlook` stores only a refresh token
 in `~/.secrets/cleanyourmail-oauth.json`; access tokens are memory-only. The file is private and can
 be revoked from the Microsoft account.
 
@@ -195,6 +202,33 @@ re-scan. Deleting the local state does not revoke anything.
 - The tool does not read bodies, so it cannot detect a phishing message that looks transactional.
   When in doubt, keep it and let the person decide.
 - The tool does not bypass tenant policy, IMAP restrictions, 2FA or Proton Bridge.
+
+## Known limits
+
+These are known and accepted in 2.0. Each errs on the safe side or is documented.
+
+- **A crash between the move and the journal entry.** The journal entry is written after the MOVE
+  succeeds. If the process dies in that gap, the mail is moved but has no undo record. Restore it by
+  hand from the destination folder.
+- **Locks.** A lock older than one hour is treated as stale even if its run is still alive, and
+  `scan` and `folders --create` take no lock. Do not run two sessions at once.
+- **One Microsoft account.** The token store keeps one Microsoft account; connecting a second one
+  replaces the first. For several accounts use separate configs, and reconnect when you switch.
+- **Windows password files.** On Windows the password file gets no ACL change (only `chmod`), unlike
+  the OAuth store. Your user profile is private by default; keep the file there.
+- **Company address on a group.** A person posting from a company address to a group that adds
+  `List-Unsubscribe` is treated like advertising and can be filed.
+- **Over-protection.** Some mail stays in the inbox on purpose: phone fragments such as `900-123`
+  next to "código", "Your next order ships free", "Login alert: 20% off antivirus". Salon, clinic,
+  hotel and ticket ads that use appointment, ticket, results or tax wording also stay protected.
+- **Only the newest unsubscribe header.** If the newest `List-Unsubscribe` header is unusable, older
+  valid ones are not tried; they could be stale.
+- **Reserved folder names.** A destination shaped like `__name__` is refused, so a folder with that
+  shape cannot be used.
+- **Slow DNS.** The address lookup for an unsubscribe URL has no timeout of its own, so a slow
+  resolver can exceed `timeout_seconds`.
+- **Proton with `--ssl`.** `init --ssl` for Proton keeps Bridge's STARTTLS port 1143 with implicit
+  TLS, which does not match. Remove `--ssl` or fix `imap_port` and `imap_starttls` by hand.
 
 ## Pre-apply checklist
 

@@ -64,12 +64,12 @@
   郵件會顯示，但絕不會被自動移動或退訂。
 - **先計畫再執行。** 產生可審閱的 `plan.json`，包含精確 UID、目標和退訂對象。`scan`、`report`、
   `plan` 期間不會改變任何東西。
-- **可逆歸檔。** 移動到資料夾/標籤、Junk 或 Trash；Gmail 封存會移除 Inbox 標籤。每次移動都用
+- **可逆歸檔。** 移動到資料夾/標籤或 Junk；Gmail 封存會移除 Inbox 標籤。每次移動都用
   COPYUID 和 Message-ID 記錄，`undo` 可還原。
 - **安全退訂。** RFC 8058 一鍵 POST、`mailto:` 或手動連結。不使用本文連結、重新導向、Cookie 或
   本機/私有目標。
 - **匯出規則**：Gmail 篩選器和 Sieve。你審閱後，新郵件可以自動歸檔。
-- **絕不永久刪除。** 不清空 Trash，沒有「永久刪除」，也不會對 Trash 做全信箱 EXPUNGE。
+- **絕不永久刪除。** 從不使用也不清空 Trash，沒有「永久刪除」，也不會做全信箱 EXPUNGE。
 
 ## 它不做什麼
 
@@ -151,7 +151,7 @@ python tools/mail.py undo --run <run> --yes
 
 | 保證 | 實作方式 |
 |---|---|
-| **不永久刪除** | 移動先複製，只使用 `UID EXPUNGE`。不做全信箱 EXPUNGE，絕不清空 Trash。伺服器不支援 UIDPLUS/MOVE 時拒絕移動。 |
+| **不永久刪除** | 移動先複製，只使用 `UID EXPUNGE`。不做全信箱 EXPUNGE，絕不使用或清空 Trash。伺服器不支援 UIDPLUS/MOVE 時拒絕移動。 |
 | **保護郵件** | 銀行、安全驗證碼、發票、旅行、醫療、政府、法律、個人、星號、已回覆和近期郵件絕不會被自動移動或退訂。 |
 | **可逆移動** | 附加式 JSONL 日誌記錄 COPYUID 和 Message-ID。Gmail 封存記錄 `X-GM-MSGID`。`undo` 在還原前驗證郵件。 |
 | **安全退訂** | 僅使用 `List-Unsubscribe` 標頭，RFC 8058 POST，無重新導向/Cookie/代理，32 KB 上限，僅公開 HTTPS，拒絕私有/本機目標。 |
@@ -170,7 +170,7 @@ python tools/mail.py undo --run <run> --yes
 | iCloud | App 專用密碼 | 需要 Apple 2FA。 |
 | Fastmail | 應用程式密碼 | 有範圍的 IMAP/SMTP 密碼；Sieve 匯出。 |
 | Proton | Proton Mail Bridge | 必須執行 Bridge；使用其 IMAP/SMTP 主機、連接埠和密碼。 |
-| 自訂 IMAP | Login 或 XOAUTH2 | 設定主機/連接埠/TLS。Trash/Junk/Archive 使用 special-use 旗標。 |
+| 自訂 IMAP | Login 或 XOAUTH2 | 設定主機/連接埠/TLS。Junk/Archive 使用 special-use 旗標。 |
 
 更多細節：[docs/PROVIDERS.md](docs/PROVIDERS.md)。
 
@@ -205,8 +205,8 @@ python tools/mail.py undo --run <run> --yes
 | 促銷 | `CleanYourMail/Promotions` | 歸檔 + 自動退訂（如適用） |
 | 社群 | `CleanYourMail/Social` | 歸檔 |
 | 通知 | `CleanYourMail/Notifications` | 歸檔 |
-| 冷郵件 | `CleanYourMail/Cold` | 歸檔 |
-| 垃圾郵件 | `Junk`（或 `Spam`） | 移到 Junk；已在 Junk 的垃圾郵件可移到 Trash |
+| 冷郵件 | `CleanYourMail/Outreach`（`init --lang es` 時為 `Comerciales`） | 歸檔 |
+| 垃圾郵件 | `Junk`（或 `Spam`） | 移到 Junk；已在 Junk 的垃圾郵件留在原處 |
 | 交易郵件 | 保留 | 永不自動移動 |
 | 個人郵件 | 保留 | 永不自動移動 |
 
@@ -214,8 +214,23 @@ python tools/mail.py undo --run <run> --yes
 行銷標頭、寄件者網域/本機部分，以及英語和西班牙語的主旨措辭。它刻意保守：錯誤地「保留」比錯誤地
 移動代價更低。
 
-規劃器也會跳過比 `policy.min_age_days`（預設 30 天）更新的郵件、星號或已回覆郵件、設定的保護
-地址/網域、交易/個人郵件，以及超過單組或單次執行上限的郵件。
+規劃器也會跳過星號或已回覆郵件、設定的保護地址/網域、交易/個人郵件，以及超過單組或單次執行上限的
+郵件。比 `policy.min_age_days`（預設 30 天）更新的郵件會保留，但廣告（帶 `List-Unsubscribe` 或
+`List-Id` 的電子報、促銷、社群和通知郵件）可在 3 天後移動（`policy.min_age_days_bulk`）。受保護郵件
+絕不會被移動。
+
+在帶 `List-Unsubscribe` 的廣告郵件中，只有當主旨明顯是廣告（`%`、價格、「gratis」、「oferta」等）時，
+通用詞和商業詞才不再提供保護。帳單、付款、刷卡扣款、預約、結果、票券、稅務、安全通知和回覆仍受保護。
+
+一個訂閱就是一個群組，批次在寄件者之間停止。`plan --senders N` 只規劃可處理郵件最多的 N 個訂閱。
+CleanYourMail 從不使用 Trash；已在 Junk 的垃圾郵件留在原處，由於服務商按自己的節奏清空 Junk，垃圾郵件的
+復原只在此之前有效。新設定把冷郵件資料夾命名為 `Outreach`（`init --lang es` 時為 `Comerciales`），
+既有設定保留原名稱。
+
+`apply` 在移動前會重新檢查每封郵件是否受保護。匯出的規則從不包含同時有受保護郵件的寄件者。`mailto:`
+退訂會檢查所有收件者。`--redact` 會在所有輸出中遮蔽每個地址。不帶 `--run` 的 `undo` 會還原最後一次
+移動過郵件的執行並說明是哪一次；非 ASCII 的 Message-ID 用 `CHARSET UTF-8` 搜尋，否則拒絕。一鍵退訂
+回傳 404/410 視為失敗。
 
 ## Gmail、標籤和封存模式
 

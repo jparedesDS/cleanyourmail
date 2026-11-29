@@ -66,12 +66,12 @@
   보호된 메시지는 표시되지만 자동으로 이동되거나 수신 거부되지 않습니다.
 - **행동 전에 계획합니다.** 정확한 UID, 대상, 수신 거부 대상을 담은 검토 가능한 `plan.json`을
   작성합니다. `scan`, `report`, `plan` 중에는 아무것도 바뀌지 않습니다.
-- **되돌릴 수 있게 정리합니다.** 폴더/라벨, Junk, Trash로 이동합니다. Gmail 보관은 Inbox 라벨을
+- **되돌릴 수 있게 정리합니다.** 폴더/라벨 또는 Junk로 이동합니다. Gmail 보관은 Inbox 라벨을
   제거합니다. 모든 이동은 COPYUID와 Message-ID로 기록되며 `undo`로 복원됩니다.
 - **안전하게 수신 거부합니다.** RFC 8058 원클릭 POST, `mailto:`, 수동 링크. 본문 링크, 리디렉션,
   쿠키, 로컬/사설 대상은 사용하지 않습니다.
 - **규칙 내보내기**: Gmail 필터와 Sieve. 검토 후 새 메일을 자동 정리할 수 있습니다.
-- **영구 삭제는 없습니다.** Trash를 비우지 않고, “영구 삭제”도 없으며, Trash 전체 EXPUNGE도 하지
+- **영구 삭제는 없습니다.** Trash를 사용하지도 비우지도 않고, “영구 삭제”도 없으며, 전체 EXPUNGE도 하지
   않습니다.
 
 ## 하지 않는 일
@@ -154,7 +154,7 @@ python tools/mail.py undo --run <run> --yes
 
 | 보장 | 방식 |
 |---|---|
-| **영구 삭제 없음** | 이동은 먼저 복사하고 `UID EXPUNGE`만 사용합니다. 전체 메일함 EXPUNGE는 없고 Trash도 비우지 않습니다. UIDPLUS/MOVE가 없으면 이동을 거부합니다. |
+| **영구 삭제 없음** | 이동은 먼저 복사하고 `UID EXPUNGE`만 사용합니다. 전체 메일함 EXPUNGE는 없고 Trash는 사용하지도 비우지도 않습니다. UIDPLUS/MOVE가 없으면 이동을 거부합니다. |
 | **보호 메일** | 은행, 보안 코드, 청구서, 여행, 의료, 정부, 법률, 개인, 별표, 답장한 메일, 최근 메일은 자동으로 이동되거나 수신 거부되지 않습니다. |
 | **되돌릴 수 있는 이동** | 추가 전용 JSONL 저널에 COPYUID와 Message-ID를 기록합니다. Gmail 보관은 `X-GM-MSGID`를 기록합니다. `undo`는 복원 전에 메시지를 검증합니다. |
 | **안전한 수신 거부** | `List-Unsubscribe` 헤더만, RFC 8058 POST, 리디렉션/쿠키/프록시 없음, 32 KB 제한, 공개 HTTPS만, 사설/로컬 대상 거부. |
@@ -168,12 +168,12 @@ python tools/mail.py undo --run <run> --yes
 | 제공업체 | 인증 | 참고 |
 |---|---|---|
 | Gmail / Google Workspace | 앱 비밀번호(2FA 필요) | IMAP 활성화. 라벨, 보관, Junk, All Mail. |
-| Outlook.com / Microsoft 365 | Microsoft 로그인(`connect outlook`) | Outlook.com 개인 계정은 로그인되지만 Microsoft의 IMAP 서버가 세션을 거부하므로(`User is authenticated but not connected`, 2026년 10월부터 보고됨) 현재는 정리할 수 없습니다. CleanYourMail 2.0(개발 중)은 Microsoft Graph로 전환합니다. Microsoft 365 직장 계정은 테넌트가 IMAP을 허용하고 관리자가 동의하면 작동할 수 있습니다. 로그인은 refresh token을 저장하고 자동으로 갱신합니다.테넌트가 SMTP AUTH를 막을 수 있습니다. |
+| Outlook.com / Microsoft 365 | Microsoft 로그인(`connect outlook`) | Outlook.com 개인 계정은 로그인되지만 Microsoft의 IMAP 서버가 세션을 거부하므로(`User is authenticated but not connected`, 2026년 10월부터 보고됨) 현재는 정리할 수 없습니다. CleanYourMail 2.0(개발 중)은 Microsoft Graph로 전환합니다. Microsoft 365 직장 계정은 테넌트가 IMAP을 허용하고 관리자가 동의하면 작동할 수 있습니다. 로그인은 refresh token을 저장하고 자동으로 갱신합니다. 테넌트가 SMTP AUTH를 막을 수 있습니다. |
 | Yahoo | 앱 비밀번호 | Account Security → Generate app password. |
 | iCloud | 앱 전용 비밀번호 | Apple 2FA 필요. |
 | Fastmail | 앱 비밀번호 | 범위가 제한된 IMAP/SMTP 비밀번호, Sieve 내보내기. |
 | Proton | Proton Mail Bridge | Bridge가 실행 중이어야 합니다. IMAP/SMTP 호스트, 포트, 비밀번호를 사용하세요. |
-| 사용자 지정 IMAP | Login 또는 XOAUTH2 | 호스트/포트/TLS 설정. Trash/Junk/Archive에는 special-use 플래그를 사용합니다. |
+| 사용자 지정 IMAP | Login 또는 XOAUTH2 | 호스트/포트/TLS 설정. Junk/Archive에는 special-use 플래그를 사용합니다. |
 
 자세히: [docs/PROVIDERS.md](docs/PROVIDERS.md).
 
@@ -208,8 +208,8 @@ python tools/mail.py undo --run <run> --yes
 | 프로모션 | `CleanYourMail/Promotions` | 정리 + 자동이면 수신 거부 |
 | 소셜 | `CleanYourMail/Social` | 정리 |
 | 알림 | `CleanYourMail/Notifications` | 정리 |
-| 콜드 메일 | `CleanYourMail/Cold` | 정리 |
-| 스팸 | `Junk` (또는 `Spam`) | Junk로 이동. 이미 Junk인 스팸은 Trash로 |
+| 콜드 메일 | `CleanYourMail/Outreach`(`init --lang es`에서는 `Comerciales`) | 정리 |
+| 스팸 | `Junk` (또는 `Spam`) | Junk로 이동. 이미 Junk인 스팸은 그대로 둠 |
 | 거래성 | 유지 | 자동 이동 안 함 |
 | 개인 | 유지 | 자동 이동 안 함 |
 
@@ -217,8 +217,25 @@ python tools/mail.py undo --run <run> --yes
 캠페인 헤더, 발신자 도메인/로컬 부분, 영어와 스페인어 제목 표현을 사용합니다. 의도적으로 보수적이며,
 잘못 “유지”하는 것이 잘못 이동하는 것보다 비용이 적습니다.
 
-플래너는 또한 `policy.min_age_days`(기본 30일)보다 최신 메시지, 별표/이미 답장한 메시지, 설정된 보호
-주소/도메인, 거래성/개인 메일, 그룹/실행별 한도를 초과하는 항목을 건너뜁니다.
+플래너는 또한 별표/이미 답장한 메시지, 설정된 보호 주소/도메인, 거래성/개인 메일, 그룹/실행별 한도를
+초과하는 항목을 건너뜁니다. `policy.min_age_days`(기본 30일)보다 최신인 메시지는 유지하지만, 광고
+(`List-Unsubscribe` 또는 `List-Id`가 있는 뉴스레터, 프로모션, 소셜, 알림 메일)는 3일 뒤부터 이동할 수
+있습니다(`policy.min_age_days_bulk`). 보호된 메일은 절대 이동하지 않습니다.
+
+`List-Unsubscribe`가 있는 광고 메일에서는 제목이 분명한 광고일 때(`%`, 가격, “gratis”, “oferta” 등)에만
+일반 단어와 상거래 단어가 더 이상 보호하지 않습니다. 청구서, 결제, 카드 청구, 예약, 결과, 티켓, 세금,
+보안 알림, 답장은 계속 보호됩니다.
+
+구독 하나는 그룹 하나이며, 배치는 발신자 사이에서 멈춥니다. `plan --senders N`은 처리할 메시지가 가장
+많은 N개 구독만 계획합니다. CleanYourMail은 Trash를 사용하지 않습니다. 이미 Junk에 있는 스팸은 그대로
+남고, 제공업체가 자체 일정에 따라 Junk를 비우므로 스팸의 undo는 그때까지만 작동합니다. 새 설정에서는
+콜드 메일 폴더 이름이 `Outreach`(`init --lang es`에서는 `Comerciales`)이며, 기존 설정은 이름을 유지합니다.
+
+`apply`는 이동 전에 각 메시지의 보호 여부를 다시 확인합니다. 내보낸 규칙에는 보호된 메일도 있는
+발신자가 포함되지 않습니다. `mailto:` 구독 해지는 모든 수신자를 확인합니다. `--redact`는 모든 출력에서
+모든 주소를 가립니다. `--run` 없는 `undo`는 메일을 이동한 마지막 실행을 복원하고 어떤 실행인지
+알려 줍니다. ASCII가 아닌 Message-ID는 `CHARSET UTF-8`로 검색하거나 거부됩니다. 원클릭 구독 해지의
+404/410은 실패로 처리됩니다.
 
 ## Gmail, 라벨, 보관 모드
 

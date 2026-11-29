@@ -54,6 +54,44 @@ class SkillTest(unittest.TestCase):
         answer = text.split(heading, 1)[1].strip()
         self.assertFalse(answer.lower().startswith("yes"))
 
+    def test_docs_do_not_send_spam_to_trash(self):
+        stale = ("already-junk spam may go to Trash", "or Trash if it is already in Junk",
+                 "may send it to Trash", "Junk or Trash", "Junk, Trash")
+        for relative in [d for d in DOCS if d.endswith(".md")]:
+            text = (ROOT / relative).read_text(encoding="utf-8")
+            for phrase in stale:
+                with self.subTest(path=relative, phrase=phrase):
+                    self.assertNotIn(phrase, text)
+
+    def test_docs_do_not_name_the_old_cold_folder(self):
+        for relative in READMES + ["SKILL.md", "docs/FOLDERS.md"]:
+            text = (ROOT / relative).read_text(encoding="utf-8")
+            with self.subTest(path=relative):
+                self.assertNotIn("CleanYourMail/Cold", text)
+                self.assertIn("Outreach", text)
+
+    def test_readmes_keep_the_init_command_in_english(self):
+        english = re.findall(r"python tools/mail.py init --email \S+", (ROOT / "README.md").read_text(encoding="utf-8"))
+        for relative in READMES:
+            text = (ROOT / relative).read_text(encoding="utf-8")
+            with self.subTest(path=relative):
+                self.assertEqual(
+                    re.findall(r"python tools/mail.py init --email \S+", text), english)
+
+    def test_docs_state_the_advertising_age_rule(self):
+        for relative in READMES + ["SKILL.md"]:
+            text = (ROOT / relative).read_text(encoding="utf-8")
+            with self.subTest(path=relative):
+                self.assertIn("policy.min_age_days_bulk", text)
+        self.assertNotIn("order now", (ROOT / "docs/SAFETY.md").read_text(encoding="utf-8").split("Known limits")[0])
+
+    def test_safety_lists_known_limits(self):
+        text = (ROOT / "docs/SAFETY.md").read_text(encoding="utf-8")
+        self.assertIn("## Known limits", text)
+        for phrase in ("journal entry", "one hour", "one Microsoft account", "1143"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, text.split("## Known limits", 1)[1])
+
     def test_required_files_exist(self):
         for relative in DOCS:
             with self.subTest(path=relative):

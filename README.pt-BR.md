@@ -71,14 +71,14 @@ desfazer.
   descadastradas automaticamente.
 - **Planeja antes de agir.** Escreve um `plan.json` revisável com UIDs exatos, destinos e alvos de
   descadastro. Nada muda durante `scan`, `report` ou `plan`.
-- **Arquiva de forma reversível.** Move para pastas/marcadores, Junk ou Trash; arquivar no Gmail remove
+- **Arquiva de forma reversível.** Move para pastas/marcadores ou Junk; arquivar no Gmail remove
   o marcador Inbox. Cada movimento é registrado com COPYUID e Message-ID, e `undo` restaura.
 - **Descadastra com segurança.** POST one-click RFC 8058, `mailto:` ou link manual. Sem links do
   corpo, sem redirecionamentos, sem cookies, sem destinos locais/privados.
 - **Exporta regras** para filtros do Gmail e Sieve, para que novos e-mails sejam arquivados
   automaticamente depois que você revisar as regras.
-- **Nunca exclui permanentemente.** Não esvazia a Trash, não tem “excluir para sempre” e não faz
-  expunge geral na Trash.
+- **Nunca exclui permanentemente.** Nunca usa a Trash nem a esvazia, não tem “excluir para sempre” e não faz
+  expunge geral.
 
 ## O que ele não faz
 
@@ -113,7 +113,7 @@ envia os pedidos de descadastro. Ele não pula a revisão.
 ```bash
 git clone https://github.com/jparedesDS/cleanyourmail.git
 cd cleanyourmail
-python tools/mail.py init --email voce@exemplo.com --secret-file ~/.secrets/cleanyourmail.txt
+python tools/mail.py init --email you@example.com --secret-file ~/.secrets/cleanyourmail.txt
 ```
 
 Guarde a senha de app sem exibi-la (adicione `--clipboard` para lê-la da área de transferência):
@@ -161,7 +161,7 @@ saem com código **1**.
 
 | Garantia | Como funciona |
 |---|---|
-| **Sem exclusão permanente** | Os movimentos copiam primeiro e usam apenas `UID EXPUNGE`. Sem expunge geral; a Trash nunca é esvaziada. Se o servidor não tiver UIDPLUS/MOVE, o movimento é recusado. |
+| **Sem exclusão permanente** | Os movimentos copiam primeiro e usam apenas `UID EXPUNGE`. Sem expunge geral; a Trash nunca é usada nem esvaziada. Se o servidor não tiver UIDPLUS/MOVE, o movimento é recusado. |
 | **E-mail protegido** | Bancos, códigos de segurança, faturas, viagens, saúde, governo, jurídico, pessoal, favoritos, respondidos e recentes nunca são movidos nem descadastrados automaticamente. |
 | **Movimentos reversíveis** | Um journal JSONL append-only registra COPYUID e Message-ID. Arquivar no Gmail registra `X-GM-MSGID`. `undo` verifica a mensagem antes de restaurar. |
 | **Descadastro seguro** | Apenas cabeçalhos `List-Unsubscribe`, POST RFC 8058, sem redirecionamentos/cookies/proxies, limite de 32 KB, apenas HTTPS público, destinos privados/locais recusados. |
@@ -180,7 +180,7 @@ Modelo de ameaças completo: [docs/SAFETY.md](docs/SAFETY.md).
 | iCloud | Senha específica de app | Apple exige 2FA. |
 | Fastmail | Senha de app | Senha IMAP/SMTP com escopo; exportação Sieve. |
 | Proton | Proton Mail Bridge | O Bridge precisa estar rodando; use host, porta e senha IMAP/SMTP dele. |
-| IMAP próprio | Login ou XOAUTH2 | Configure host/porta/TLS. Flags special-use são usadas para Trash/Junk/Archive. |
+| IMAP próprio | Login ou XOAUTH2 | Configure host/porta/TLS. Flags special-use são usadas para Junk/Archive. |
 
 Mais detalhes: [docs/PROVIDERS.md](docs/PROVIDERS.md).
 
@@ -215,8 +215,8 @@ Use `report --redact --no-subjects` antes de compartilhar uma tela.
 | promoção | `CleanYourMail/Promotions` | arquivar + descadastrar se automático |
 | social | `CleanYourMail/Social` | arquivar |
 | notificação | `CleanYourMail/Notifications` | arquivar |
-| contato frio | `CleanYourMail/Cold` | arquivar |
-| spam | `Junk` (ou `Spam`) | mover para Junk; spam que já está em Junk pode ir para Trash |
+| contato frio | `CleanYourMail/Outreach` (`Comerciales` com `init --lang es`) | arquivar |
+| spam | `Junk` (ou `Spam`) | mover para Junk; spam que já está em Junk fica lá |
 | transacional | mantido | nunca movido automaticamente |
 | pessoal | mantido | nunca movido automaticamente |
 
@@ -225,9 +225,28 @@ A classificação usa `List-Unsubscribe`, `List-ID`, `Precedence`, `Auto-Submitt
 assunto em inglês e espanhol. É deliberadamente conservadora: um falso “manter” custa menos que um
 falso movimento.
 
-O planejador também ignora mensagens mais novas que `policy.min_age_days` (30 por padrão), favoritas
-ou já respondidas, endereços/domínios protegidos, e-mail transacional/pessoal e tudo que passar dos
-limites por grupo ou por execução.
+O planejador também ignora mensagens favoritas ou já respondidas, endereços/domínios protegidos, e-mail
+transacional/pessoal e tudo que passar dos limites por grupo ou por execução. Mensagens mais novas que
+`policy.min_age_days` (30 por padrão) são mantidas, exceto publicidade (newsletters, promoções, redes
+sociais e notificações com `List-Unsubscribe` ou `List-Id`), que pode ser movida após 3 dias
+(`policy.min_age_days_bulk`). E-mail protegido nunca é movido.
+
+Na publicidade com `List-Unsubscribe`, palavras genéricas e comerciais deixam de proteger apenas quando
+o assunto é claramente publicitário (um `%`, um preço, “gratis”, “oferta”...). Faturas, pagamentos,
+cobranças no cartão, consultas, resultados, ingressos, impostos, avisos de segurança e respostas
+continuam protegidos.
+
+Uma assinatura é um grupo, e os lotes param entre remetentes. `plan --senders N` planeja só as N
+assinaturas com mais mensagens acionáveis. O CleanYourMail nunca usa a Trash; spam que já está em Junk
+fica lá e, como os provedores esvaziam o Junk no seu próprio ritmo, desfazer o spam só funciona até
+então. Novas configurações chamam de `Outreach` (`Comerciales` com `init --lang es`) a pasta de contato
+frio; as existentes mantêm seus nomes.
+
+`apply` verifica de novo se cada mensagem é protegida antes de movê-la. As regras exportadas nunca
+incluem um remetente que também tenha e-mail protegido. Um cancelamento `mailto:` verifica todos os
+destinatários. `--redact` oculta todos os endereços em toda a saída. `undo` sem `--run` restaura a
+última execução que moveu e-mail e diz qual; Message-IDs não ASCII são pesquisados com `CHARSET UTF-8`
+ou recusados. Um 404/410 no cancelamento de um clique conta como falha.
 
 ## Gmail, marcadores e modo arquivo
 
