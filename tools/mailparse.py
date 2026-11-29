@@ -150,11 +150,12 @@ def _date(value: str) -> str | None:
         return None
     if parsed is None:
         return None
-    if parsed.tzinfo is None:
-        from datetime import timezone
+    from datetime import timezone
 
+    if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.isoformat(timespec="seconds")
+    # One offset for every date: the cache and the planner compare them as text.
+    return parsed.astimezone(timezone.utc).isoformat(timespec="seconds")
 
 
 def clean_subject(subject: str) -> str:

@@ -838,7 +838,7 @@ def cmd_report(args) -> int:
         f"({data['oldest'] or '?'} -> {data['newest'] or '?'})")
     say(f"Unread ...... {human_count(totals.get('unread', 0), 'message')}")
     say(f"Size ........ {human_bytes(totals.get('bytes', 0))}")
-    say(f"Protected ... {human_count(totals.get('protected', 0), 'message')} kept by policy")
+    say(f"Protected ... {human_count(totals.get('protected', 0), 'message')}")
     for line in stay_lines(totals.get("stays", {})):
         say(f"  {line}")
     say(READ_STATE_LINE)
@@ -1908,6 +1908,16 @@ def _positive_int(value: str) -> int:
     return number
 
 
+def _non_negative_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{value!r} is not a whole number") from None
+    if number < 0:
+        raise argparse.ArgumentTypeError("must be 0 or more")
+    return number
+
+
 def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--config", help="Path to cleanyourmail.toml")
@@ -1971,7 +1981,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("scan", parents=[common], help="Read headers into the local cache")
     p.add_argument("--mailbox", action="append", help="Mailbox to scan (repeatable)")
-    p.add_argument("--days", type=int, default=None, help="How far back to scan")
+    p.add_argument("--days", type=_non_negative_int, default=None,
+                   help="How far back to scan, in days (0 = the whole mailbox)")
     p.add_argument("--all", action="store_true", help="Scan the whole mailbox (slow)")
     p.set_defaults(func=cmd_scan)
 
@@ -1999,7 +2010,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--action", action="append", choices=["move", "unsubscribe"])
     p.add_argument("--group", action="append")
     p.add_argument("--category", action="append")
-    p.add_argument("--limit", type=int, default=None,
+    p.add_argument("--limit", type=_positive_int, default=None,
                    help="Max messages to move (cut between senders, never inside one, "
                         "unless the first sender alone exceeds it) and max "
                         "unsubscribe requests")
@@ -2011,7 +2022,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("plan", nargs="?", default=None)
     p.add_argument("--target", default=None)
     p.add_argument("--group", action="append")
-    p.add_argument("--limit", type=int, default=None)
+    p.add_argument("--limit", type=_positive_int, default=None)
     p.add_argument("--yes", action="store_true")
     p.add_argument("--redact", action="store_true", help="Mask addresses and targets in output")
     p.set_defaults(func=cmd_unsubscribe)

@@ -420,6 +420,10 @@ class PlanningTest(unittest.TestCase):
                                         "dest": "X"}]},
             {"version": 1, "actions": [{"type": "unsubscribe", "target": "x",
                                         "mode": "bad"}]},
+            # A4-02: groups must be a list of objects.
+            {"version": 1, "groups": [1]},
+            {"version": 1, "groups": {"a": 1}},
+            {"version": 1, "groups": "x"},
         ):
             with self.subTest(data=data):
                 with self.assertRaises(ValueError):
@@ -462,6 +466,14 @@ class PlanningTest(unittest.TestCase):
         plan = build_plan([message(1)], config(min_age_days_bulk=4, spam_min_confidence=75))
         self.assertEqual(plan.limits["min_age_days_bulk"], 4)
         self.assertEqual(plan.limits["spam_min_confidence"], 75)
+
+    def test_dates_with_offsets_sort_by_time_not_text(self):
+        # A4-15: 10:00+02:00 is 08:00 UTC, older than 09:30+00:00.
+        early = message(1, from_addr="a@a.example", date="2025-01-01T10:00:00+02:00")
+        late = message(2, from_addr="a@a.example", date="2025-01-01T09:30:00+00:00")
+        plan = build_plan([late, early], config(max_messages_per_group=1))
+        moves = [a for a in plan.actions if a["type"] == "move"]
+        self.assertEqual(moves[0]["uids"], [1])
 
     def test_summary_skips_kept_people(self):
         plan = build_plan([message(1, "personal")], config())

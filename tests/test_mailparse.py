@@ -13,6 +13,13 @@ from mailparse import (FETCH_HEADER_SPEC, auth_failed, choose_unsubscribe,
 WHEN = dt.datetime(2025, 1, 1, 12, 0, tzinfo=dt.timezone.utc)
 
 
+class DateTest(unittest.TestCase):
+    def test_dates_are_stored_in_utc(self):
+        # A4-15: dates are compared as text, so they must share one offset.
+        parsed = parse_headers(b"From: a@x.example\r\nDate: Wed, 01 Jan 2025 10:00:00 +0200\r\n")
+        self.assertEqual(parsed.date, "2025-01-01T08:00:00+00:00")
+
+
 class ControlCharacterTest(unittest.TestCase):
     def test_list_unsubscribe_drops_control_characters(self):
         # A3-07: an escape sequence in a header must not reach the terminal.

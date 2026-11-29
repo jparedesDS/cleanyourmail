@@ -262,6 +262,43 @@ class CliTest(unittest.TestCase):
             for group in report[key]:
                 self.assertNotIn("messages", group)
 
+    def test_counts_must_be_positive_and_days_not_negative(self):
+        # A4-13: like `plan --senders`, limits refuse 0 and negatives.
+        self.assertEqual(self.cli("scan")[0], 0)
+        self.assertEqual(self.cli("plan")[0], 0)
+        plan_file = next((self.temp / "state").glob("*/plan.json"))
+        for args in (("apply", str(plan_file), "--limit", "0"),
+                     ("apply", str(plan_file), "--limit", "-3"),
+                     ("unsubscribe", str(plan_file), "--limit", "0"),
+                     ("scan", "--days", "-5")):
+            with self.subTest(args=args):
+                with self.assertRaises(SystemExit) as raised:
+                    self.cli(*args)
+                self.assertEqual(raised.exception.code, 2)
+
+    def test_scan_days_zero_scans_the_whole_mailbox(self):
+        # A4-14: `--days 0` is the documented way to scan everything.
+        import mail
+
+        help_text = mail.build_parser()._subparsers._group_actions[0].choices["scan"].format_help()
+        self.assertIn("0 = the whole mailbox", " ".join(help_text.split()))
+        code, out, err = self.cli("scan", "--days", "0", "--json")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["total"], 2)
+        searches = [line for line in self.state.command_log if " UID SEARCH " in line]
+        self.assertNotIn("SINCE", searches[-1])
+
+    def test_report_explains_what_stays_once(self):
+        # A4-10, A4-11: text and JSON stays lines; protected is stated once.
+        self.assertEqual(self.cli("scan")[0], 0)
+        code, out, err = self.cli("report")
+        self.assertEqual(code, 0, err)
+        self.assertIn("1 kept because they look important", out)
+        self.assertNotIn("kept by policy", out)
+        code, out, err = self.cli("report", "--json")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["totals"]["stays"].get("protected"), 1)
+
     def test_plan_text_explains_what_stays(self):
         state = FakeIMAPState()
         server = FakeIMAPServer(state).start()
@@ -354,10 +391,17 @@ class CliTest(unittest.TestCase):
         code, out, err = self.cli("apply", str(plan_file))
         self.assertEqual(code, 3)
         self.assertIn("--yes", out)
-        code, out, err = self.cli("apply", str(plan_file), "--yes",
-                                  "--action", "unsubscribe", "--limit", "0")
+        # --limit must be 1 or more now (A4-13); keep the run offline instead.
+        import mail
+        from unsub import UnsubResult
+
+        with patch.object(mail, "perform",
+                          return_value=UnsubResult("sent", "one-click", "x")) as perform:
+            code, out, err = self.cli("apply", str(plan_file), "--yes",
+                                      "--action", "unsubscribe", "--limit", "1")
         self.assertEqual(code, 0, err + out)
-        self.assertIn("0 unsubscribe", out)
+        self.assertIn("1 unsubscribe", out)
+        self.assertEqual(perform.call_count, 1)
 
     def test_plan_senders_must_be_positive(self):
         for value in ("0", "-1", "x"):

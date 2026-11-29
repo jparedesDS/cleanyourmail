@@ -273,7 +273,7 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
     group.unread = sum(1 for item in items if "\\Seen" not in {f.upper() for f in item.flags})
     group.confidence = max(item.confidence for item in items)
     group.senders = sorted({item.from_addr for item in items if item.from_addr})[:12]
-    dates = sorted(item.date for item in items if item.date)
+    dates = sorted((item.date for item in items if item.date), key=_when)
     group.oldest = dates[0] if dates else None
     group.newest = dates[-1] if dates else None
     group.protected = any(item.protected for item in items)
@@ -295,7 +295,7 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
     chosen = None
     with_unsub = [item for item in items if item.list_unsub]
     if with_unsub:
-        newest = max(with_unsub, key=lambda item: item.date or "")
+        newest = max(with_unsub, key=lambda item: _when(item.date))
         header, post = newest.list_unsub, newest.list_unsub_post
         chosen = choose_unsubscribe(header, post, config.unsubscribe)
         if chosen:
@@ -368,7 +368,7 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
             continue
         dated.append((item.date or "", item.mailbox, item.uid))
 
-    dated.sort()  # oldest first
+    dated.sort(key=lambda row: (_when(row[0]), row[1], row[2]))  # oldest first
     per_group = max(0, int(policy.max_messages_per_group))
     selected = dated[:per_group]
     for _date, mailbox, uid in selected:
@@ -428,6 +428,14 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
     digest = hashlib.sha1(f"{category}|{subscription}".encode()).hexdigest()[:8]
     group.key = f"{category}-{domain or 'unknown'}-{digest}"
     return group
+
+
+_NO_DATE = from_iso("0001-01-01T00:00:00+00:00")
+
+
+def _when(value: str | None):
+    """Sort key for a stored date: the moment in time, not the text."""
+    return from_iso(value) or _NO_DATE
 
 
 def _same_folder(mailbox: str, folder: str) -> bool:
@@ -540,11 +548,14 @@ def plan_from_dict(data: dict) -> Plan:
     plan.stats = data.get("stats", {}) or {}
     plan.limits = data.get("limits", {}) or {}
     plan.uidvalidity = {str(k): int(v) for k, v in (data.get("uidvalidity") or {}).items()}
+    raw_groups = data.get("groups", []) or []
+    if not isinstance(raw_groups, list) or not all(isinstance(g, dict) for g in raw_groups):
+        raise ValueError("plan groups must be an array of objects")
     raw_protected = data.get("protected_senders") or []
     if not isinstance(raw_protected, list):
         raise ValueError("plan protected_senders must be an array")
     plan.protected_senders = [str(item).strip().lower() for item in raw_protected if item]
-    for raw in data.get("groups", []):
+    for raw in raw_groups:
         if raw.get("folder") == TRASH_LEGACY:
             raise ValueError("this plan was made by an older version and uses the Trash; "
                              "run plan again")
