@@ -34,6 +34,22 @@ class SafetyTest(unittest.TestCase):
 
         self.assertFalse(protect_verdict(headers("news@example.com", "Weekly news")).protected)
 
+    def test_generic_word_does_not_protect_bulk_promotion(self):
+        for unsub in ({"list_unsub": "<https://shop.example/u>"}, {"list_id": "<shop.example>"}):
+            with self.subTest(unsub=unsub):
+                result = classify(headers(subject="Mejora tu cuenta con 50% de descuento", **unsub))
+                self.assertFalse(result.protected)
+
+    def test_generic_word_still_protects_direct_mail(self):
+        self.assertTrue(classify(headers(subject="Tu cuenta ha cambiado")).protected)
+
+    def test_strong_word_protects_bulk_mail(self):
+        for subject in ("Tu factura de noviembre", "Your order has shipped",
+                        "Código de verificación 123456", "Security alert on your account"):
+            with self.subTest(subject=subject):
+                self.assertTrue(classify(headers(
+                    subject=subject, list_unsub="<https://x.example/u>")).protected)
+
     def test_sender_protected(self):
         self.assertIsNotNone(sender_protected("a@b.example", ["b.example"]))
         self.assertIsNotNone(sender_protected("a@x.b.example", ["b.example"]))

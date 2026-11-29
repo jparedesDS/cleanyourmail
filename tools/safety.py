@@ -8,17 +8,25 @@ from mailparse import ParsedHeaders, auth_failed, clean_subject
 
 # Words that mean "a human, a bill or an account depends on this". When in doubt,
 # we protect: a missed newsletter is a nuisance, a missed bank notice is not.
-PROTECTED_SUBJECT = re.compile(
-    r"(?:\b(?:security|verify|verification|code|otp|one[- ]time|password|passcode|2fa|two[- ]factor|"
-    r"sign[- ]?in|login|account|alert|statement|invoice|receipt|payment|paid|refund|tax|payroll|"
+# STRONG words always protect. WEAK words are generic: advertising uses them too, so
+# they protect only mail that is not bulk (no List-Unsubscribe / List-Id).
+STRONG_SUBJECT = re.compile(
+    r"(?:\b(?:code|otp|one[- ]time|password|passcode|2fa|two[- ]factor|"
+    r"sign[- ]?in|login|statement|invoice|receipt|payment|paid|refund|tax|payroll|"
     r"payslip|bank|card|loan|mortgage|insurance|policy|claim|appointment|prescription|medical|"
     r"lab result|visa|passport|boarding|flight|booking|reservation|itinerary|order|shipment|"
     r"delivery|contract|legal|court|government|immigration|social security|tuition|rent|utility)\b|"
-    r"\b(?:seguridad|verificaci[oó]n|c[oó]digo|contrase[nñ]a|cuenta|alerta|extracto|factura|recibo|"
+    r"\b(?:c[oó]digo|contrase[nñ]a|extracto|factura|recibo|"
     r"pago|pagado|reembolso|impuesto|n[oó]mina|banco|tarjeta|pr[eé]stamo|hipoteca|seguro|p[oó]liza|"
     r"reclamaci[oó]n|cita|receta|m[eé]dico|resultado|visado|pasaporte|embarque|vuelo|reserva|"
     r"itinerario|pedido|env[ií]o|entrega|contrato|legal|juzgado|gobierno|inmigraci[oó]n|"
     r"matr[ií]cula|alquiler|luz|agua|gas)\b)",
+    re.IGNORECASE,
+)
+
+WEAK_SUBJECT = re.compile(
+    r"(?:\b(?:security|verify|verification|account|alert)\b|"
+    r"\b(?:seguridad|verificaci[oó]n|cuenta|alerta)\b)",
     re.IGNORECASE,
 )
 
@@ -102,7 +110,9 @@ def protect_verdict(headers: ParsedHeaders, protect_domains: list[str] | None = 
     if reason:
         return Verdict(True, reason)
     subject = clean_subject(headers.subject)
-    match = PROTECTED_SUBJECT.search(subject)
+    match = STRONG_SUBJECT.search(subject) or TRANSACTIONAL.search(subject)
+    if not match and not (headers.list_unsub or headers.list_id):
+        match = WEAK_SUBJECT.search(subject)
     if match:
         return Verdict(True, f"subject looks transactional ({match.group(0).lower()!r})")
     return Verdict(False, None)
