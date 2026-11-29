@@ -493,6 +493,8 @@ class MailClient:
         if not message_id:
             return []
         value = f"<{message_id.strip('<>')}>"
+        if "\r" in value or "\n" in value:
+            raise MailError("SEARCH by Message-ID failed: line break in the Message-ID")
         literal = None
         if not value.isascii():
             # A sender-controlled Message-ID can hold non-ASCII text. imaplib
@@ -503,8 +505,6 @@ class MailClient:
             except UnicodeEncodeError as exc:
                 raise MailError("SEARCH by Message-ID failed: the Message-ID "
                                 "cannot be encoded as UTF-8") from exc
-            if b"\r" in literal or b"\n" in literal:
-                raise MailError("SEARCH by Message-ID failed: line break in the Message-ID")
         self.select(mailbox, readonly=True)
         connection = self._require()
         try:

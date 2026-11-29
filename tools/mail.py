@@ -1684,7 +1684,7 @@ def cmd_undo(args) -> int:
                            "already_undone": run, "undone_by": undone_by})
             else:
                 say(f"Nothing to undo: the last run that moved mail, {run}, was already "
-                    f"undone by {undone_by}.")
+                    f"undone (fully or partly) by {undone_by}.")
                 say(f"To retry it: python tools/mail.py undo --run {run} --yes")
             return EXIT_OK
         if run and not json_mode:

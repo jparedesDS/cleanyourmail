@@ -110,6 +110,25 @@ class ImapTest(unittest.TestCase):
         self.client.select("INBOX")
         self.assertEqual(self.client.move([first.uid], "Archive"), {first.uid: 1})
         self.assertEqual(self.client.move([first.uid + 50], "Archive"), {})
+        # The kept COPYUID maps source UID 1. A MOVE of UIDs 1 and 2 that answers
+        # without COPYUID must not return that old mapping.
+        second = self.add("Two")
+        self.state.move = True
+        self.state.uidplus = False
+        self.client.capabilities.add("MOVE")
+        self.assertEqual(self.client.move([first.uid, second.uid], "Archive"), {})
+        self.assertEqual(self.state.box("INBOX").messages, {})
+
+    def test_fake_sends_no_copyuid_without_uidplus(self):
+        self.state.uidplus = False
+        first = self.add("One")
+        self.client.select("INBOX")
+        connection = self.client.connection
+        typ, data = connection._simple_command("UID", "MOVE", str(first.uid), "Archive")
+        self.assertEqual(typ, "OK")
+        self.assertFalse([item for item in connection.untagged_responses.get("OK") or []
+                          if b"COPYUID" in item])
+        self.assertNotIn("COPYUID", connection.untagged_responses)
 
     def test_find_by_non_ascii_message_id(self):
         message = self.state.add_message(
@@ -119,6 +138,13 @@ class ImapTest(unittest.TestCase):
         self.assertEqual(self.client.find_by_message_id("INBOX", "café-1@test"),
                          [message.uid])
         self.assertIn("CHARSET UTF-8", " ".join(self.state.command_log))
+
+    def test_find_by_message_id_refuses_line_breaks(self):
+        for value in ("a\r\nb@test", "caf\u00e9\nx@test"):
+            with self.subTest(value=value):
+                with self.assertRaises(MailError):
+                    self.client.find_by_message_id("INBOX", value)
+        self.assertFalse([line for line in self.state.command_log if "SEARCH" in line])
 
     def test_find_by_non_ascii_message_id_refused_by_server(self):
         self.state.charset_search = False

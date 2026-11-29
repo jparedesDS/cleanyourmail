@@ -480,6 +480,7 @@ class IntegrationTest(unittest.TestCase):
         code, out, err = run_cli("undo", *self.extra_args, "--yes")
         self.assertEqual(code, 0, err + out)
         self.assertIn("Nothing to undo", out)
+        self.assertIn("was already undone (fully or partly)", out)
         self.assertIn(f"undo --run {move_run} --yes", out)
         code, out, err = run_cli("undo", *self.extra_args, "--yes", "--json")
         self.assertEqual(code, 0, err + out)

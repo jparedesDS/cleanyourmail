@@ -397,8 +397,9 @@ class _Handler(socketserver.StreamRequestHandler):
             new_uids.append(new_uid)
             if move:
                 del box.messages[uid]
+        # COPYUID is a UIDPLUS response code: a server without UIDPLUS sends none.
         code = (f"[COPYUID {dest.uidvalidity} {','.join(map(str, old_uids))} "
-                f"{','.join(map(str, new_uids))}] " if old_uids else "")
+                f"{','.join(map(str, new_uids))}] " if old_uids and state.uidplus else "")
         if move:
             # RFC 6851: MOVE sends COPYUID in an untagged OK before the expunges.
             if code:
