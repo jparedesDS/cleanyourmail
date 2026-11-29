@@ -37,6 +37,21 @@ class MailParseTest(unittest.TestCase):
         self.assertTrue(parsed.is_bulk)
         self.assertTrue(parsed.date)
 
+    def test_latin1_subject_bytes_are_decoded_and_protected(self):
+        from safety import classify
+        base = (b"From: Banco <avisos@banco.example>\r\nTo: me@example.com\r\n"
+                b"List-Unsubscribe: <https://banco.example/u>\r\n")
+        for subject in ("Tu contraseña ha cambiado", "Nuevo inicio de sesión"):
+            with self.subTest(subject=subject):
+                parsed = parse_headers(base + b"Subject: " + subject.encode("latin-1") + b"\r\n")
+                self.assertEqual(parsed.subject, subject)
+                self.assertTrue(classify(parsed).protected)
+
+    def test_utf8_subject_bytes_are_unchanged(self):
+        subject = "Tu contraseña – nueva"
+        raw = b"From: a@b.example\r\nSubject: " + subject.encode("utf-8") + b"\r\n"
+        self.assertEqual(parse_headers(raw).subject, subject)
+
     def test_parse_headers_without_bulk_signals(self):
         parsed = parse_headers(raw_message("friend@example.com", "Re: lunch", WHEN))
         self.assertFalse(parsed.is_bulk)

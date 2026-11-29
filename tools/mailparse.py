@@ -53,7 +53,33 @@ class ParsedHeaders:
         )
 
 
+def _decode_8bit_lines(raw: bytes) -> bytes:
+    """Re-encode raw 8-bit header lines that are not UTF-8 (cp1252, else latin-1) as UTF-8.
+
+    Some senders put ISO-8859-1 bytes straight into headers; left alone they decode to U+FFFD
+    and words such as "contraseña" no longer match the protection rules.
+    """
+    if raw.isascii():
+        return raw
+    out = []
+    for line in raw.splitlines(keepends=True):
+        if line.isascii():
+            out.append(line)
+            continue
+        try:
+            line.decode("utf-8")
+        except UnicodeDecodeError:
+            try:
+                text = line.decode("cp1252")
+            except UnicodeDecodeError:
+                text = line.decode("latin-1")
+            line = text.encode("utf-8")
+        out.append(line)
+    return b"".join(out)
+
+
 def parse_headers(raw: bytes) -> ParsedHeaders:
+    raw = _decode_8bit_lines(raw)
     try:
         message = BytesParser(policy=policy.default).parsebytes(raw)
     except Exception:
