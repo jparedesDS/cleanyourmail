@@ -183,6 +183,28 @@ class IntegrationTest(unittest.TestCase):
         group = next(g for g in plan["groups"] if "noid@example.com" in g["senders"])
         self.assertEqual(group["actionable"], 0)
 
+    def test_apply_skips_a_message_without_message_id_from_an_edited_plan(self):
+        # An old or edited plan can still name it; apply must not move what undo
+        # could not find again.
+        noid = self.state.add_message("INBOX", raw_message(
+            "news@example.com", "Weekly without id", OLD, {
+                "List-Unsubscribe": "<https://example.com/u/abc>",
+            }, include_message_id=False), imap_date(OLD))
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        code, out, err = run_cli("plan", *self.extra_args, "--json")
+        self.assertEqual(code, 0, err)
+        plan_file = Path(json.loads(out)["path"])
+        data = json.loads(plan_file.read_text(encoding="utf-8"))
+        move = next(a for a in data["actions"] if a["type"] == "move"
+                    and a["category"] == "newsletter")
+        move["uids"] = sorted(set(move["uids"]) | {noid.uid})
+        plan_file.write_text(json.dumps(data), encoding="utf-8")
+        code, out, err = run_cli("apply", str(plan_file), *self.extra_args,
+                                 "--yes", "--action", "move")
+        self.assertIn(noid.uid, self.state.box("INBOX").messages)
+        self.assertIn("no Message-ID", err)
+        self.assertIn("1 problem(s)", out)
+
     def test_undo_restores_a_move_when_the_source_holds_a_duplicate(self):
         # A1-05: duplicate delivery. The starred copy stays; undo must still bring
         # the moved copy back instead of counting the starred one as restored.
@@ -785,6 +807,31 @@ class GmailArchiveIntegrationTest(unittest.TestCase):
                    if line.strip()]
         self.assertEqual({e.get("mailbox") for e in entries if e.get("op") == "label_remove"},
                          {"INBOX"})
+
+    def test_gmail_folder_move_skips_a_message_without_message_id(self):
+        # Only Gmail archive journals X-GM-MSGID; a folder move of an edited plan
+        # must leave a message without a Message-ID in place.
+        for box in self.state.boxes.values():
+            box.messages.clear()
+        noid = self.state.add_message("INBOX", raw_message(
+            "news@example.com", "Weekly newsletter", OLD, {
+                "List-Unsubscribe": "<https://example.com/u>",
+            }, include_message_id=False), imap_date(OLD))
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        code, out, err = run_cli("plan", *self.extra_args, "--json")
+        self.assertEqual(code, 0, err)
+        payload = json.loads(out)
+        self.assertEqual(payload["plan"]["stats"]["stays"].get("no_message_id"), 1)
+        plan_file = Path(payload["path"])
+        data = json.loads(plan_file.read_text(encoding="utf-8"))
+        data["actions"].append({"id": "a9", "type": "move", "group": "g",
+                                "category": "newsletter", "mailbox": "INBOX",
+                                "uids": [noid.uid], "dest": "CleanYourMail/Newsletters"})
+        plan_file.write_text(json.dumps(data), encoding="utf-8")
+        code, out, err = run_cli("apply", str(plan_file), *self.extra_args,
+                                 "--yes", "--action", "move")
+        self.assertIn(noid.uid, self.state.box("INBOX").messages)
+        self.assertIn("no Message-ID", err)
 
     def test_gmail_archive_without_message_id_uses_gm_msgid(self):
         for box in self.state.boxes.values():

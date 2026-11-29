@@ -1176,6 +1176,10 @@ def _execute_moves(config: Config, client: MailClient, store: Store, journal: Jo
             missing = [uid for uid in uids if uid not in current]
             skipped_flags = []
             skipped_policy = []
+            skipped_no_id = []
+            # Only a Gmail archive journals X-GM-MSGID; every other move is found
+            # again by its Message-ID, so it needs one.
+            gmail_archive = dest == ARCHIVE and "X-GM-EXT-1" in client.capabilities
             keep_uids = []
             for uid in uids:
                 if uid not in current:
@@ -1192,6 +1196,9 @@ def _execute_moves(config: Config, client: MailClient, store: Store, journal: Jo
                     if stored.protected:
                         # Plans are data: never move a UID the scan judged important.
                         skipped_policy.append((uid, "protected"))
+                        continue
+                    if not gmail_archive and not (stored.message_id or "").strip():
+                        skipped_no_id.append(uid)
                         continue
                     if action.get("category") and stored.category != action.get("category"):
                         skipped_policy.append((uid, "category changed since the plan"))
@@ -1217,7 +1224,11 @@ def _execute_moves(config: Config, client: MailClient, store: Store, journal: Jo
             if skipped_policy:
                 warn(f"{mailbox}: {len(skipped_policy)} messages skipped by policy or "
                      "missing metadata.")
-            skipped_total += len(missing) + len(skipped_flags) + len(skipped_policy)
+            if skipped_no_id:
+                warn(f"{mailbox}: {len(skipped_no_id)} messages have no Message-ID, so their "
+                     "move could not be undone; skipped.")
+            skipped_total += (len(missing) + len(skipped_flags) + len(skipped_policy)
+                              + len(skipped_no_id))
             if not keep_uids:
                 continue
             kind, destination = _resolve_destination(client, dest, config)
