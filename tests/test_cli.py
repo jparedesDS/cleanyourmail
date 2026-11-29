@@ -253,6 +253,13 @@ class CliTest(unittest.TestCase):
         self.assertEqual(code, 0, err + out)
         self.assertIn("0 unsubscribe", out)
 
+    def test_plan_senders_must_be_positive(self):
+        for value in ("0", "-1", "x"):
+            with self.subTest(value=value):
+                with self.assertRaises(SystemExit) as raised:
+                    self.cli("plan", "--senders", value)
+                self.assertEqual(raised.exception.code, 2)
+
     def test_undo_and_journal_empty(self):
         code, out, err = self.cli("journal")
         self.assertEqual(code, 0, err)

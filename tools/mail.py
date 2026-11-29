@@ -1791,6 +1791,16 @@ def _version() -> str:
     return __version__
 
 
+def _positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{value!r} is not a whole number") from None
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return number
+
+
 def build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--config", help="Path to cleanyourmail.toml")
@@ -1862,7 +1872,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("plan", parents=[common], help="Build a reversible plan (changes nothing)")
     p.add_argument("--mode", choices=["folders", "archive"], default="folders")
     p.add_argument("--category", action="append", help="Only these categories (repeatable)")
-    p.add_argument("--senders", type=int, default=None,
+    p.add_argument("--senders", type=_positive_int, default=None,
                    help="Only plan the N subscriptions with the most actionable messages")
     p.add_argument("--save", default=None)
     p.add_argument("--top", type=int, default=40)

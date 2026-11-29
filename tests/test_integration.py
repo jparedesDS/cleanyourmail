@@ -313,8 +313,11 @@ class IntegrationTest(unittest.TestCase):
         code, out, err = run_cli("apply", str(plan_file), *self.extra_args,
                                  "--yes", "--action", "move", "--limit", "3")
         self.assertEqual(code, 0, err + out)
-        left = [m for m in self.state.box("INBOX").messages]
-        self.assertEqual(len(left), 2)  # one whole sender stayed, none was split
+        left = self.state.box("INBOX").messages
+        self.assertEqual({m.message_id for m in left.values()}, {"split-2@test", "split-3@test"})
+        moved = {m.message_id for name, other in self.state.boxes.items()
+                 if name != "INBOX" for m in other.messages.values()}
+        self.assertEqual(moved, {"split-0@test", "split-1@test"})
 
     def test_doctor_rejects_bad_password(self):
         os.environ["CYM_PASSWORD"] = "wrong"
