@@ -356,7 +356,8 @@ What can happen:
   is the sender's domain, a sibling subdomain, or a known ESP. Otherwise it becomes a manual link.
 - **manual**: the tool prints the URL and does not fetch it. The person opens it in a browser.
   Never paste a manual link into a shell, a curl command, or another agent.
-- **skipped/failed**: the reason is recorded. A 404/410 is treated as "already unsubscribed"; a
+- **skipped/failed**: the reason is recorded. A 404/410 means the unsubscribe endpoint is gone and
+  is a failure (open the sender's preference page); a
   redirect, 405/501, rate limit, network error or unsafe URL is not treated as success.
 
 Limits and etiquette:

@@ -71,7 +71,7 @@ follow redirects. It reads at most 32 KB of the response and closes the connecti
 |---|---|---|
 | 2xx | `sent` | Request accepted. |
 | 301/302/303/307/308 | `manual` | Redirect not followed; the `Location` is shown as a manual URL. |
-| 404/410 | `sent` | The sender says the address is already unsubscribed. |
+| 404/410 | `failed` | The unsubscribe endpoint no longer exists; open the sender's preference page (the URL is kept as a manual link). |
 | 405/501 | `manual` | The server does not support that method. |
 | 429 | `failed` | Rate limited; wait and lower the batch size. |
 | Other 4xx/5xx | `failed` | The request was not accepted. |

@@ -174,8 +174,8 @@ class UnsubTest(unittest.TestCase):
 
         cases = [
             (302, "manual"),
-            (404, "sent"),
-            (410, "sent"),
+            (404, "failed"),
+            (410, "failed"),
             (405, "manual"),
             (429, "failed"),
             (500, "failed"),
@@ -194,6 +194,9 @@ class UnsubTest(unittest.TestCase):
                 self.assertEqual(result.status, status)
                 if code == 302:
                     self.assertEqual(result.manual_url, "https://example.com/next")
+                if code in {404, 410}:
+                    self.assertIn("open the sender's preference page", result.note)
+                    self.assertEqual(result.manual_url, f"https://{PUBLIC_IP}/u")
 
     def test_no_redirect_handler(self):
         self.assertIsNone(_NoRedirect().redirect_request(

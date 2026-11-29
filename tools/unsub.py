@@ -257,8 +257,11 @@ def http_unsubscribe(url: str, one_click: bool = True, timeout: int = 15,
                                code=code, note="redirects are not followed; confirm in the browser",
                                manual_url=location or url)
         if code in {404, 410}:
-            return UnsubResult("sent", "one-click" if one_click else "http", url,
-                               code=code, note="the sender says this address is already unsubscribed")
+            return UnsubResult("failed", "one-click" if one_click else "http", url,
+                               code=code,
+                               note=f"unsubscribe endpoint not found (HTTP {code}); "
+                                    "open the sender's preference page",
+                               manual_url=url)
         if code in {405, 501}:
             return UnsubResult("manual", "one-click" if one_click else "http", url,
                                code=code, note="the server does not support this method",
