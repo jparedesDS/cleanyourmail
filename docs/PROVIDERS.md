@@ -1,8 +1,9 @@
 # Providers
 
 CleanYourMail speaks IMAP for reading and SMTP for `mailto:` unsubscribe. It uses the provider's
-special-use folders for Trash, Junk and Archive; if a folder is missing and cannot be resolved by a
-known name, it refuses rather than guessing.
+special-use folders for Junk and Archive; if a folder is missing and cannot be resolved by a known
+name, it refuses rather than guessing. It resolves the Trash only to report it in `doctor` and never
+moves mail there.
 
 The `init` command fills the common host/port presets from the email domain. You can always override
 them in `[account]`.
@@ -34,9 +35,9 @@ What is different:
   anything.
 - **Archive is a label removal.** The message stays in All Mail. The tool removes `\Inbox` with
   `X-GM-LABELS` and records `X-GM-MSGID` for undo.
-- **Junk/Spam** is a special-use folder. The planner sends spam there; spam already in Junk stays there. CleanYourMail
-  never uses the Trash. Providers empty Junk on their own schedule, so undo for spam works only
-  until then.
+- **Junk/Spam** is a special-use folder. The planner sends spam there; spam already in Junk stays
+  there. CleanYourMail never uses the Trash. Providers empty Junk on their own schedule, so undo for
+  spam works only until then.
 - **Gmail filters** can be exported as XML. Create the labels first, then import the XML in Settings →
   Filters → Import. Filters affect new mail only.
 - **Rate limits** exist. Keep the first runs small; Gmail may throttle IMAP after a large batch.
@@ -178,9 +179,10 @@ Rules:
   Bridge or a trusted LAN; never over the internet.
 - The CLI refuses to set both `imap_ssl` and `imap_starttls`.
 - SMTP has the same `smtp_ssl` / `smtp_starttls` pair.
-- Special folders: the CLI uses `\Trash`, `\Junk`, `\Archive`, `\All`; if the server does not
-  advertise them, it tries common names (`Trash`, `Deleted Items`, `Deleted Messages`, `Junk`,
-  `Spam`, `Bulk Mail`, `Junk Email`, `Archive`, `Archives`, `All Mail`). If none match, it refuses.
+- Special folders: the CLI uses `\Junk`, `\Archive` and `\All`; if the server does not
+  advertise them, it tries common names (`Junk`, `Spam`, `Bulk Mail`, `Junk Email`, `Archive`,
+  `Archives`, `All Mail`). If none match, it refuses. `doctor` also reports the `\Trash` folder;
+  mail is never moved there.
 
 ## OAuth2 in more detail
 
@@ -202,9 +204,9 @@ Do not commit tokens. Do not paste them into chat. If a token is exposed, revoke
 
 - **Gmail archive is not a folder move.** It removes the Inbox label. The message is still in All
   Mail and in any other labels.
-- **Gmail "Trash" is a label.** Moving to Trash is reversible until the person empties it; this tool
-  never empties it.
-- **Outlook "Deleted Items"** is the Trash folder. The CLI resolves it by special-use flag or name.
+- **Gmail "Trash" is a label.** This tool never moves mail there and never empties it.
+- **Outlook "Deleted Items"** is the Trash folder. The CLI only reports it; it never moves mail
+  there.
 - **Some servers do not support MOVE.** The CLI falls back to COPY + `\Deleted` + `UID EXPUNGE` when
   UIDPLUS is available. If the server has neither UIDPLUS nor MOVE, it refuses to move rather than run
   a mailbox-wide expunge.

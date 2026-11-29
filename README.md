@@ -71,12 +71,15 @@ runs locally, reads headers only and journals every move, so you can undo it.
 - **Plans before acting.** Writes a reviewable `plan.json` with exact UIDs, destinations and
   unsubscribe targets. Nothing changes during `scan`, `report` or `plan`.
 - **Files reversibly.** Moves to folders/labels or Junk; Gmail archive removes the Inbox label.
-  Every move is journaled with COPYUID and Message-ID, and `undo` restores it.
+  Every move is journaled with COPYUID and Message-ID, and `undo` restores it. Two caveats: your
+  provider empties Junk on its own schedule, so undo for spam works only until then; and outside
+  Gmail, a message without a Message-ID is kept and never moved.
 - **Unsubscribes safely.** RFC 8058 one-click POST, `mailto:`, or a manual link. No body links, no
   redirects, no cookies, no local/private targets.
 - **Exports rules** for Gmail filters and Sieve, so new mail can be filed automatically after you
   review the rules.
-- **Never permanently deletes.** It never uses the Trash, never empties it, has no “delete forever”, and never runs a bare expunge.
+- **Never permanently deletes.** It never uses the Trash, never empties it, has no “delete
+  forever”, and never runs a bare expunge.
 
 ## What it does not do
 
@@ -161,7 +164,7 @@ exit with code **1**.
 |---|---|
 | **No permanent deletion** | Moves copy first and use `UID EXPUNGE` only. No mailbox-wide expunge; the Trash is never used or emptied. If the server lacks UIDPLUS/MOVE, moves are refused. |
 | **Protected mail** | Banks, security codes, invoices, travel, medical, government, legal, personal, starred, answered and recent mail are never auto-moved or auto-unsubscribed. |
-| **Reversible moves** | An append-only JSONL journal records COPYUID and Message-ID. Gmail archive records `X-GM-MSGID`. `undo` verifies the message before restoring. |
+| **Reversible moves** | An append-only JSONL journal records COPYUID and Message-ID. Gmail archive records `X-GM-MSGID`. `undo` verifies the message before restoring. The provider empties Junk on its own schedule, so spam undo works only until then. Outside Gmail, messages without a Message-ID are kept and never moved. |
 | **Safe unsubscribe** | `List-Unsubscribe` headers only, RFC 8058 POST, no redirects/cookies/proxies, 32 KB cap, public HTTPS only, private/local targets rejected. |
 | **Prompt-injection resistant** | Headers and subjects are data. Instructions inside email are never followed; manual links are for you to open. |
 | **Secrets stay out** | App passwords go to `password_env` or a private `password_file`; `secret` never echoes them. Microsoft stores only a refresh token, never the account password. State files use private permissions where the OS supports it. |

@@ -65,7 +65,8 @@
 - **先計畫再執行。** 產生可審閱的 `plan.json`，包含精確 UID、目標和退訂對象。`scan`、`report`、
   `plan` 期間不會改變任何東西。
 - **可逆歸檔。** 移動到資料夾/標籤或 Junk；Gmail 封存會移除 Inbox 標籤。每次移動都用
-  COPYUID 和 Message-ID 記錄，`undo` 可還原。
+  COPYUID 和 Message-ID 記錄，`undo` 可還原。兩點注意：Junk 由服務商依自己的時程清空，
+  所以垃圾郵件的 undo 只在那之前有效；在 Gmail 之外，沒有 Message-ID 的郵件會留在原處，永不移動。
 - **安全退訂。** RFC 8058 一鍵 POST、`mailto:` 或手動連結。不使用本文連結、重新導向、Cookie 或
   本機/私有目標。
 - **匯出規則**：Gmail 篩選器和 Sieve。你審閱後，新郵件可以自動歸檔。

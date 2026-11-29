@@ -74,6 +74,9 @@ deshacerlo.
   objetivos de baja. Nada cambia durante `scan`, `report` o `plan`.
 - **Archiva de forma reversible.** Mueve a carpetas/etiquetas o Junk; archivar en Gmail quita
   la etiqueta Inbox. Cada movimiento se registra con COPYUID y Message-ID, y `undo` lo restaura.
+  Dos salvedades: tu proveedor vacía Junk según su propio calendario, así que el undo del spam solo
+  funciona hasta entonces; y fuera de Gmail, un mensaje sin Message-ID se queda donde está y nunca
+  se mueve.
 - **Se da de baja con seguridad.** POST one-click RFC 8058, `mailto:` o enlace manual. Sin enlaces del
   cuerpo, sin redirecciones, sin cookies, sin destinos locales/privados.
 - **Exporta reglas** para filtros de Gmail y Sieve, para que el correo nuevo se archive

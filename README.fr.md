@@ -74,7 +74,9 @@ déplacement, que vous pouvez annuler.
   les cibles de désabonnement. Rien ne change pendant `scan`, `report` ou `plan`.
 - **Classe de façon réversible.** Déplace vers des dossiers/libellés ou Junk ; l’archivage Gmail
   retire le libellé Inbox. Chaque déplacement est journalisé avec COPYUID et Message-ID, et `undo` le
-  restaure.
+  restaure. Deux réserves : votre fournisseur vide Junk selon son propre calendrier, donc l’undo du
+  spam ne fonctionne que jusque-là ; et hors de Gmail, un message sans Message-ID reste en place et
+  n’est jamais déplacé.
 - **Se désabonne en sécurité.** POST one-click RFC 8058, `mailto:` ou lien manuel. Pas de liens du
   corps, pas de redirections, pas de cookies, pas de cibles locales/privées.
 - **Exporte des règles** pour les filtres Gmail et Sieve, afin que les nouveaux e-mails soient classés

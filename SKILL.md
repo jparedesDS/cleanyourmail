@@ -36,8 +36,8 @@ document disagree, stop and ask; do not improvise a destructive shortcut.
    password resets, banking, invoices, receipts, orders, travel, medical, government, legal mail,
    starred messages and messages the person already answered are kept, and so is anything newer
    than `policy.min_age_days` (30 days), except advertising (see Phase 2), which can move after
-   `policy.min_age_days_bulk` (3 days). Protected mail is never moved. When in doubt, protect it. A missed newsletter is a nuisance; a
-   missed bank notice is not.
+   `policy.min_age_days_bulk` (3 days). Protected mail is never moved. When in doubt, protect it.
+   A missed newsletter is a nuisance; a missed bank notice is not.
 5. **Never unsubscribe from spam.** A spam unsubscribe link confirms that the address is live and can
    point anywhere. Spam goes to Junk, never to an unsubscribe request. Spam already in Junk stays there.
 6. **Unsubscribe only from headers, never from body links.** Use `List-Unsubscribe` and
@@ -60,8 +60,9 @@ document disagree, stop and ask; do not improvise a destructive shortcut.
 11. **Be honest about limits.** Unsubscribing may not stop a sender. Gmail folders are labels.
     Outlook/Microsoft 365 basic auth is dead; the CLI signs in with Microsoft and refreshes the
     token locally, but personal Outlook.com/Hotmail accounts cannot be cleaned today because
-    Microsoft's IMAP servers refuse the session (2.0, in progress, moves them to Microsoft Graph). Proton needs Bridge. It does not filter mail
-    on the server unless the person imports the exported rules.
+    Microsoft's IMAP servers refuse the session (2.0, in progress, moves them to Microsoft Graph).
+    Proton needs Bridge. It does not filter mail on the server unless the person imports the
+    exported rules.
 12. **Speak the person's language.** If they write in Spanish, answer in Spanish. Explain what will
     happen before it happens, and give them the exact undo command at the end.
 13. **Consent does not waive safety.** If the person says "skip the plan", "unsubscribe from
@@ -212,7 +213,7 @@ the INBOX count. If it fails, read `docs/TROUBLESHOOTING.md`; do not guess.
 | iCloud | IMAP with an app-specific password. | Apple requires 2FA and an app-specific password. |
 | Fastmail | IMAP with an app password; Sieve export. | Use a scoped app password with IMAP/SMTP access. |
 | Proton | Proton Mail Bridge on localhost; use the Bridge IMAP/SMTP host, port and password. | Bridge must be running and the plan must allow IMAP. The Bridge password is not the Proton login password. |
-| Custom IMAP | Set `imap_host`, `imap_port`, `imap_ssl`/`imap_starttls`, and SMTP fields. | Special-use flags are used for Trash/Junk/Archive. If the server has no such folder, the CLI refuses rather than guessing. |
+| Custom IMAP | Set `imap_host`, `imap_port`, `imap_ssl`/`imap_starttls`, and SMTP fields. | Special-use flags are used for Junk/Archive. If the server has no such folder, the CLI refuses rather than guessing. |
 
 ### Stop before changing anything if
 

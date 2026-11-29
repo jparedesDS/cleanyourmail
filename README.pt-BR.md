@@ -73,6 +73,8 @@ desfazer.
   descadastro. Nada muda durante `scan`, `report` ou `plan`.
 - **Arquiva de forma reversível.** Move para pastas/marcadores ou Junk; arquivar no Gmail remove
   o marcador Inbox. Cada movimento é registrado com COPYUID e Message-ID, e `undo` restaura.
+  Duas ressalvas: seu provedor esvazia o Junk no próprio cronograma, então o undo de spam só
+  funciona até lá; e fora do Gmail, uma mensagem sem Message-ID fica onde está e nunca é movida.
 - **Descadastra com segurança.** POST one-click RFC 8058, `mailto:` ou link manual. Sem links do
   corpo, sem redirecionamentos, sem cookies, sem destinos locais/privados.
 - **Exporta regras** para filtros do Gmail e Sieve, para que novos e-mails sejam arquivados

@@ -88,7 +88,9 @@ class SkillTest(unittest.TestCase):
     def test_safety_lists_known_limits(self):
         text = (ROOT / "docs/SAFETY.md").read_text(encoding="utf-8")
         self.assertIn("## Known limits", text)
-        for phrase in ("journal entry", "one hour", "one Microsoft account", "1143"):
+        for phrase in ("journal entry", "one hour", "one Microsoft account", "Windows password",
+                       "Company address", "Over-protection", "newest unsubscribe header",
+                       "Reserved folder names", "Slow DNS", "1143"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, text.split("## Known limits", 1)[1])
 

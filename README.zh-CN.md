@@ -64,7 +64,8 @@
 - **先计划再执行。** 生成可审阅的 `plan.json`，包含精确 UID、目标和退订对象。`scan`、`report`、
   `plan` 期间不会改变任何东西。
 - **可逆归档。** 移动到文件夹/标签或 Junk；Gmail 归档会移除 Inbox 标签。每次移动都用
-  COPYUID 和 Message-ID 记录，`undo` 可恢复。
+  COPYUID 和 Message-ID 记录，`undo` 可恢复。两点注意：Junk 由服务商按自己的时间表清空，
+  所以垃圾邮件的 undo 只在那之前有效；在 Gmail 之外，没有 Message-ID 的邮件会留在原处，永不移动。
 - **安全退订。** RFC 8058 一键 POST、`mailto:` 或手动链接。不使用正文链接、重定向、Cookie 或
   本地/私有目标。
 - **导出规则**：Gmail 过滤器和 Sieve。你审阅后，新邮件可以自动归档。

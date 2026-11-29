@@ -74,7 +74,9 @@ rückgängig machen kannst.
   Abmeldezielen. Während `scan`, `report` und `plan` ändert sich nichts.
 - **Sortiert umkehrbar.** Verschiebt in Ordner/Labels oder Junk; Gmail-Archiv entfernt das
   Inbox-Label. Jede Verschiebung wird mit COPYUID und Message-ID protokolliert, `undo` stellt sie
-  wieder her.
+  wieder her. Zwei Einschränkungen: Dein Anbieter leert Junk nach eigenem Zeitplan, daher
+  funktioniert `undo` für Spam nur bis dahin; und außerhalb von Gmail bleibt eine Nachricht ohne
+  Message-ID liegen und wird nie verschoben.
 - **Meldet sicher ab.** RFC-8058-One-Click-POST, `mailto:` oder manueller Link. Keine Links aus dem
   Nachrichtentext, keine Redirects, keine Cookies, keine lokalen/privaten Ziele.
 - **Exportiert Regeln** für Gmail-Filter und Sieve, damit neue Mails nach deiner Prüfung automatisch

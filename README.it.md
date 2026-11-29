@@ -73,6 +73,9 @@ annullarlo.
   obiettivi di disiscrizione. Nulla cambia durante `scan`, `report` o `plan`.
 - **Archivia in modo reversibile.** Sposta in cartelle/etichette o Junk; l’archivio Gmail rimuove
   l’etichetta Inbox. Ogni spostamento è registrato con COPYUID e Message-ID, e `undo` lo ripristina.
+  Due avvertenze: il provider svuota Junk secondo i propri tempi, quindi l’undo dello spam funziona
+  solo fino ad allora; e fuori da Gmail un messaggio senza Message-ID resta dov’è e non viene mai
+  spostato.
 - **Si disiscrive in sicurezza.** POST one-click RFC 8058, `mailto:` o link manuale. Nessun link dal
   corpo, nessun redirect, nessun cookie, nessuna destinazione locale/privata.
 - **Esporta regole** per filtri Gmail e Sieve, così le nuove email vengono archiviate automaticamente

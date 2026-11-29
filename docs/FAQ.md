@@ -4,8 +4,9 @@
 
 No. It moves messages to folders, labels, Junk or archive. It never uses the Trash, never runs
 a mailbox-wide `EXPUNGE`, and has no “delete forever” command. Spam already in Junk stays there;
-providers empty Junk on their own schedule, so undo for spam works only until then. Moves copy first and use `UID EXPUNGE`
-on the copied UIDs. If the server has neither UIDPLUS nor MOVE, moves are refused.
+providers empty Junk on their own schedule, so undo for spam works only until then. Moves copy
+first and use `UID EXPUNGE` on the copied UIDs. If the server has neither UIDPLUS nor MOVE, moves
+are refused.
 
 ## Does it read message bodies or attachments?
 
