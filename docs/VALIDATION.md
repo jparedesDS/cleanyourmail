@@ -58,7 +58,7 @@ Mark a provider as tested only after `undo` succeeds. Record the result here wit
 | Provider | Auth | Version | Date | Result | Notes |
 |---|---|---|---|---|---|
 | Gmail / Google Workspace | App Password | 1.2.0 | 2026-11-10 | pass | Folders and archive verified; undo restored both. One-click tested against a synthetic target; no real sender was unsubscribed. |
-| Outlook.com / Microsoft 365 | Microsoft sign-in (`connect outlook`) | 1.2.0 | 2026-11-10 | partial | Implementation and offline tests pass. Real IMAP is blocked by Microsoft's consent/publisher policy: Microsoft 365 needs tenant admin consent; Outlook.com personal needs a verified publisher. |
+| Outlook.com / Microsoft 365 | Microsoft sign-in (`connect outlook`) | 1.2.0 | 2026-11-10 | partial | Implementation and offline tests pass. Real IMAP is blocked: Microsoft 365 may need tenant admin consent; for Outlook.com personal, sign-in succeeds but Microsoft's IMAP servers refuse the session (`User is authenticated but not connected`, measured 2026-11-29, reported since October 2026, no confirmed fix). 2.0 moves personal accounts to Microsoft Graph. |
 | Yahoo | App Password | | | pending | |
 | iCloud | App-specific password | | | pending | |
 | Fastmail | App Password | | | pending | |
@@ -67,8 +67,8 @@ Mark a provider as tested only after `undo` succeeds. Record the result here wit
 
 `partial` for Outlook means the device-code flow, token refresh and IMAP XOAUTH2 code pass the offline
 suite, but no real mailbox completed the sequence. The test tenant requires administrator consent; the
-personal test accounts hit Microsoft's unverified-publisher consent policy. Re-test after the project
-has a verified publisher or an admin-consented Microsoft 365 mailbox.
+personal test accounts sign in, then Microsoft's IMAP servers refuse the session. Re-test personal
+accounts through Microsoft Graph in 2.0, and IMAP with an admin-consented Microsoft 365 mailbox.
 
 Use `pending`, `pass`, `fail` or `partial` in **Result**. A failure is useful: open an issue with the
 redacted command and error, then add the regression test before changing the safety rules.

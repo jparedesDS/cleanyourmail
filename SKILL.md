@@ -148,14 +148,16 @@ Give `--wait` a timeout of at least 15 minutes (the code lifetime), or run it in
 read its output when it finishes. If you are a person working in your own terminal,
 `python tools/mail.py connect outlook` does both steps and waits in one go. If the command says this
 copy has no application ID, stop: the person should **not** register an app. The project's public
-client ID is pending publisher verification; if this copy has none, Outlook setup is unavailable. Only
+client ID is not published yet; if this copy has none, Outlook setup is unavailable. Only
 a maintainer or self-hoster follows
 [`docs/MICROSOFT-OAUTH.md`](docs/MICROSOFT-OAUTH.md); otherwise ask the person who installed
 CleanYourMail. Do not ask for the code, the token or the password.
 
 If `doctor` returns `User is authenticated but not connected`, stop. For a work/school account, a
-tenant administrator must grant consent for the app. For a personal Outlook.com account, the app needs
-a verified publisher; without it Microsoft blocks end-user consent. Explain the limitation; do not
+tenant administrator must grant consent for the app. For a personal Outlook.com account, sign-in and
+consent work but Microsoft's IMAP servers refuse the session (measured 2026-11-29, Microsoft-side, no
+confirmed IMAP fix; publisher verification does not apply to personal accounts). CleanYourMail 2.0
+(in progress) moves Microsoft personal accounts to Microsoft Graph. Explain the limitation; do not
 switch to application permissions and do not ask the person to register another app.
 
 #### Gmail
@@ -203,7 +205,7 @@ the INBOX count. If it fails, read `docs/TROUBLESHOOTING.md`; do not guess.
 | Provider | What works | What to tell the person |
 |---|---|---|
 | Gmail / Google Workspace | IMAP with an App Password (2-Step Verification must be on). Labels, archive, Junk, All Mail. | "Folders" are labels. Archive removes the Inbox label. Gmail may rate-limit large runs. |
-| Outlook.com / Microsoft 365 | IMAP with OAuth2 (`auth = "xoauth2"`); basic auth is disabled. | `connect outlook` signs in once and refreshes the token automatically. Microsoft 365 requires tenant admin consent; Outlook.com personal requires a verified publisher. SMTP AUTH may be disabled by the tenant, so a mailto unsubscribe may fail; use the sender's manual page in that case. |
+| Outlook.com / Microsoft 365 | IMAP with OAuth2 (`auth = "xoauth2"`); basic auth is disabled. | `connect outlook` signs in once and refreshes the token automatically. Microsoft 365 requires tenant admin consent; Outlook.com personal accounts sign in, but Microsoft's IMAP servers currently refuse the session (`User is authenticated but not connected`, Microsoft-side, reported since October 2026); CleanYourMail 2.0 moves them to Microsoft Graph. SMTP AUTH may be disabled by the tenant, so a mailto unsubscribe may fail; use the sender's manual page in that case. |
 | Yahoo | IMAP with an app password. | Create the app password in Account Security. |
 | iCloud | IMAP with an app-specific password. | Apple requires 2FA and an app-specific password. |
 | Fastmail | IMAP with an app password; Sieve export. | Use a scoped app password with IMAP/SMTP access. |

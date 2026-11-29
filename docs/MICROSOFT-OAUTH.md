@@ -67,21 +67,21 @@ oauth_client_id = "00000000-0000-0000-0000-000000000000"
 
 `python tools/mail.py connect outlook --client-id ...` also accepts it for one run.
 
-The project's public client ID is pending because the app is not publisher-verified. End users do
+The project's public client ID is pending. End users do
 not register an app; a self-hoster sets `CYM_MS_CLIENT_ID` or `oauth_client_id` until the project
 publishes one.
 
-## Consent and publisher verification
+## Consent and personal accounts
 
 - **Microsoft 365 work/school:** a tenant administrator must grant admin consent for the application
   once. After that, users in that tenant can sign in.
-- **Outlook.com personal:** Microsoft blocks end-user consent for newly registered multi-tenant apps
-  that do not have a **verified publisher**. The CleanYourMail app is not verified yet. Until it is,
-  a personal Outlook.com user cannot reliably connect, even though the sign-in page accepts the
-  account.
-- **Fix for personal accounts:** associate a verified Microsoft AI Cloud Partner Program (MPN) ID with
-  the app's tenant. The app gets the verified-publisher badge and the same client ID and code work for
-  personal accounts.
+  Publisher verification can matter for some work/school tenants.
+- **Outlook.com/Hotmail/Live personal:** publisher verification does not apply to personal Microsoft
+  accounts. Sign-in, consent and token succeed, then Microsoft's IMAP servers refuse the session with
+  `User is authenticated but not connected` (measured 2026-11-29; Microsoft Q&A reports it since
+  October 2026 and a Microsoft moderator calls it server-side; no confirmed IMAP fix).
+- **Direction:** CleanYourMail 2.0 (in progress) moves personal Microsoft accounts to Microsoft Graph;
+  a throwaway test on 2026-11-29 confirmed Graph reads headers and moves mail reversibly.
 - **Do not switch to application permissions** (`IMAP.AccessAsApp` / `SMTP.SendAsApp`) as a workaround.
   They require a client secret, the app-only client-credentials flow and Exchange service-principal
   registration; they do not support consumer Outlook.com.
@@ -137,7 +137,7 @@ Revoke access at any time:
 | `AADSTS50020` | The Microsoft account has no tenant, or the tenant does not allow it | Create a tenant at <https://azure.microsoft.com/free/> or with the Microsoft 365 Developer Program, or use an account from an existing tenant |
 | `AADSTS50020` when opening the Azure portal | A personal Microsoft account has no tenant yet | Sign up for Azure first; `entra.microsoft.com` alone does not create one |
 | `AADSTS70002` / "client application must be marked as 'mobile'" | Public client flows are disabled | **Authentication** -> **Allow public client flows** -> **Yes**, or set `"allowPublicClient": true` in the manifest |
-| `User is authenticated but not connected` | Consent/service principal is incomplete, or IMAP is off | Check the Outlook.com IMAP toggle; for personal accounts verify the publisher; for M365 grant admin consent |
+| `User is authenticated but not connected` | Personal accounts: Microsoft-side IMAP refusal since October 2026 (no confirmed fix). Work/school: consent incomplete, or IMAP is off | Personal: wait for CleanYourMail 2.0 (Microsoft Graph). Work/school: check the IMAP toggle and grant admin consent |
 | `invalid_grant` | The refresh token expired or was revoked | Run `connect outlook` again |
 | `SMTP AUTH is disabled` | The tenant blocks outgoing SMTP | Use the sender's manual unsubscribe page; IMAP still works |
 

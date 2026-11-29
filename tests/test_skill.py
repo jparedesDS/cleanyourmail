@@ -32,6 +32,15 @@ DOCS = READMES + [
 
 
 class SkillTest(unittest.TestCase):
+    def test_no_verified_publisher_claim(self):
+        for relative in DOCS:
+            if relative == "CHANGELOG.md" or not relative.endswith(".md"):
+                continue
+            text = (ROOT / relative).read_text(encoding="utf-8").lower()
+            with self.subTest(path=relative):
+                self.assertNotIn("verified publisher", text)
+                self.assertNotIn("editor verificado", text)
+
     def test_required_files_exist(self):
         for relative in DOCS:
             with self.subTest(path=relative):

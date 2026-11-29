@@ -75,16 +75,18 @@ python tools/mail.py init --email you@company.com --host outlook.office365.com -
 
 `connect` prints a Microsoft URL and a short code. The person approves it in the browser; the CLI
 stores only a refresh token in `~/.secrets/cleanyourmail-oauth.json` (override with `CYM_OAUTH_STORE`)
-and refreshes the access token when a command runs. The project's public client ID is pending
-publisher verification; until it ships, end users cannot complete the Outlook sign-in. A self-hoster
+and refreshes the access token when a command runs. The project's public client ID is not
+published yet; until it ships, end users cannot complete the Outlook sign-in. A self-hoster
 sets `oauth_client_id` or `CYM_MS_CLIENT_ID`. See [MICROSOFT-OAUTH.md](MICROSOFT-OAUTH.md) only if you
 are the maintainer or a self-hoster.
 
 - A work/school tenant may require administrator consent, conditional access, MFA, or block IMAP
   entirely. If `doctor` fails, stop and ask the administrator; do not attempt a bypass.
-- **Outlook.com personal:** the app must have a **verified publisher**. Without it, Microsoft blocks
-  end-user consent for a newly registered multi-tenant app. The project app is not verified yet; see
-  [MICROSOFT-OAUTH.md](MICROSOFT-OAUTH.md).
+- **Outlook.com/Hotmail/Live personal:** sign-in works, then Microsoft's IMAP servers refuse the
+  session with `User is authenticated but not connected` (measured 2026-11-29; reported since October
+  2026; Microsoft-side, no confirmed IMAP fix). Publisher verification does not apply to personal
+  accounts. CleanYourMail 2.0 (in progress) moves them to Microsoft Graph. Microsoft 365 work/school
+  accounts may need administrator consent; see [MICROSOFT-OAUTH.md](MICROSOFT-OAUTH.md).
 - SMTP AUTH is often disabled for Microsoft 365 tenants. A `mailto:` unsubscribe may fail; use the
   sender's manual preference page instead.
 - One-click HTTPS unsubscribe still works because it does not use SMTP.
