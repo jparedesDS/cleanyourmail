@@ -101,8 +101,8 @@ def parse_headers(raw: bytes) -> ParsedHeaders:
     parsed.cc_addrs = _addresses(message, "Cc")
     parsed.subject = _clean(text("Subject"))
     parsed.message_id = text("Message-ID").strip().strip("<>").strip()
-    parsed.list_unsub = text("List-Unsubscribe")
-    parsed.list_unsub_post = text("List-Unsubscribe-Post")
+    parsed.list_unsub = _no_controls(text("List-Unsubscribe"))
+    parsed.list_unsub_post = _no_controls(text("List-Unsubscribe-Post"))
     parsed.list_id = text("List-ID")
     parsed.precedence = text("Precedence").lower()
     parsed.auto_submitted = text("Auto-Submitted").lower()
@@ -112,6 +112,11 @@ def parse_headers(raw: bytes) -> ParsedHeaders:
     parsed.x_campaign = text("X-Campaign")
     parsed.date = _date(text("Date"))
     return parsed
+
+
+def _no_controls(value: str) -> str:
+    """Drop control characters (ESC, BEL, DEL, C1) but keep the spacing."""
+    return "".join(ch for ch in value if ch >= " " and not "\x7f" <= ch <= "\x9f")
 
 
 def _clean(value: str) -> str:

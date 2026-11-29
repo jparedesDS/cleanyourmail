@@ -220,6 +220,24 @@ class CliTest(unittest.TestCase):
                 self.assertNotIn("@", mail._scrub(text))
         self.assertEqual(mail._scrub("me@host, then"), "***, then")
 
+    def test_printed_lines_drop_terminal_control_characters(self):
+        # A3-07: manual links and redirect targets come from senders; a cached
+        # header from an older scan or a Location header can still hold ESC.
+        import contextlib
+        import io
+
+        import mail
+
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            mail.say("  manual https://x.example/u?\x1b]0;owned\x07 \x9b2J")
+            mail.warn("Location: \x1b[2Jhttps://y.example/")
+        for text in (out.getvalue(), err.getvalue()):
+            for char in ("\x1b", "\x07", "\x9b"):
+                self.assertNotIn(char, text)
+        self.assertIn("https://x.example/u?]0;owned", out.getvalue())
+        self.assertTrue(out.getvalue().endswith("\n"))
+
     def test_rules_redact_to_stdout_says_display_only(self):
         self.assertEqual(self.cli("scan")[0], 0)
         self.assertEqual(self.cli("plan")[0], 0)

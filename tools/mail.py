@@ -60,7 +60,13 @@ _REDACT_OUTPUT = False
 _ADDRESS_RE = re.compile(r"[^\s<>\"'(),;:@\[\]]+@[^\s<>\"'(),;:@\[\]/?#]+")
 
 
+# Sender-controlled text (manual links, redirect targets) must not write terminal
+# escape sequences: drop C0 controls except tab and newline, DEL and C1 controls.
+_CONTROL_RE = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
 def _scrub(text: str) -> str:
+    text = _CONTROL_RE.sub("", text)
     return _ADDRESS_RE.sub("***", text) if _REDACT_OUTPUT else text
 
 

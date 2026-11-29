@@ -13,6 +13,16 @@ from mailparse import (FETCH_HEADER_SPEC, auth_failed, choose_unsubscribe,
 WHEN = dt.datetime(2025, 1, 1, 12, 0, tzinfo=dt.timezone.utc)
 
 
+class ControlCharacterTest(unittest.TestCase):
+    def test_list_unsubscribe_drops_control_characters(self):
+        # A3-07: an escape sequence in a header must not reach the terminal.
+        parsed = parse_headers(b"From: a@x.example\r\nSubject: hi\r\n"
+                               b"List-Unsubscribe: <https://x.example/u?\x1b]0;owned\x07>\r\n")
+        self.assertNotIn("\x1b", parsed.list_unsub)
+        self.assertNotIn("\x07", parsed.list_unsub)
+        self.assertIn("https://x.example/u?]0;owned", parsed.list_unsub)
+
+
 class MailParseTest(unittest.TestCase):
     def test_parse_headers(self):
         raw = raw_message("News <news@example.com>", "Weekly digest", WHEN, {
