@@ -1136,6 +1136,10 @@ def _execute_moves(config: Config, client: MailClient, store: Store, journal: Jo
                     skipped_policy.append((uid, "cached metadata is missing; re-scan"))
                     continue
                 if stored is not None:
+                    if stored.protected:
+                        # Plans are data: never move a UID the scan judged important.
+                        skipped_policy.append((uid, "protected"))
+                        continue
                     if action.get("category") and stored.category != action.get("category"):
                         skipped_policy.append((uid, "category changed since the plan"))
                         continue

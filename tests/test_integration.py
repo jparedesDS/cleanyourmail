@@ -250,6 +250,36 @@ class IntegrationTest(unittest.TestCase):
         self.assertIn(b"Weekly newsletter", inbox_subjects)
         self.assertLess(len(self.state.box("INBOX").messages), before)
 
+    def test_apply_skips_uid_whose_cached_verdict_is_protected(self):
+        # A1-04: plans are data; a move naming a protected UID must not run.
+        self.state.add_message("INBOX", raw_message(
+            "offers@shop.example", "Account upgrade sale: last chance", OLD,
+            message_id="acct-1"), imap_date(OLD))
+        uid = max(self.state.box("INBOX").messages)
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        db = next((self.dir / "state").glob("*/cache.sqlite3"))
+        conn = sqlite3.connect(str(db))
+        try:
+            category, protected = conn.execute(
+                "SELECT category, protected FROM messages WHERE uid = ?", (uid,)).fetchone()
+        finally:
+            conn.close()
+        self.assertTrue(protected)
+        self.assertNotIn(category, {"transactional", "personal"})
+        self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)
+        plan_file = next((self.dir / "state").glob("*/plan.json"))
+        plan = json.loads(plan_file.read_text(encoding="utf-8"))
+        self.assertFalse(any(uid in action.get("uids", []) for action in plan["actions"]))
+        plan["actions"] = [{"id": "x1", "type": "move", "group": "g", "category": category,
+                            "mailbox": "INBOX", "uids": [uid],
+                            "dest": "CleanYourMail/Promotions"}]
+        plan_file.write_text(json.dumps(plan), encoding="utf-8")
+        code, out, err = run_cli("apply", str(plan_file), *self.extra_args,
+                                 "--yes", "--action", "move")
+        self.assertIn(uid, self.state.box("INBOX").messages, out + err)
+        self.assertIn("skipped by policy", err)
+        self.assertIn("0 messages filed", out)
+
     def test_unsubscribe_rechecks_current_policy(self):
         self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
         self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)
