@@ -50,6 +50,32 @@ class SafetyTest(unittest.TestCase):
                 self.assertTrue(classify(headers(
                     subject=subject, list_unsub="<https://x.example/u>")).protected)
 
+    def test_commerce_words_do_not_protect_listed_advertising(self):
+        ads = ("Envío gratis en todos los pedidos", "Reserva tu mesa hoy con 20%",
+               "Tarjeta regalo: -20% solo hoy", "Order now and save 30%",
+               "Seguro de coche desde 9€", "Último día: 50% en tu pedido",
+               "Black Friday: entrega en 24h", "Gana una cita con tu estilista",
+               "Ahorra en luz y gas", "Ofertas de vuelos a Roma", "Tu resumen semanal")
+        for subject in ads:
+            with self.subTest(subject=subject):
+                result = classify(headers(subject=subject, list_unsub="<https://x.example/u>"))
+                self.assertFalse(result.protected)
+                self.assertNotEqual(result.category, "transactional")
+
+    def test_transactional_phrases_protect_listed_mail(self):
+        for subject in ("Your order has shipped", "Tu factura de noviembre",
+                        "Código de verificación 123456", "Tu pedido ha sido enviado",
+                        "Reserva confirmada para el viernes", "Tu tarjeta ha sido bloqueada",
+                        "Pago recibido", "Tu tarjeta de embarque", "Your password was changed"):
+            with self.subTest(subject=subject):
+                for extra in ({"list_unsub": "<https://x.example/u>"}, {"list_id": "<x.example>"}):
+                    self.assertTrue(classify(headers(subject=subject, **extra)).protected)
+
+    def test_commerce_words_still_protect_direct_mail(self):
+        for subject in ("Tu pedido llega mañana", "Cita con el dentista"):
+            with self.subTest(subject=subject):
+                self.assertTrue(classify(headers(subject=subject)).protected)
+
     def test_sender_protected(self):
         self.assertIsNotNone(sender_protected("a@b.example", ["b.example"]))
         self.assertIsNotNone(sender_protected("a@x.b.example", ["b.example"]))

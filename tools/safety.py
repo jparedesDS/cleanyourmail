@@ -43,6 +43,43 @@ TRANSACTIONAL = re.compile(
     re.IGNORECASE,
 )
 
+# Bulk mail (List-Unsubscribe or List-Id) is protected only by words that almost never appear
+# in advertising, or by explicit transactional phrases. Single commerce words (order, envío,
+# reserva, tarjeta, seguro...) protect direct mail only.
+BULK_SAFE_SUBJECT = re.compile(
+    r"(?:\b(?:otp|one[- ]time|password|passcode|2fa|two[- ]factor|invoice|receipt|statement|"
+    r"refund|payroll|payslip|passport|visa|boarding|prescription|court|immigration|"
+    r"order\s*(?:#|no\.?|number)\s*\d*|your order|order (?:confirmation|confirmed)|"
+    r"(?:has|have|had|been|was|were) shipped|booking (?:confirmed|confirmation)|"
+    r"your (?:booking|reservation)|appointment (?:confirmed|confirmation|reminder)|"
+    r"card\s+(?:\w+\s+){0,3}(?:blocked|declined|suspended)|"
+    r"payment (?:received|confirmation)|boarding pass|security alert|security code|"
+    r"verification code|one[- ]time code|password reset|sign[- ]in attempt|policy renewal)\b|"
+    r"\b(?:contrase[nñ]a|factura|facturaci[oó]n|recibo|extracto|reembolso|n[oó]mina|"
+    r"pasaporte|visado|embarque|receta|juzgado|inmigraci[oó]n|"
+    r"pedido\s+(?:\w+\s+){0,2}(?:enviado|entregado)|confirmaci[oó]n de (?:pedido|pago)|"
+    r"pedido\s*(?:n\.?\s*[oº]\.?|nº|n[uú]mero|#)\s*\d+|reserva confirmada|cita confirmada|"
+    r"tarjeta\s+(?:\w+\s+){0,3}bloqueada|pago recibido|"
+    r"c[oó]digo de (?:verificaci[oó]n|seguridad)|alerta de seguridad)\b)",
+    re.IGNORECASE,
+)
+CODE_WORD = re.compile(r"\b(?:code|c[oó]digo)\b", re.IGNORECASE)
+CODE_NUMBER = re.compile(r"(?<!\d)\d{4,8}(?!\d)")
+
+
+def is_listed(headers: ParsedHeaders) -> bool:
+    """Mailing-list shape: the only bulk signal that relaxes subject protection."""
+    return bool(headers.list_unsub or headers.list_id)
+
+
+def transactional_hits(subject: str, listed: bool) -> list[str]:
+    if not listed:
+        return TRANSACTIONAL.findall(subject)
+    hits = BULK_SAFE_SUBJECT.findall(subject)
+    if not hits and CODE_WORD.search(subject) and CODE_NUMBER.search(subject):
+        hits = [CODE_WORD.search(subject).group(0)]
+    return hits
+
 PROMOTION = re.compile(
     r"(?:\b(?:sale|deal|deals|offer|offers|discount|coupon|promo|promotion|voucher|"
     r"free shipping|limited time|last chance|don'?t miss|exclusive|save|% off|"
@@ -110,11 +147,15 @@ def protect_verdict(headers: ParsedHeaders, protect_domains: list[str] | None = 
     if reason:
         return Verdict(True, reason)
     subject = clean_subject(headers.subject)
-    match = STRONG_SUBJECT.search(subject) or TRANSACTIONAL.search(subject)
-    if not match and not (headers.list_unsub or headers.list_id):
-        match = WEAK_SUBJECT.search(subject)
-    if match:
-        return Verdict(True, f"subject looks transactional ({match.group(0).lower()!r})")
+    if is_listed(headers):
+        hits = transactional_hits(subject, True)
+        word = hits[0] if hits else None
+    else:
+        match = (STRONG_SUBJECT.search(subject) or TRANSACTIONAL.search(subject)
+                 or WEAK_SUBJECT.search(subject))
+        word = match.group(0) if match else None
+    if word:
+        return Verdict(True, f"subject looks transactional ({word.lower()!r})")
     return Verdict(False, None)
 
 
@@ -219,9 +260,9 @@ def classify(headers: ParsedHeaders, mailbox: str = "INBOX", policy=None) -> Cla
     newsletter_hits = NEWSLETTER.findall(subject)
     if newsletter_hits:
         add("newsletter", 30, f"newsletter wording ({newsletter_hits[0]})")
-    transactional_hits = TRANSACTIONAL.findall(subject)
-    if transactional_hits:
-        add("transactional", 55, f"transactional subject ({transactional_hits[0]})")
+    trans_hits = transactional_hits(subject, is_listed(headers))
+    if trans_hits:
+        add("transactional", 55, f"transactional subject ({trans_hits[0]})")
     if verdict.protected:
         add("transactional", 20, verdict.reason or "protected sender")
 
