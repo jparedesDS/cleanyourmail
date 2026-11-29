@@ -59,8 +59,7 @@ BULK_SAFE_SUBJECT = re.compile(
     r"payment (?:\w+\s+){0,2}(?:received|confirmation|failed|declined|pending)|"
     r"boarding pass|security alert|security code|"
     r"verification code|one[- ]time code|password reset|sign[- ]in attempt|policy renewal|"
-    r"e-?tickets?|check[- ]in\s+(?:\w+\s+){0,2}open|"
-    r"(?:new|unusual|suspicious)\s+(?:\w+\s+){0,2}(?:sign[- ]?in|log[- ]?in|device|activity))\b|"
+    r"e-?tickets?|check[- ]in\s+(?:\w+\s+){0,2}open)\b|"
     r"\b(?:contrase[nñ]a|factura|facturaci[oó]n|recibo|extracto|reembolso|n[oó]mina|"
     r"pasaporte|visado|embarque|receta|juzgado|inmigraci[oó]n|"
     r"pedido\s+(?:\S+\s+){0,4}(?:enviado|entregado|confirmado|en camino)|"
@@ -70,14 +69,31 @@ BULK_SAFE_SUBJECT = re.compile(
     r"cita m[eé]dica|recordatorio de cita|"
     r"tarjeta\s+(?:\w+\s+){0,3}bloqueada|pago con (?:tu|su|la) tarjeta|"
     r"pago\s+(?:\S+\s+){0,2}(?:recibido|pendiente|fallido|rechazado)|"
-    r"c[oó]digo de (?:verificaci[oó]n|seguridad)|alerta de seguridad|"
-    r"inicio de sesi[oó]n|nuevo dispositivo|actividad sospechosa)\b)",
+    r"c[oó]digo de (?:verificaci[oó]n|seguridad)|alerta de seguridad)\b)",
+    re.IGNORECASE,
+)
+# Account-security notices: protect bulk mail explicitly and always count as transactional.
+SECURITY_SUBJECT = re.compile(
+    r"(?:\b(?:security alert|sign[- ]in attempt|"
+    r"(?:new|unusual|suspicious)\s+(?:\w+\s+){0,2}(?:sign[- ]?in|log[- ]?in)|"
+    r"(?:new|unknown) device\s+(?:\w+\s+){0,3}(?:connected|signed in|logged in|added)|"
+    r"(?:unusual|suspicious) (?:\w+\s+){0,2}activity)\b|"
+    r"\b(?:alerta de seguridad|nuevo inicio de sesi[oó]n|"
+    r"inicio de sesi[oó]n\s+(?:\S+\s+){0,3}(?:detectado|en tu cuenta|desde)|"
+    r"nuevo dispositivo\s+(?:\w+\s+){0,3}(?:conectado|a[ñn]adido|inici[oó] sesi[oó]n)|"
+    r"actividad (?:sospechosa|inusual))\b)",
+    re.IGNORECASE,
+)
+FREEMAIL_DOMAIN = re.compile(
+    r"^(?:gmail\.com|googlemail\.com|outlook\.[\w.]+|hotmail\.[\w.]+|live\.[\w.]+|msn\.com|"
+    r"yahoo\.[\w.]+|icloud\.com|me\.com|proton\.me|protonmail\.com|gmx\.[\w.]+|aol\.com)$",
     re.IGNORECASE,
 )
 CODE_WORD = re.compile(r"\b(?:code|c[oó]digo)\b", re.IGNORECASE)
-CODE_NUMBER = re.compile(r"(?<![\w-])\d{4,8}(?![\w-])")
+CODE_NUMBER = re.compile(r"(?<![\w-])(?:\d{4,8}|\d{3,4}-\d{3,4})(?![\w-])")
 PROMO_WORD = re.compile(r"promo|descuento|discount|cup[oó]n|coupon", re.IGNORECASE)
-REPLY_PREFIX = re.compile(r"^\s*(?:re|aw|sv|fwd?|rv|tr)\s*:", re.IGNORECASE)
+REPLY_PREFIX = re.compile(
+    r"^\s*(?:\[[^\]]*\]\s*)*(?:re|aw|antw|sv|vs|odp|wg|fwd?|rv|tr)\s*:", re.IGNORECASE)
 
 
 def is_listed(headers: ParsedHeaders) -> bool:
@@ -85,13 +101,16 @@ def is_listed(headers: ParsedHeaders) -> bool:
 
     List-Id alone (a family or work group) keeps the direct-mail rules.
     """
-    return bool(headers.list_unsub) and not REPLY_PREFIX.match(headers.subject or "")
+    if not headers.list_unsub or REPLY_PREFIX.match(headers.subject or ""):
+        return False
+    # A person posting from a free-mail address to a group is not advertising.
+    return not (headers.list_id and FREEMAIL_DOMAIN.match(headers.from_domain))
 
 
 def transactional_hits(subject: str, listed: bool) -> list[str]:
     if not listed:
         return TRANSACTIONAL.findall(subject)
-    hits = BULK_SAFE_SUBJECT.findall(subject)
+    hits = SECURITY_SUBJECT.findall(subject) + BULK_SAFE_SUBJECT.findall(subject)
     code = CODE_WORD.search(subject)
     if not hits and code and CODE_NUMBER.search(subject) and not PROMO_WORD.search(subject):
         hits = [code.group(0)]
@@ -319,6 +338,8 @@ def classify(headers: ParsedHeaders, mailbox: str = "INBOX", policy=None) -> Cla
         add("personal", 15, "no bulk headers")
 
     best = max(scores, key=lambda name: (scores[name], PRIORITY[name]))
+    if is_listed(headers) and SECURITY_SUBJECT.search(subject):
+        best = "transactional"
     if scores[best] <= 0:
         best = "personal"
         scores[best] = 10

@@ -115,6 +115,37 @@ class SafetyTest(unittest.TestCase):
                 self.assertFalse(result.protected)
                 self.assertNotEqual(result.category, "transactional")
 
+    def test_list_tagged_replies_and_group_posts_stay_protected(self):
+        both = {"list_unsub": "<mailto:u@groups.example>", "list_id": "<familia.groups.example>"}
+        for subject in ("[familia] Re: cita del jueves", "Re: [familia] cita del jueves",
+                        "[a][b] Antw: tu pedido", "Cita del jueves", "WG: tu pedido"):
+            with self.subTest(subject=subject):
+                self.assertTrue(classify(headers("ana@gmail.com", subject, **both)).protected)
+
+    def test_security_notice_from_social_sender_is_transactional(self):
+        result = classify(headers("security@facebookmail.com", "New login to Facebook from Chrome",
+                                  list_unsub="<https://x.example/u>"))
+        self.assertTrue(result.protected)
+        self.assertEqual(result.category, "transactional")
+
+    def test_hyphenated_codes_protect_but_promo_codes_do_not(self):
+        unsub = {"list_unsub": "<https://x.example/u>"}
+        for subject in ("Your code 1234-5678", "Código: 1234-5678"):
+            with self.subTest(subject=subject):
+                self.assertTrue(classify(headers(subject=subject, **unsub)).protected)
+        for subject in ("Usa el código BLACK2026 y ahorra", "Código promocional NAVIDAD2026: -20%"):
+            with self.subTest(subject=subject):
+                self.assertFalse(classify(headers(subject=subject, **unsub)).protected)
+
+    def test_security_lookalike_ads_are_not_protected(self):
+        for subject in ("New device deals: 30% off", "Nuevo dispositivo Samsung: -30%",
+                        "New activity on your feed", "New activity: Juan liked your post",
+                        "Inicio de sesión exclusivo: ofertas"):
+            with self.subTest(subject=subject):
+                result = classify(headers(subject=subject, list_unsub="<https://x.example/u>"))
+                self.assertFalse(result.protected)
+                self.assertNotEqual(result.category, "transactional")
+
     def test_commerce_words_still_protect_direct_mail(self):
         for subject in ("Tu pedido llega mañana", "Cita con el dentista"):
             with self.subTest(subject=subject):
