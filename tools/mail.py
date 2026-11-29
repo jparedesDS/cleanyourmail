@@ -21,7 +21,7 @@ import oauth_ms
 from imap import MailClient, MailError, SafetyError
 from journal import Journal
 from mailparse import parse_headers
-from planning import (ARCHIVE, JUNK, KEEP_CATEGORIES, TRASH, Plan, build_plan,
+from planning import (ARCHIVE, JUNK, KEEP_CATEGORIES, Plan, build_plan,
                       plan_from_dict)
 from rules import filter_candidates, gmail_filters, sieve
 from safety import classify, flags_protected, sender_protected
@@ -903,6 +903,8 @@ def cmd_plan(args) -> int:
     say(f"Actions ..... {unsub_count} unsubscribe, {message_count} messages to file")
     for dest, count in sorted(by_dest.items()):
         say(f"  {count:>5} -> {dest}")
+    if any(a.get("type") == "move" and a.get("dest") == JUNK for a in plan.actions):
+        say("Your provider empties Junk on its own schedule; undo for spam only works until then.")
     say("")
     rows = []
     for group in plan.groups[:args.top]:
@@ -940,18 +942,14 @@ def _resolve_destination(client: MailClient, dest: str, config: Config) -> tuple
         if not folder:
             raise SafetyError("This server has no Archive folder; refusing to guess.")
         return "folder", folder.name
-    if dest in {JUNK, TRASH}:
-        if dest == JUNK:
-            folder = client.special("\\Junk") or client.resolve_special(
-                "\\Junk", ("Junk", "Spam", "Bulk Mail", "Junk Email"))
-            if not folder:
-                raise SafetyError("This server has no Junk/Spam folder; refusing to guess.")
-        else:
-            folder = client.special("\\Trash") or client.resolve_special(
-                "\\Trash", ("Trash", "Deleted Items", "Deleted Messages"))
-            if not folder:
-                raise SafetyError("This server has no Trash folder; refusing to delete.")
+    if dest == JUNK:
+        folder = client.special("\\Junk") or client.resolve_special(
+            "\\Junk", ("Junk", "Spam", "Bulk Mail", "Junk Email"))
+        if not folder:
+            raise SafetyError("This server has no Junk/Spam folder; refusing to guess.")
         return "folder", folder.name
+    if dest.startswith("__") and dest.endswith("__"):
+        raise SafetyError(f"Unknown reserved destination {dest}; refusing.")
     existing = client.folder_names()
     if dest.lower() in existing:
         return "folder", existing[dest.lower()]

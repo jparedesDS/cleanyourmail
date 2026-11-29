@@ -13,7 +13,8 @@ from util import days_between, from_iso, human_bytes, to_iso, truncate, utcnow
 PLAN_VERSION = 1
 ARCHIVE = "__archive__"
 JUNK = "__junk__"
-TRASH = "__trash__"
+TRASH_LEGACY = "__trash__"  # only to recognise and refuse plans from 1.3.x
+JUNK_MAILBOXES = {"JUNK", "SPAM", "BULK MAIL", "[GMAIL]/SPAM"}
 KEEP_CATEGORIES = {"transactional", "personal"}
 
 
@@ -276,12 +277,12 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
     elif category == "spam" and not policy.move_spam_to_junk:
         group.folder = None
         group.recommended = "keep (policy)"
+    elif category == "spam" and all(item.mailbox.upper() in JUNK_MAILBOXES for item in items):
+        _keep_all(group, "already_junk", "keep (already in Junk)")
+    elif category == "spam" and group.confidence < policy.spam_min_confidence:
+        _keep_all(group, "low_confidence_spam", "keep (unsure it is spam)")
     elif category == "spam":
         group.recommended = "move to Junk"
-        if all(item.mailbox.upper() in {"JUNK", "SPAM", "BULK MAIL", "[GMAIL]/SPAM"}
-               for item in items):
-            group.folder = TRASH
-            group.recommended = "move to Trash"
     elif group.actionable == 0:
         if group.unsub and group.unsub.get("automatic"):
             group.recommended = "unsubscribe only"
@@ -303,6 +304,17 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
     digest = hashlib.sha1(f"{category}|{subscription}".encode()).hexdigest()[:8]
     group.key = f"{category}-{domain or 'unknown'}-{digest}"
     return group
+
+
+def _keep_all(group: Group, code: str, recommended: str) -> None:
+    """Leave the whole group where it is and record why."""
+    if group.actionable:
+        group.skipped[code] = group.skipped.get(code, 0) + group.actionable
+    group.uids = {}
+    group.messages = []
+    group.actionable = 0
+    group.folder = None
+    group.recommended = recommended
 
 
 def _stats(messages: list[StoredMessage], groups: list[Group]) -> dict:
@@ -384,11 +396,18 @@ def plan_from_dict(data: dict) -> Plan:
     raw_actions = data.get("actions", []) or []
     if not isinstance(raw_actions, list):
         raise ValueError("plan actions must be an array")
+    for action in raw_actions:
+        if isinstance(action, dict) and action.get("dest") == TRASH_LEGACY:
+            raise ValueError("this plan was made by an older version and uses the Trash; "
+                             "run plan again")
     plan.actions = [_validated_action(action) for action in raw_actions]
     plan.stats = data.get("stats", {}) or {}
     plan.limits = data.get("limits", {}) or {}
     plan.uidvalidity = {str(k): int(v) for k, v in (data.get("uidvalidity") or {}).items()}
     for raw in data.get("groups", []):
+        if raw.get("folder") == TRASH_LEGACY:
+            raise ValueError("this plan was made by an older version and uses the Trash; "
+                             "run plan again")
         group = Group(
             key=raw.get("key", ""), category=raw.get("category", "personal"),
             domain=raw.get("domain", ""), subscription=raw.get("subscription", ""),

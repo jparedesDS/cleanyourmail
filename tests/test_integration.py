@@ -270,6 +270,22 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual(code, 2, err + out)
         self.assertEqual(len(self.state.box("INBOX").messages), before)
 
+    def test_apply_refuses_old_trash_plan(self):
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)
+        plan_file = next((self.dir / "state").glob("*/plan.json"))
+        plan = json.loads(plan_file.read_text(encoding="utf-8"))
+        for action in plan["actions"]:
+            if action["type"] == "move":
+                action["dest"] = "__trash__"
+        plan_file.write_text(json.dumps(plan), encoding="utf-8")
+        before = len(self.state.box("INBOX").messages)
+        code, out, err = run_cli("apply", str(plan_file), *self.extra_args,
+                                 "--yes", "--action", "move")
+        self.assertEqual(code, 2, err + out)
+        self.assertIn("run plan again", err + out)
+        self.assertEqual(len(self.state.box("INBOX").messages), before)
+
     def test_apply_move_limit_and_undo(self):
         self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
         self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)

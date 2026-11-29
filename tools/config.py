@@ -157,6 +157,7 @@ class Policy:
     max_messages_per_run: int = 500
     max_messages_per_group: int = 200
     move_spam_to_junk: bool = True
+    spam_min_confidence: int = 55
 
 
 @dataclass
@@ -471,6 +472,9 @@ def _validate(account: Account, scan: ScanOptions, policy: Policy,
         raise ConfigError(f"{path}: policy.max_messages_per_run must be between 1 and 5000")
     if policy.max_messages_per_group < 1 or policy.max_messages_per_group > 5000:
         raise ConfigError(f"{path}: policy.max_messages_per_group must be between 1 and 5000")
+    if (isinstance(policy.spam_min_confidence, bool) or not isinstance(policy.spam_min_confidence, int)
+            or not 0 <= policy.spam_min_confidence <= 100):
+        raise ConfigError(f"{path}: policy.spam_min_confidence must be between 0 and 100")
     if not 1 <= unsubscribe.max_requests <= 200:
         raise ConfigError(f"{path}: unsubscribe.max_requests must be between 1 and 200")
     if not 0 <= unsubscribe.delay_seconds <= 60:
@@ -648,6 +652,7 @@ never_unsubscribe_domains = []
 max_messages_per_run = 500
 max_messages_per_group = 200
 move_spam_to_junk = true
+spam_min_confidence = 55
 
 [unsubscribe]
 enabled = true

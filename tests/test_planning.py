@@ -215,6 +215,46 @@ class PlanningTest(unittest.TestCase):
         self.assertTrue(any(a["dest"] == JUNK for a in plan.actions
                             if a["type"] == "move"))
 
+    def test_spam_already_in_junk_stays(self):
+        plan = build_plan([message(1, "spam", mailbox="Junk")], config())
+        group = plan.groups[0]
+        self.assertIsNone(group.folder)
+        self.assertEqual(group.recommended, "keep (already in Junk)")
+        self.assertEqual(group.skipped, {"already_junk": 1})
+        self.assertFalse([a for a in plan.actions if a["type"] == "move"])
+
+    def test_low_confidence_spam_is_kept(self):
+        weak = message(1, "spam")
+        weak.confidence = 25
+        plan = build_plan([weak], config())
+        self.assertEqual(plan.groups[0].recommended, "keep (unsure it is spam)")
+        self.assertEqual(plan.groups[0].skipped, {"low_confidence_spam": 1})
+        self.assertFalse([a for a in plan.actions if a["type"] == "move"])
+
+    def test_spam_confidence_threshold_is_configurable(self):
+        weak = message(1, "spam")
+        weak.confidence = 25
+        plan = build_plan([weak], config(spam_min_confidence=20))
+        self.assertEqual(plan.groups[0].recommended, "move to Junk")
+
+    def test_no_destination_is_ever_trash(self):
+        cats = ["newsletter", "promotion", "social", "notification", "cold", "spam"]
+        msgs = [message(i, c, mailbox=box) for i, (c, box) in
+                enumerate([(c, b) for c in cats for b in ("INBOX", "Junk", "[Gmail]/Spam")], 1)]
+        for mode in ("folders", "archive"):
+            dests = {a["dest"] for a in build_plan(msgs, config(), mode=mode).actions
+                     if a["type"] == "move"}
+            self.assertTrue(dests)
+            self.assertNotIn("__trash__", dests)
+
+    def test_old_trash_plan_is_refused(self):
+        data = build_plan([message(1, "spam")], config()).to_dict()
+        for action in data["actions"]:
+            if action["type"] == "move":
+                action["dest"] = "__trash__"
+        with self.assertRaisesRegex(ValueError, "run plan again"):
+            plan_from_dict(data)
+
     def test_move_spam_policy(self):
         plan = build_plan([message(1, "spam")], config(move_spam_to_junk=False))
         spam = plan.groups[0]
