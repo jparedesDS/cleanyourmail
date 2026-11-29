@@ -37,7 +37,7 @@ def message(uid, category="newsletter", from_addr=None, subject=None,
     return StoredMessage(
         mailbox=mailbox, uid=uid, uidvalidity=uidvalidity,
         message_id=f"id-{uid}@test",
-        from_addr=from_addr or f"news{uid}@example.com",
+        from_addr=f"news{uid}@example.com" if from_addr is None else from_addr,
         subject=subject or f"Subject {uid}", date=date,
         size=1000, flags=flags or [], category=category, confidence=80,
         protected=protected, protected_reason=protected_reason,
@@ -176,8 +176,57 @@ class PlanningTest(unittest.TestCase):
         group = next(g for g in plan.groups if g.category == "newsletter")
         self.assertEqual(group.actionable, 1)
         self.assertEqual(group.skipped["too_recent"], 1)
-        self.assertEqual(group.skipped["message is starred"], 1)
-        self.assertEqual(group.skipped["you already replied to this message"], 1)
+        self.assertEqual(group.skipped["starred"], 1)
+        self.assertEqual(group.skipped["answered"], 1)
+
+    def test_one_important_message_freezes_the_sender_visibly(self):
+        msgs = [message(i, from_addr="n@shop.example") for i in range(1, 10)]
+        msgs.append(message(10, from_addr="n@shop.example", protected=True,
+                            protected_reason="order"))
+        group = build_plan(msgs, config()).groups[0]
+        self.assertEqual(group.actionable, 0)
+        self.assertEqual(group.uids, {})
+        self.assertEqual(group.skipped["important_in_group"], 9)
+
+    def test_message_without_sender_is_never_moved(self):
+        plan = build_plan([message(1, from_addr="")], config())
+        self.assertFalse([a for a in plan.actions if a["type"] == "move"])
+        self.assertEqual(plan.stats["stays"].get("no_sender"), 1)
+
+    def test_message_already_in_its_folder_is_not_moved(self):
+        plan = build_plan([message(1, mailbox="CleanYourMail/Newsletters")], config())
+        self.assertFalse([a for a in plan.actions if a["type"] == "move"])
+        self.assertEqual(plan.stats["stays"]["already_filed"], 1)
+
+    def test_stays_counts_recent_newsletters(self):
+        plan = build_plan([message(1, date=RECENT), message(2)], config())
+        self.assertEqual(plan.stats["stays"]["too_recent"], 1)
+
+    def test_run_limit_is_counted_in_stays(self):
+        msgs = [message(i, from_addr="n@a.example") for i in range(1, 5)]
+        plan = build_plan(msgs, config(max_messages_per_run=3))
+        self.assertEqual(plan.stats["stays"]["run_limit"], 1)
+
+    def test_spam_message_below_confidence_is_skipped_in_mixed_group(self):
+        sure = message(1, "spam", from_addr="s@spam.example")
+        weak = message(2, "spam", from_addr="s@spam.example")
+        weak.confidence = 25
+        plan = build_plan([sure, weak], config())
+        group = plan.groups[0]
+        self.assertEqual(group.uids, {"INBOX": [1]})
+        self.assertEqual(group.skipped, {"low_confidence_spam": 1})
+        moved = [u for a in plan.actions if a["type"] == "move" for u in a["uids"]]
+        self.assertEqual(moved, [1])
+
+    def test_spam_already_in_junk_is_not_moved_but_inbox_members_are(self):
+        inbox = message(1, "spam", from_addr="s@spam.example")
+        junk = message(2, "spam", from_addr="s@spam.example", mailbox="Junk")
+        plan = build_plan([inbox, junk], config())
+        group = plan.groups[0]
+        self.assertEqual(group.uids, {"INBOX": [1]})
+        self.assertEqual(group.skipped, {"already_junk": 1})
+        moves = [a for a in plan.actions if a["type"] == "move"]
+        self.assertEqual([(a["mailbox"], a["uids"]) for a in moves], [("INBOX", [1])])
 
     def test_keep_categories_are_not_moved(self):
         messages = [message(1, "transactional"), message(2, "personal")]

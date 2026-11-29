@@ -1,0 +1,18 @@
+import unittest
+
+import helpers  # noqa: F401  (sets sys.path)
+from reasons import KEPT_CODES, explain
+
+
+class ReasonsTest(unittest.TestCase):
+    def test_every_code_has_text(self):
+        for code in KEPT_CODES:
+            self.assertTrue(explain(code, 2).startswith("2 "))
+
+    def test_example_text(self):
+        self.assertEqual(explain("too_recent", 12),
+                         "12 kept because they are newer than your minimum age")
+
+    def test_unknown_code_raises(self):
+        with self.assertRaises(KeyError):
+            explain("nope", 1)

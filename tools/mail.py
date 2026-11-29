@@ -24,6 +24,7 @@ from mailparse import parse_headers
 from planning import (ARCHIVE, JUNK, KEEP_CATEGORIES, Plan, build_plan,
                       plan_from_dict)
 from rules import filter_candidates, gmail_filters, sieve
+from reasons import READ_STATE_LINE, stay_lines
 from safety import classify, flags_protected, sender_protected
 from store import Store, StoredMessage
 from unsub import UnsubResult, perform, polite_delay
@@ -807,6 +808,9 @@ def cmd_report(args) -> int:
     say(f"Unread ...... {human_count(totals.get('unread', 0), 'message')}")
     say(f"Size ........ {human_bytes(totals.get('bytes', 0))}")
     say(f"Protected ... {human_count(totals.get('protected', 0), 'message')} kept by policy")
+    for line in stay_lines(totals.get("stays", {})):
+        say(f"  {line}")
+    say(READ_STATE_LINE)
     say("Categories .. " + (", ".join(
         f"{key} {value}" for key, value in sorted(data["categories"].items(),
                                                   key=lambda item: -item[1])) or "none"))
@@ -900,6 +904,9 @@ def cmd_plan(args) -> int:
         f"({human_count(plan.stats.get('groups', 0), 'group')})")
     say(f"Actionable .. {human_count(plan.stats.get('actionable', 0), 'message')}")
     say(f"Protected ... {human_count(plan.stats.get('protected', 0), 'message')}")
+    for line in stay_lines(plan.stats.get("stays", {})):
+        say(f"  {line}")
+    say(READ_STATE_LINE)
     say(f"Actions ..... {unsub_count} unsubscribe, {message_count} messages to file")
     for dest, count in sorted(by_dest.items()):
         say(f"  {count:>5} -> {dest}")

@@ -158,6 +158,23 @@ class CliTest(unittest.TestCase):
             for group in report[key]:
                 self.assertNotIn("messages", group)
 
+    def test_plan_text_explains_what_stays(self):
+        state = FakeIMAPState()
+        server = FakeIMAPServer(state).start()
+        self.addCleanup(server.stop)
+        recent = NOW - dt.timedelta(days=2)
+        state.add_message("INBOX", raw_message(
+            "news@example.com", "This week", recent, {
+                "List-Unsubscribe": "<https://example.com/u>",
+            }, message_id="news-recent"), imap_date(recent))
+        self.config.write_text(config_text(server.port, str(self.temp / "state")),
+                               encoding="utf-8")
+        self.assertEqual(self.cli("scan")[0], 0)
+        code, out, err = self.cli("plan")
+        self.assertEqual(code, 0, err)
+        self.assertIn("kept because they are newer than your minimum age", out)
+        self.assertIn("Moved mail keeps its read or unread state.", out)
+
     def test_plan_apply_unsubscribe_redaction(self):
         self.assertEqual(self.cli("scan")[0], 0)
         code, out, err = self.cli("plan", "--json", "--redact")

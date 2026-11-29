@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
 from mailparse import choose_unsubscribe
+from reasons import KEPT_CODES
 from safety import flags_protected
 from store import StoredMessage
 from util import days_between, from_iso, human_bytes, to_iso, truncate, utcnow
@@ -16,6 +17,10 @@ JUNK = "__junk__"
 TRASH_LEGACY = "__trash__"  # only to recognise and refuse plans from 1.3.x
 JUNK_MAILBOXES = {"JUNK", "SPAM", "BULK MAIL", "[GMAIL]/SPAM"}
 KEEP_CATEGORIES = {"transactional", "personal"}
+FLAG_CODES = {
+    "message is starred": "starred",
+    "you already replied to this message": "answered",
+}
 
 
 @dataclass
@@ -139,6 +144,14 @@ def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
         "mode": mode,
     }
     plan.actions = _actions(plan, config)
+    moved: Counter = Counter()
+    for action in plan.actions:
+        if action["type"] == "move":
+            moved[action["group"]] += len(action["uids"])
+    over_run = sum(group.actionable - moved[group.key] for group in plan.groups
+                   if group.uids and group.folder and not group.protected)
+    if over_run > 0:
+        plan.stats["stays"]["run_limit"] = over_run
     return plan
 
 
@@ -221,16 +234,38 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
     skip: Counter = Counter()
     uids: dict[str, list[int]] = defaultdict(list)
     dated: list[tuple[str, str, int]] = []
+    if category == "spam":
+        folder = JUNK if policy.move_spam_to_junk else None
+    elif mode == "archive":
+        folder = ARCHIVE
+    else:
+        folder = config.folder_for(category)
     for item in items:
         if item.protected:
             skip["protected"] += 1
+            continue
+        if group.protected:
+            skip["important_in_group"] += 1
+            continue
+        if not item.from_addr and not normalize_list_id(item.list_id):
+            skip["no_sender"] += 1
             continue
         if category in KEEP_CATEGORIES:
             skip["kept_by_category"] += 1
             continue
         flag_reason = flags_protected(item.flags, policy)
         if flag_reason:
-            skip[flag_reason] += 1
+            skip[FLAG_CODES.get(flag_reason, "protected")] += 1
+            continue
+        if category == "spam":
+            if item.mailbox.upper() in JUNK_MAILBOXES:
+                skip["already_junk"] += 1
+                continue
+            if item.confidence < policy.spam_min_confidence:
+                skip["low_confidence_spam"] += 1
+                continue
+        elif folder and folder != ARCHIVE and item.mailbox.casefold() == folder.casefold():
+            skip["already_filed"] += 1
             continue
         age = days_between(from_iso(item.date), now)
         if age is None:
@@ -266,17 +301,14 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
     group.uids = {mailbox: sorted(values) for mailbox, values in uids.items() if values}
     group.actionable = sum(len(values) for values in group.uids.values())
     group.skipped = dict(skip)
-    group.folder = config.folder_for(category) if category != "spam" else JUNK
-    if mode == "archive" and category != "spam":
-        group.folder = ARCHIVE
+    group.folder = folder if category != "spam" else JUNK
 
     if group.protected:
         group.recommended = "keep (protected)"
     elif category in KEEP_CATEGORIES:
         group.recommended = "keep"
     elif category == "spam" and not policy.move_spam_to_junk:
-        group.folder = None
-        group.recommended = "keep (policy)"
+        _keep_all(group, "policy", "keep (policy)")
     elif category == "spam" and all(item.mailbox.upper() in JUNK_MAILBOXES for item in items):
         _keep_all(group, "already_junk", "keep (already in Junk)")
     elif category == "spam" and group.confidence < policy.spam_min_confidence:
@@ -319,7 +351,11 @@ def _keep_all(group: Group, code: str, recommended: str) -> None:
 
 def _stats(messages: list[StoredMessage], groups: list[Group]) -> dict:
     by_category = Counter(message.category for message in messages)
+    stays: Counter = Counter()
+    for group in groups:
+        stays.update(group.skipped)
     return {
+        "stays": {code: stays[code] for code in KEPT_CODES if stays[code]},
         "messages": len(messages),
         "groups": len(groups),
         "actionable": sum(group.actionable for group in groups),
