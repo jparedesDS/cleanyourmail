@@ -21,7 +21,7 @@ import oauth_ms
 from imap import MailClient, MailError, SafetyError
 from journal import Journal
 from mailparse import parse_headers
-from planning import (ARCHIVE, JUNK, KEEP_CATEGORIES, Plan, build_plan,
+from planning import (ARCHIVE, JUNK, KEEP_CATEGORIES, Plan, build_plan, select_within,
                       plan_from_dict)
 from rules import filter_candidates, gmail_filters, sieve
 from reasons import READ_STATE_LINE, stay_lines
@@ -885,7 +885,7 @@ def cmd_plan(args) -> int:
     if unknown:
         raise ConfigError(f"Unknown category: {', '.join(sorted(unknown))}")
     plan = build_plan(messages, config, mode=args.mode,
-                      only_categories=categories or None)
+                      only_categories=categories or None, senders=args.senders)
     path = _plan_path(config, args.save)
     atomic_write_json(path, plan.to_dict())
     ensure_private_file(path)
@@ -1093,18 +1093,14 @@ def _execute_moves(config: Config, client: MailClient, store: Store, journal: Jo
     skipped_total = 0
     failures: list[str] = []
     batch_limit = 100
-    remaining = limit
+    if limit is not None:
+        actions = select_within(actions, limit)
     for action in actions:
         mailbox = action.get("mailbox") or "INBOX"
         dest = action.get("dest") or ""
         uids = [int(uid) for uid in action.get("uids") or []]
         if not uids:
             continue
-        if remaining is not None:
-            if remaining <= 0:
-                break
-            uids = uids[:remaining]
-            remaining -= len(uids)
         try:
             client.select(mailbox, readonly=False)
             current_uidvalidity = client.uidvalidity()
@@ -1866,6 +1862,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("plan", parents=[common], help="Build a reversible plan (changes nothing)")
     p.add_argument("--mode", choices=["folders", "archive"], default="folders")
     p.add_argument("--category", action="append", help="Only these categories (repeatable)")
+    p.add_argument("--senders", type=int, default=None,
+                   help="Only plan the N subscriptions with the most actionable messages")
     p.add_argument("--save", default=None)
     p.add_argument("--top", type=int, default=40)
     p.add_argument("--redact", action="store_true", help="Mask addresses and targets in output")
@@ -1879,7 +1877,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--group", action="append")
     p.add_argument("--category", action="append")
     p.add_argument("--limit", type=int, default=None,
-                   help="Max messages to move and max unsubscribe requests")
+                   help="Max messages to move (cut between senders, never inside one, "
+                        "unless the first sender alone exceeds it) and max "
+                        "unsubscribe requests")
     p.add_argument("--redact", action="store_true", help="Mask addresses and targets in output")
     p.set_defaults(func=cmd_apply)
 

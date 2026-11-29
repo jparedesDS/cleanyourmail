@@ -47,6 +47,7 @@ class Group:
     skipped: dict[str, int] = field(default_factory=dict)
     uids: dict[str, list[int]] = field(default_factory=dict)
     messages: list[dict] = field(default_factory=list)
+    deferred: bool = False
 
     def to_dict(self, include_uids: bool = False,
                 include_messages: bool = False) -> dict:
@@ -72,6 +73,7 @@ class Group:
             "folder": self.folder,
             "recommended": self.recommended,
             "skipped": self.skipped,
+            "deferred": self.deferred,
         }
         if include_uids:
             data["uids"] = self.uids
@@ -114,7 +116,8 @@ class Plan:
 
 
 def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
-               only_categories: set[str] | None = None) -> Plan:
+               only_categories: set[str] | None = None,
+               senders: int | None = None) -> Plan:
     policy = config.policy
     now = utcnow()
     buckets: dict[tuple[str, str], list[StoredMessage]] = defaultdict(list)
@@ -143,16 +146,65 @@ def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
         "max_messages_per_run": policy.max_messages_per_run,
         "mode": mode,
     }
-    plan.actions = _actions(plan, config)
+    chosen: set[str] | None = None
+    if senders is not None:
+        candidates = [g for g in groups if g.actionable and not g.protected
+                      and g.uids and g.folder]
+        candidates.sort(key=lambda g: (-g.actionable, -g.count, g.category, g.domain))
+        chosen = {g.key for g in candidates[:max(0, senders)]}
+        for group in candidates:
+            if group.key not in chosen:
+                group.deferred = True
+    plan.actions = _actions(plan, config, chosen)
     moved: Counter = Counter()
     for action in plan.actions:
         if action["type"] == "move":
             moved[action["group"]] += len(action["uids"])
-    over_run = sum(group.actionable - moved[group.key] for group in plan.groups
-                   if group.uids and group.folder and not group.protected)
-    if over_run > 0:
-        plan.stats["stays"]["run_limit"] = over_run
+    for group in plan.groups:
+        if group.uids and group.folder and not group.protected:
+            left = group.actionable - moved[group.key]
+            if left > 0:
+                group.skipped["run_limit"] = left
+    plan.stats["stays"] = _stays(plan.groups)
+    plan.stats["deferred_groups"] = sum(1 for g in plan.groups if g.deferred)
     return plan
+
+
+def select_within(actions: list[dict], limit: int) -> list[dict]:
+    """Cut move actions at sender boundaries: whole groups while they fit.
+
+    If the first group alone exceeds the limit, take its oldest `limit` UIDs
+    (actions are oldest-first) and stop. Non-move actions pass through.
+    """
+    totals: dict[str, int] = {}
+    for action in actions:
+        if action.get("type") == "move":
+            key = action.get("group") or action.get("id") or ""
+            totals[key] = totals.get(key, 0) + len(action.get("uids") or [])
+    allowed: dict[str, int] = {}
+    used = 0
+    for index, (key, size) in enumerate(totals.items()):
+        if used + size <= limit:
+            allowed[key] = size
+            used += size
+        else:
+            if index == 0:
+                allowed[key] = max(0, limit)
+            break
+    result: list[dict] = []
+    for action in actions:
+        if action.get("type") != "move":
+            result.append(action)
+            continue
+        key = action.get("group") or action.get("id") or ""
+        room = allowed.get(key, 0)
+        if room <= 0:
+            continue
+        uids = list(action.get("uids") or [])[:room]
+        allowed[key] = room - len(uids)
+        if uids:
+            result.append({**action, "uids": uids})
+    return result
 
 
 def normalize_list_id(value: str) -> str:
@@ -349,13 +401,17 @@ def _keep_all(group: Group, code: str, recommended: str) -> None:
     group.recommended = recommended
 
 
-def _stats(messages: list[StoredMessage], groups: list[Group]) -> dict:
-    by_category = Counter(message.category for message in messages)
+def _stays(groups: list[Group]) -> dict:
     stays: Counter = Counter()
     for group in groups:
         stays.update(group.skipped)
+    return {code: stays[code] for code in KEPT_CODES if stays[code]}
+
+
+def _stats(messages: list[StoredMessage], groups: list[Group]) -> dict:
+    by_category = Counter(message.category for message in messages)
     return {
-        "stays": {code: stays[code] for code in KEPT_CODES if stays[code]},
+        "stays": _stays(groups),
         "messages": len(messages),
         "groups": len(groups),
         "actionable": sum(group.actionable for group in groups),
@@ -367,12 +423,14 @@ def _stats(messages: list[StoredMessage], groups: list[Group]) -> dict:
     }
 
 
-def _actions(plan: Plan, config) -> list[dict]:
+def _actions(plan: Plan, config, chosen: set[str] | None = None) -> list[dict]:
     actions: list[dict] = []
     seen_unsub: set[str] = set()
     counter = 0
     for group in plan.groups:
         if group.protected or group.category in KEEP_CATEGORIES:
+            continue
+        if chosen is not None and group.key not in chosen:
             continue
         if group.category == "spam":
             # A spam unsubscribe target is untrusted and often confirms the address.
@@ -392,33 +450,29 @@ def _actions(plan: Plan, config) -> list[dict]:
                     "target": target,
                     "mode": group.unsub.get("mode"),
                 })
-    total = 0
+    moves: list[dict] = []
     for group in plan.groups:
         if group.protected or not group.uids:
+            continue
+        if chosen is not None and group.key not in chosen:
             continue
         dest = group.folder
         if not dest:
             continue
-        remaining = max(0, int(config.policy.max_messages_per_run) - total)
-        if remaining <= 0:
-            break
         for mailbox, uids in group.uids.items():
-            if not uids or remaining <= 0:
+            if not uids:
                 continue
-            take = uids[:remaining]
-            remaining -= len(take)
-            total += len(take)
             counter += 1
-            actions.append({
+            moves.append({
                 "id": f"a{counter}",
                 "type": "move",
                 "group": group.key,
                 "category": group.category,
                 "mailbox": mailbox,
-                "uids": take,
+                "uids": list(uids),
                 "dest": dest,
             })
-    return actions
+    return actions + select_within(moves, int(config.policy.max_messages_per_run))
 
 
 def plan_from_dict(data: dict) -> Plan:
@@ -456,6 +510,7 @@ def plan_from_dict(data: dict) -> Plan:
             reasons=raw.get("reasons", []), samples=raw.get("samples", []),
             unsub=raw.get("unsubscribe"), folder=raw.get("folder"),
             recommended=raw.get("recommended", "keep"), skipped=raw.get("skipped", {}),
+            deferred=bool(raw.get("deferred", False)),
             messages=raw.get("messages", []) if isinstance(raw.get("messages"), list) else [],
         )
         plan.groups.append(group)

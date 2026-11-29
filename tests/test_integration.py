@@ -299,6 +299,23 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual(code, 0, err + out)
         self.assertEqual(len(self.state.box("INBOX").messages), before)
 
+    def test_apply_limit_never_splits_a_sender(self):
+        box = self.state.box("INBOX")
+        box.messages.clear()
+        for n, sender in enumerate(("a@big.example", "a@big.example", "b@small.example", "b@small.example")):
+            self.state.add_message("INBOX", raw_message(
+                sender, "Weekly newsletter", OLD, {
+                    "List-Unsubscribe": "<https://example.com/u/%d>" % n,
+                }, message_id="split-%d" % n), imap_date(OLD))
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)
+        plan_file = next((self.dir / "state").glob("*/plan.json"))
+        code, out, err = run_cli("apply", str(plan_file), *self.extra_args,
+                                 "--yes", "--action", "move", "--limit", "3")
+        self.assertEqual(code, 0, err + out)
+        left = [m for m in self.state.box("INBOX").messages]
+        self.assertEqual(len(left), 2)  # one whole sender stayed, none was split
+
     def test_doctor_rejects_bad_password(self):
         os.environ["CYM_PASSWORD"] = "wrong"
         code, out, err = run_cli("doctor", *self.extra_args)

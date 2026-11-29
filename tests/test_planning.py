@@ -9,7 +9,7 @@ from pathlib import Path
 from config import (Account, Config, DEFAULT_TAXONOMY, FolderOptions, Policy,
                     ScanOptions, UnsubscribeOptions)
 from planning import (ARCHIVE, JUNK, build_plan, plan_from_dict,
-                      plan_summary_lines, subscription_key)
+                      plan_summary_lines, select_within, subscription_key)
 from store import StoredMessage
 from util import to_iso, utcnow
 
@@ -243,7 +243,8 @@ class PlanningTest(unittest.TestCase):
                                            max_messages_per_run=5))
         moves = [a for a in plan.actions if a["type"] == "move"]
         moved = [uid for action in moves for uid in action["uids"]]
-        self.assertEqual(len(moved), 5)
+        self.assertEqual(len(moved), 3)  # run limit cuts between senders
+        self.assertEqual(plan.groups[1].skipped["run_limit"], 3)
         group = plan.groups[0]
         self.assertEqual(group.actionable, 3)
         self.assertEqual(group.skipped["group_limit"], 1)
@@ -367,6 +368,38 @@ class PlanningTest(unittest.TestCase):
             with self.subTest(data=data):
                 with self.assertRaises(ValueError):
                     plan_from_dict(data)
+
+    def test_run_limit_stops_between_groups(self):
+        msgs = ([message(i, from_addr="a@a.example") for i in range(1, 6)] +
+                [message(i, from_addr="b@b.example") for i in range(6, 10)] +
+                [message(i, from_addr="c@c.example") for i in range(10, 13)])
+        plan = build_plan(msgs, config(max_messages_per_run=8))
+        moved = [u for a in plan.actions if a["type"] == "move" for u in a["uids"]]
+        self.assertEqual(sorted(moved), [1, 2, 3, 4, 5])
+        self.assertEqual(plan.stats["stays"]["run_limit"], 7)
+
+    def test_first_group_larger_than_limit_moves_oldest(self):
+        msgs = [message(i, from_addr="a@a.example") for i in range(1, 11)]
+        plan = build_plan(msgs, config(max_messages_per_run=4))
+        self.assertEqual(sum(len(a["uids"]) for a in plan.actions if a["type"] == "move"), 4)
+        self.assertEqual(plan.groups[0].skipped["run_limit"], 6)
+
+    def test_senders_limits_plan_to_largest_subscriptions(self):
+        msgs = ([message(i, from_addr="a@a.example") for i in range(1, 6)] +
+                [message(i, from_addr="b@b.example") for i in range(6, 8)])
+        plan = build_plan(msgs, config(), senders=1)
+        self.assertEqual({a["group"] for a in plan.actions}, {plan.groups[0].key})
+        self.assertEqual(plan.stats["deferred_groups"], 1)
+        self.assertTrue(plan.groups[1].deferred)
+        self.assertEqual(plan.groups[1].skipped["run_limit"], 2)
+        self.assertEqual(plan.stats["stays"]["run_limit"], 2)
+
+    def test_group_in_two_mailboxes_is_one_batch_unit(self):  # Review Focus 4
+        msgs = ([message(i, from_addr="a@a.example", mailbox="INBOX") for i in range(1, 4)] +
+                [message(i, from_addr="a@a.example", mailbox="Old mail") for i in range(4, 6)] +
+                [message(i, from_addr="b@b.example") for i in range(6, 8)])
+        picked = select_within(build_plan(msgs, config()).actions, 6)
+        self.assertEqual(sum(len(a["uids"]) for a in picked if a["type"] == "move"), 5)
 
     def test_summary_skips_kept_people(self):
         plan = build_plan([message(1, "personal")], config())
