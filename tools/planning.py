@@ -125,6 +125,12 @@ def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
     policy = config.policy
     now = utcnow()
     buckets: dict[tuple[str, str], list[StoredMessage]] = defaultdict(list)
+    # Collected from every message, before any category filter: a rule export
+    # from a `--category promotion` plan must still know who sends protected mail.
+    protected_senders: set[str] = {
+        message.from_addr.strip().lower() for message in messages
+        if message.from_addr and (message.protected or message.category in KEEP_CATEGORIES)
+    }
 
     for message in messages:
         category = message.category
@@ -133,14 +139,13 @@ def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
         buckets[(category, subscription_key(message))].append(message)
 
     groups: list[Group] = []
-    protected_senders: set[str] = set()
     for (category, subscription), items in buckets.items():
         counts = Counter(_sender_domain(item) for item in items)
         domain = min(counts, key=lambda d: (-counts[d], d))
         group = _build_group(category, domain, subscription, items, config, mode, now)
         if group:
             groups.append(group)
-            if group.protected or category in KEEP_CATEGORIES:
+            if group.protected:  # also its senders without protected mail of their own
                 protected_senders.update(item.from_addr.strip().lower()
                                          for item in items if item.from_addr)
 

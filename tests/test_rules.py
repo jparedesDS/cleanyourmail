@@ -107,6 +107,28 @@ class ProtectedSenderRulesTest(unittest.TestCase):
         self.assertNotIn("s13@list.example", gmail_filters(plan, self.config))
         self.assertNotIn("s13@list.example", sieve(plan, self.config))
 
+    def test_category_filtered_plan_still_skips_protected_sender(self):
+        order = message(1, "transactional", "noreply@shop.example", "Your order has shipped")
+        order.protected = True
+        important = message(2, "notification", "alerts@mixed.example", "Security alert")
+        important.protected = True
+        plan = build_plan([
+            order,
+            important,
+            message(3, "promotion", "noreply@shop.example", "Black Friday sale"),
+            message(4, "promotion", "alerts@mixed.example", "Upgrade sale"),
+            message(5, "personal", "friend@pal.example", "Re: lunch"),
+            message(6, "promotion", "friend@pal.example", "Sale"),
+            message(7, "promotion", "deals@other.example", "Sale"),
+        ], self.config, only_categories={"promotion"})
+        xml = gmail_filters(plan, self.config)
+        text = sieve(plan, self.config)
+        for domain in ("shop.example", "mixed.example", "pal.example"):
+            self.assertNotIn(domain, xml)
+            self.assertNotIn(domain, text)
+        self.assertIn("deals@other.example", xml)
+        self.assertIn("deals@other.example", text)
+
     def test_round_trip_keeps_protected_senders(self):
         from planning import plan_from_dict
         loaded = plan_from_dict(self.plan.to_dict())
