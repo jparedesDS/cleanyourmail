@@ -220,13 +220,20 @@ _ADDR_SPEC = re.compile(r"[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]+@[A-Za-z0-9.-]+")
 def mailto_recipients(address: str) -> list[str]:
     """Every recipient of a mailto path (comma-separated, percent-decoded).
 
-    Returns [] if any part is not a bare addr-spec, so a caller can never mail
-    a subset of what the header asked for.
+    Duplicates (ignoring case) are dropped. Returns [] if any part is not a
+    bare addr-spec, so a caller can never mail a subset of what the header
+    asked for.
     """
     parts = [part.strip() for part in urllib.parse.unquote(address or "").split(",")]
     if not parts or not all(_ADDR_SPEC.fullmatch(part) for part in parts):
         return []
-    return parts
+    seen: set[str] = set()
+    unique_parts = []
+    for part in parts:  # case-insensitive; the first spelling wins
+        if part.lower() not in seen:
+            seen.add(part.lower())
+            unique_parts.append(part)
+    return unique_parts
 
 
 def _mailto_allowed(address: str, sender: str) -> bool:

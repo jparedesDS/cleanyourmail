@@ -428,6 +428,15 @@ class MailtoRecipientsTest(unittest.TestCase):
         self.assertEqual(self.perform(chosen["address"]).status, "manual")
         self.assertEqual(_RecordingSMTP.sent, [])
 
+    def test_duplicate_recipients_are_mailed_once(self):
+        from unsub import mailto_recipients
+        self.assertEqual(mailto_recipients("a@shop.example,b@shop.example,A@SHOP.example"),
+                         ["a@shop.example", "b@shop.example"])
+        result = self.perform("Unsub@shop.example,unsub@SHOP.example")
+        self.assertEqual(result.status, "sent")
+        to = [str(item.addr_spec) for item in _RecordingSMTP.sent[0]["To"].addresses]
+        self.assertEqual(to, ["Unsub@shop.example"])
+
     def test_mailto_unsubscribe_refuses_malformed_address(self):
         with patch("unsub.smtplib.SMTP", _RecordingSMTP):
             result = mailto_unsubscribe(self.account, "secret", "a@shop.example,,b",
