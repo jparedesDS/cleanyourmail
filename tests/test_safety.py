@@ -208,6 +208,34 @@ class SafetyTest(unittest.TestCase):
                 self.assertTrue(result.protected)
                 self.assertNotIn(result.category, {"newsletter", "promotion"})
 
+    def test_important_mail_with_an_incidental_offer_stays_protected(self):
+        for subject in ("Pago de 30 € recibido", "Tu pedido con envío gratis ha sido enviado",
+                        "Tu pedido de 35 € ha sido enviado", "Transfer of $500 received",
+                        "Bizum de 20 € recibido", "Your lab results are ready — free app",
+                        "Your package is out for delivery — free returns",
+                        "Your appointment tomorrow — free parking",
+                        "Check in now for your flight — save time",
+                        "Your flight to Rome: 20% of seats left — check in now",
+                        "Tu billete de tren: 30% descuento en tu vuelta",
+                        "Tu cita de mañana: 10% descuento en la próxima"):
+            with self.subTest(subject=subject):
+                result = classify(headers("noreply@svc.example", subject,
+                                          list_unsub="<https://svc.example/u>"))
+                self.assertTrue(result.protected)
+                self.assertNotIn(result.category, {"newsletter", "promotion"})
+
+    def test_no_charge_and_payment_lookalike_ads_are_not_protected(self):
+        for subject in ("Envío sin cargo en compras desde 30 €", "Sin cargo de envío: 20% en todo",
+                        "Hazte cargo de tu salud: 20% dto", "No payment due until March: 0% APR",
+                        "Pay later: no payment due for 90 days, 0% interest",
+                        "Fully charged: 30% off chargers", "Get charged up with 25% off",
+                        "Subscription renews? Save 50% with annual plan"):
+            with self.subTest(subject=subject):
+                result = classify(headers("noreply@svc.example", subject,
+                                          list_unsub="<https://svc.example/u>"))
+                self.assertFalse(result.protected)
+                self.assertNotEqual(result.category, "transactional")
+
     def test_new_strong_words_protect_direct_and_cue_less_listed_mail(self):
         subjects = ("Transferencia enviada", "Transfer completed", "Cargo de 12,30 en tu cuenta",
                     "You were charged", "Charge pending", "Nuevo movimiento",
