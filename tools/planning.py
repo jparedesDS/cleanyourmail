@@ -121,7 +121,8 @@ def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
 
     groups: list[Group] = []
     for (category, subscription), items in buckets.items():
-        domain = _sender_domain(items[0])
+        counts = Counter(_sender_domain(item) for item in items)
+        domain = min(counts, key=lambda d: (-counts[d], d))
         group = _build_group(category, domain, subscription, items, config, mode, now)
         if group:
             groups.append(group)
@@ -206,8 +207,8 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
         if chosen:
             group.unsub = {key: value for key, value in chosen.items() if key != "raw"}
 
-    allowed_domain = domain.lower() not in {
-        d.lower() for d in (policy.never_unsubscribe_domains or [])}
+    never = {d.lower() for d in (policy.never_unsubscribe_domains or [])}
+    allowed_domain = not any(_sender_domain(item) in never for item in items)
     if chosen and not allowed_domain:
         chosen = None
         group.unsub = None

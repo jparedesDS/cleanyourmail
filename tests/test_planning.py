@@ -105,6 +105,19 @@ class PlanningTest(unittest.TestCase):
         keys = [g.key for g in build_plan(msgs, config()).groups]
         self.assertEqual(len(keys), len(set(keys)))
 
+    def test_never_unsubscribe_applies_to_every_sender_in_group(self):
+        a = message(1, from_addr="x@a.example", list_id="<mix.list>",
+                    list_unsub="<https://esp.example/u/1>",
+                    list_unsub_post="List-Unsubscribe=One-Click")
+        b = message(2, from_addr="y@gov.example", list_id="<mix.list>",
+                    list_unsub="<https://esp.example/u/2>",
+                    list_unsub_post="List-Unsubscribe=One-Click")
+        for order in ([a, b], [b, a]):
+            plan = build_plan(order, config(never_unsubscribe_domains=["gov.example"]))
+            self.assertEqual(len(plan.groups), 1)
+            self.assertFalse(any(x["type"] == "unsubscribe" for x in plan.actions))
+            self.assertEqual(plan.groups[0].domain, "a.example")
+
     def test_subscription_key_fallbacks(self):
         self.assertEqual(subscription_key(message(1, from_addr="A@B.example", list_id="<L.x>")), "list:l.x")
         self.assertEqual(subscription_key(message(1, from_addr="A@B.example")), "from:a@b.example")
