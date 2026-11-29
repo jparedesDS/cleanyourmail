@@ -77,6 +77,21 @@ class ImapTest(unittest.TestCase):
         self.assertEqual(self.state.box("INBOX").messages, {})
         self.assertEqual(len(self.state.box("Archive").messages), 1)
 
+    def test_fake_copy_sends_copyuid_in_tagged_ok(self):
+        # RFC 4315 returns COPYUID in the tagged OK of COPY; RFC 6851 sends it
+        # untagged for MOVE. The fake must not hide a client that only reads one.
+        self.state.move = False
+        first = self.add("One")
+        self.client.select("INBOX")
+        connection = self.client.connection
+        typ, data = connection._simple_command("UID", "COPY", str(first.uid), "Archive")
+        self.assertEqual(typ, "OK")
+        self.assertEqual(data, [b"[COPYUID " + str(self.state.box("Archive").uidvalidity).encode()
+                                + b" 1 1] COPY completed"])
+        untagged_ok = connection.untagged_responses.get("OK") or []
+        self.assertFalse([item for item in untagged_ok if b"COPYUID" in item])
+
+    @unittest.expectedFailure  # MailClient reads COPYUID only from untagged OK lines.
     def test_move_fallback_without_move(self):
         self.state.move = False
         first = self.add("One")

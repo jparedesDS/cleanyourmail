@@ -375,10 +375,16 @@ class _Handler(socketserver.StreamRequestHandler):
             new_uids.append(new_uid)
             if move:
                 del box.messages[uid]
-        if old_uids:
-            self._write(f"* OK [COPYUID {dest.uidvalidity} "
-                        f"{','.join(map(str, old_uids))} {','.join(map(str, new_uids))}] copied")
-        self._write(f"{tag} OK {'MOVE' if move else 'COPY'} completed")
+        code = (f"[COPYUID {dest.uidvalidity} {','.join(map(str, old_uids))} "
+                f"{','.join(map(str, new_uids))}] " if old_uids else "")
+        if move:
+            # RFC 6851: MOVE sends COPYUID in an untagged OK before the expunges.
+            if code:
+                self._write(f"* OK {code}moved")
+            self._write(f"{tag} OK MOVE completed")
+        else:
+            # RFC 4315: COPY returns COPYUID in the tagged OK response code.
+            self._write(f"{tag} OK {code}COPY completed")
 
     def _expunge(self, tag: str, rest: str) -> None:
         box = self._require_box(tag)
