@@ -77,13 +77,32 @@ SECURITY_SUBJECT = re.compile(
     r"(?:\b(?:security alert|sign[- ]in attempt|"
     r"(?:new|unusual|suspicious)\s+(?:\w+\s+){0,2}(?:sign[- ]?in|log[- ]?in)|"
     r"(?:new|unknown) device\s+(?:\w+\s+){0,3}(?:connected|signed in|logged in|added)|"
-    r"(?:unusual|suspicious) (?:\w+\s+){0,2}activity)\b|"
-    r"\b(?:alerta de seguridad|nuevo inicio de sesi[oó]n|"
+    r"(?:unusual|suspicious) (?:\w+\s+){0,2}activity|"
+    r"signed\s+in\s*to\s+your\s+(?:\w+\s+){0,2}account|(?:sign[- ]?in|log[- ]?in) alert|"
+    r"account\s+(?:was\s+|has been\s+)?accessed)\b|"
+    r"\b(?:alerta de seguridad|nuevo inicio de sesi[oó]n|alerta de inicio de sesi[oó]n|"
+    r"se ha iniciado sesi[oó]n|nuevo acceso\s+(?:a (?:tu|su) cuenta|desde|en (?:tu|su) cuenta)|"
+    r"accedi[oó] a (?:tu|su) cuenta|acceso a (?:tu|su) cuenta desde|"
     r"inicio de sesi[oó]n\s+(?:\S+\s+){0,3}(?:detectado|en tu cuenta|desde)|"
     r"nuevo dispositivo\s+(?:\w+\s+){0,3}(?:conectado|a[ñn]adido|inici[oó] sesi[oó]n)|"
     r"actividad (?:sospechosa|inusual))\b)",
     re.IGNORECASE,
 )
+# Bare "inicio de sesión" ("Inicio de sesión en Netflix") is a security notice only when the
+# subject has no promotional word ("Inicio de sesión exclusivo: ofertas").
+SIGN_IN_ES = re.compile(r"\binicio de sesi[oó]n\b", re.IGNORECASE)
+SECURITY_PROMO = re.compile(
+    r"%|\b(?:ofertas?|descuentos?|gratis|deals?|off|sale|promo\w*|discounts?|cup[oó]n(?:es)?|"
+    r"coupons?)\b", re.IGNORECASE)
+
+
+def security_hits(subject: str) -> list[str]:
+    hits = SECURITY_SUBJECT.findall(subject)
+    if not hits and not SECURITY_PROMO.search(subject):
+        hits = SIGN_IN_ES.findall(subject)
+    return hits
+
+
 FREEMAIL_DOMAIN = re.compile(
     r"^(?:gmail\.com|googlemail\.com|outlook\.[\w.]+|hotmail\.[\w.]+|live\.[\w.]+|msn\.com|"
     r"yahoo\.[\w.]+|icloud\.com|me\.com|proton\.me|protonmail\.com|gmx\.[\w.]+|aol\.com)$",
@@ -110,7 +129,7 @@ def is_listed(headers: ParsedHeaders) -> bool:
 def transactional_hits(subject: str, listed: bool) -> list[str]:
     if not listed:
         return TRANSACTIONAL.findall(subject)
-    hits = SECURITY_SUBJECT.findall(subject) + BULK_SAFE_SUBJECT.findall(subject)
+    hits = security_hits(subject) + BULK_SAFE_SUBJECT.findall(subject)
     code = CODE_WORD.search(subject)
     if not hits and code and CODE_NUMBER.search(subject) and not PROMO_WORD.search(subject):
         hits = [code.group(0)]
@@ -338,7 +357,7 @@ def classify(headers: ParsedHeaders, mailbox: str = "INBOX", policy=None) -> Cla
         add("personal", 15, "no bulk headers")
 
     best = max(scores, key=lambda name: (scores[name], PRIORITY[name]))
-    if is_listed(headers) and SECURITY_SUBJECT.search(subject):
+    if is_listed(headers) and security_hits(subject):
         best = "transactional"
     if scores[best] <= 0:
         best = "personal"

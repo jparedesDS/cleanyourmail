@@ -98,6 +98,22 @@ class SafetyTest(unittest.TestCase):
                 self.assertTrue(result.protected)
                 self.assertEqual(result.category, "transactional")
 
+    def test_more_sign_in_alert_wordings_protect_listed_mail(self):
+        subjects = (
+            "Someone signed in to your account", "Someone signed into your account",
+            "Login alert", "Sign-in alert for your account", "New sign-in on Windows",
+            "Your Google Account was accessed", "Was your account accessed?",
+            "Se ha iniciado sesión en tu cuenta", "Nuevo acceso a tu cuenta",
+            "Alerta de inicio de sesión", "Alguien accedió a tu cuenta",
+            "Acceso a tu cuenta desde un nuevo dispositivo", "Inicio de sesión en Netflix",
+        )
+        for subject in subjects:
+            with self.subTest(subject=subject):
+                result = classify(headers("security@facebookmail.com", subject,
+                                          list_unsub="<https://x.example/u>"))
+                self.assertTrue(result.protected)
+                self.assertEqual(result.category, "transactional")
+
     def test_list_id_alone_and_replies_keep_direct_mail_rules(self):
         self.assertTrue(classify(headers(subject="Re: cita del jueves",
                                          list_id="<familia.example>")).protected)
