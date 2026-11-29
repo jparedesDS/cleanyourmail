@@ -204,10 +204,18 @@ class SkillTest(unittest.TestCase):
 
     def test_gitignore_covers_state_and_secrets(self):
         text = (ROOT / ".gitignore").read_text(encoding="utf-8")
-        for pattern in ("state/", "cleanyourmail.toml", "journal.jsonl", "plan.json",
-                        "__pycache__/"):
+        for pattern in ("state/", "cleanyourmail.toml", "journal.jsonl", "plan*.json",
+                        "__pycache__/", "cleanyourmail-oauth*.json",
+                        "cleanyourmail-device*.json", ".secrets/", "*.tmp"):
             with self.subTest(pattern=pattern):
                 self.assertIn(pattern, text)
+
+    def test_ci_checks_what_the_contributors_run(self):
+        # A6-14: compile and lint scripts/ too, and test pushes to release branches.
+        text = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
+        self.assertIn("python -m compileall -q tools tests scripts", text)
+        self.assertIn("python -m ruff check tools tests scripts", text)
+        self.assertIn('"release/**"', text)
 
     def test_version_matches_changelog(self):
         from cym_version import __version__

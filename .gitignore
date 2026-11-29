@@ -4,7 +4,8 @@ state/
 *.sqlite3-wal
 *.sqlite3-shm
 journal.jsonl
-plan.json
+plan*.json
+*.tmp
 *.lock
 
 # Local configuration and secrets
@@ -12,6 +13,9 @@ cleanyourmail.toml
 !examples/cleanyourmail.toml
 .env
 .env.*
+.secrets/
+cleanyourmail-oauth*.json
+cleanyourmail-device*.json
 *.pem
 *.key
 
