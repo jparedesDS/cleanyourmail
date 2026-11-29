@@ -7,25 +7,41 @@ from planning import Plan
 from util import unique
 
 
+KEPT = {"transactional", "personal"}
+
+
+def _protected_senders(plan: Plan) -> set[str]:
+    """Senders with any protected, transactional or personal mail. A filter is
+    per address, so it would also catch that protected mail."""
+    blocked = {sender.strip().lower() for sender in plan.protected_senders}
+    for group in plan.groups:
+        if group.protected or group.category in KEPT:
+            blocked.update(sender.strip().lower() for sender in group.senders)
+    return blocked
+
+
 def _eligible(plan: Plan, config) -> list:
+    blocked = _protected_senders(plan)
     out = []
     for group in plan.groups:
-        if group.protected or group.category in {"transactional", "personal", "spam"}:
+        if group.protected or group.category in KEPT | {"spam"}:
             continue
-        if not group.senders:
+        senders = [sender for sender in group.senders[:25]
+                   if sender.strip().lower() not in blocked]
+        if not senders:
             continue
         folder = config.folder_for(group.category)
         if not folder:
             continue
-        out.append((group, folder))
+        out.append((group, folder, senders))
     return out
 
 
 def gmail_filters(plan: Plan, config) -> str:
     entries: list[str] = []
     seen: set[str] = set()
-    for group, folder in _eligible(plan, config):
-        for sender in group.senders[:25]:
+    for _group, folder, senders in _eligible(plan, config):
+        for sender in senders:
             if sender in seen:
                 continue
             seen.add(sender)
@@ -56,10 +72,10 @@ def sieve(plan: Plan, config) -> str:
         "",
     ]
     seen: set[str] = set()
-    for group, folder in _eligible(plan, config):
+    for _group, folder, senders in _eligible(plan, config):
         target = _sieve_string(folder)
         addresses = []
-        for sender in group.senders[:25]:
+        for sender in senders:
             if sender in seen:
                 continue
             seen.add(sender)
@@ -85,5 +101,5 @@ def _sieve_string(value: str) -> str:
 
 
 def filter_candidates(plan: Plan, config) -> int:
-    return len(unique(sender for group, _folder in _eligible(plan, config)
-                      for sender in group.senders[:25]))
+    return len(unique(sender for _group, _folder, senders in _eligible(plan, config)
+                      for sender in senders))

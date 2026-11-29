@@ -91,6 +91,9 @@ class Plan:
     stats: dict = field(default_factory=dict)
     limits: dict = field(default_factory=dict)
     uidvalidity: dict[str, int] = field(default_factory=dict)
+    # Every sender (lower case) of a protected, transactional or personal group,
+    # uncapped; rules export never writes a filter for these.
+    protected_senders: list[str] = field(default_factory=list)
     generated: str = field(default_factory=lambda: to_iso(utcnow()))
     version: int = PLAN_VERSION
 
@@ -103,6 +106,7 @@ class Plan:
             "mode": self.mode,
             "limits": self.limits,
             "uidvalidity": self.uidvalidity,
+            "protected_senders": self.protected_senders,
             "stats": self.stats,
             "actions": self.actions,
             "groups": [
@@ -129,15 +133,20 @@ def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
         buckets[(category, subscription_key(message))].append(message)
 
     groups: list[Group] = []
+    protected_senders: set[str] = set()
     for (category, subscription), items in buckets.items():
         counts = Counter(_sender_domain(item) for item in items)
         domain = min(counts, key=lambda d: (-counts[d], d))
         group = _build_group(category, domain, subscription, items, config, mode, now)
         if group:
             groups.append(group)
+            if group.protected or category in KEEP_CATEGORIES:
+                protected_senders.update(item.from_addr.strip().lower()
+                                         for item in items if item.from_addr)
 
     groups.sort(key=lambda g: (not g.protected, -g.actionable, -g.count, g.category, g.domain))
-    plan = Plan(account=config.account.email, mode=mode, groups=groups)
+    plan = Plan(account=config.account.email, mode=mode, groups=groups,
+                protected_senders=sorted(protected_senders))
     plan.stats = _stats(messages, groups)
     plan.uidvalidity = {message.mailbox: message.uidvalidity for message in messages}
     plan.limits = {
@@ -504,6 +513,10 @@ def plan_from_dict(data: dict) -> Plan:
     plan.stats = data.get("stats", {}) or {}
     plan.limits = data.get("limits", {}) or {}
     plan.uidvalidity = {str(k): int(v) for k, v in (data.get("uidvalidity") or {}).items()}
+    raw_protected = data.get("protected_senders") or []
+    if not isinstance(raw_protected, list):
+        raise ValueError("plan protected_senders must be an array")
+    plan.protected_senders = [str(item).strip().lower() for item in raw_protected if item]
     for raw in data.get("groups", []):
         if raw.get("folder") == TRASH_LEGACY:
             raise ValueError("this plan was made by an older version and uses the Trash; "

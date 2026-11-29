@@ -201,8 +201,10 @@ class CliTest(unittest.TestCase):
         code, out, err = self.cli("plan", "--json", "--redact")
         self.assertEqual(code, 0, err)
         self.assertNotIn("example.com", out)
+        self.assertNotIn("bank.example", out)
         plan_payload = json.loads(out)["plan"]
         self.assertEqual(plan_payload["account"], "***")
+        self.assertEqual(plan_payload["protected_senders"], ["***"])
         for action in plan_payload["actions"]:
             if action["type"] == "unsubscribe":
                 self.assertEqual(action["target"], "***")

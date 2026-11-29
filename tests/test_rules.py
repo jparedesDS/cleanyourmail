@@ -65,5 +65,54 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(filter_candidates(self.plan, self.config), 2)
 
 
+class ProtectedSenderRulesTest(unittest.TestCase):
+    """A4-01: a sender with protected mail never gets a filter, even for its ads."""
+
+    def setUp(self):
+        self.config = config()
+        order = message(1, "transactional", "noreply@shop.example", "Your order has shipped")
+        order.protected = True
+        order.protected_reason = "transactional"
+        self.plan = build_plan([
+            order,
+            message(2, "promotion", "noreply@shop.example", "Black Friday sale"),
+            message(3, "promotion", "Deals@Mixed.example", "Weekly deals"),
+            message(4, "personal", "deals@mixed.example", "Re: lunch"),
+            message(5, "newsletter", "news@example.com"),
+        ], self.config)
+
+    def test_gmail_skips_sender_with_protected_group(self):
+        xml = gmail_filters(self.plan, self.config)
+        self.assertNotIn("shop.example", xml)
+        self.assertNotIn("mixed.example", xml.lower())
+        self.assertIn("news@example.com", xml)
+
+    def test_sieve_skips_sender_with_protected_group(self):
+        text = sieve(self.plan, self.config)
+        self.assertNotIn("shop.example", text)
+        self.assertNotIn("mixed.example", text.lower())
+        self.assertIn('address :is "from" "news@example.com"', text)
+
+    def test_filter_candidates_skips_protected_sender(self):
+        self.assertEqual(filter_candidates(self.plan, self.config), 1)
+
+    def test_protected_sender_beyond_the_group_sender_cap(self):
+        items = [message(10 + i, "transactional", f"s{i:02d}@list.example", "Receipt")
+                 for i in range(14)]
+        for item in items:
+            item.protected = True
+            item.list_id = "<receipts.list.example>"
+        items.append(message(40, "promotion", "s13@list.example", "Sale"))
+        plan = build_plan(items, self.config)
+        self.assertNotIn("s13@list.example", gmail_filters(plan, self.config))
+        self.assertNotIn("s13@list.example", sieve(plan, self.config))
+
+    def test_round_trip_keeps_protected_senders(self):
+        from planning import plan_from_dict
+        loaded = plan_from_dict(self.plan.to_dict())
+        self.assertNotIn("shop.example", gmail_filters(loaded, self.config))
+        self.assertNotIn("shop.example", sieve(loaded, self.config))
+
+
 if __name__ == "__main__":
     unittest.main()

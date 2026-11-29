@@ -698,6 +698,8 @@ def _redact_plan_payload(data: dict) -> dict:
     out["account"] = "***"
     out["actions"] = [_redact_action(action) for action in data.get("actions", [])]
     out["groups"] = [_redact_group_data(group) for group in data.get("groups", [])]
+    if out.get("protected_senders"):
+        out["protected_senders"] = ["***"]
     return out
 
 
