@@ -246,6 +246,13 @@ again or deleted, restore manually from All Mail/Trash.
 The run contained only unsubscribe requests (not reversible) or only skipped actions. Check
 `journal --run <run>`.
 
+### Undo says "Nothing to undo"
+
+`undo --yes` without `--run` picks the last run that moved or archived mail and skips unsubscribe
+and undo runs. It prints the run it picked. "Nothing to undo" (exit code `0`) means no run moved or
+archived mail, or that run was already undone; the message names the run and the
+`undo --run <run> --yes` command to retry it.
+
 ## Unsubscribe
 
 ### `skipped: URL points to a local host` / `non-public IP` / `scheme not allowed`

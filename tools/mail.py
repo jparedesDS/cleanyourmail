@@ -19,7 +19,7 @@ from config import (ACTIONABLE_CATEGORIES, CATEGORIES, DEFAULT_FILENAME, Config,
                     resolve_secret)
 import oauth_ms
 from imap import MailClient, MailError, SafetyError
-from journal import Journal
+from journal import UNDOABLE_OPS, Journal
 from mailparse import parse_headers
 from planning import (ARCHIVE, JUNK, KEEP_CATEGORIES, Plan, build_plan, select_within,
                       plan_from_dict)
@@ -1669,20 +1669,33 @@ def cmd_undo(args) -> int:
     json_mode = bool(args.json)
     run = args.run or "last"
     if run == "last":
-        run = journal.latest_run() or ""
+        # The newest run that moved or archived mail; a later unsubscribe run
+        # has nothing to restore and must not hide it.
+        run = journal.latest_undoable_run() or ""
+        undone_by = journal.undone_by(run) if run else None
+        if undone_by:
+            if json_mode:
+                emit_json({"run": None, "restored": 0, "failed": 0, "operations": [],
+                           "already_undone": run, "undone_by": undone_by})
+            else:
+                say(f"Nothing to undo: the last run that moved mail, {run}, was already "
+                    f"undone by {undone_by}.")
+                say(f"To retry it: python tools/mail.py undo --run {run} --yes")
+            return EXIT_OK
+        if run and not json_mode:
+            say(f"Picked run {run}, the last run that moved or archived mail.")
     if not run:
         if json_mode:
             emit_json({"run": None, "restored": 0, "failed": 0, "operations": []})
         else:
-            say("Nothing to undo.")
+            say("Nothing to undo: no run moved or archived mail.")
         return EXIT_OK
     entries = journal.run_entries(run)
     if entries and entries[0].get("account") and \
             entries[0]["account"].lower() != config.account.email.lower():
         raise ConfigError(f"Run {run} belongs to {entries[0]['account']}, "
                           f"not {config.account.email}.")
-    reversible = [entry for entry in entries
-                  if entry.get("op") in {"move", "label_remove"}]
+    reversible = [entry for entry in entries if entry.get("op") in UNDOABLE_OPS]
     if not reversible:
         if json_mode:
             emit_json({"run": run, "restored": 0, "failed": 0, "operations": []})

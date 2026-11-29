@@ -132,6 +132,13 @@ class IntegrationTest(unittest.TestCase):
         os.environ.pop("CYM_PASSWORD", None)
         self._temp.__exit__(None, None, None)
 
+    def _disable_unsubscribe(self):
+        text = self.config.read_text(encoding="utf-8")
+        old = "[unsubscribe]\nenabled = true"
+        self.assertIn(old, text)
+        self.config.write_text(text.replace(old, "[unsubscribe]\nenabled = false"),
+                               encoding="utf-8")
+
     def test_scan_classifies_and_caches(self):
         code, out, err = run_cli("scan", *self.extra_args)
         self.assertEqual(code, 0, err)
@@ -425,6 +432,58 @@ class IntegrationTest(unittest.TestCase):
         self.assertIn("1 missing", out)
         self.assertIn("Message-ID", err)
         self.assertEqual(self.state.box("INBOX").messages, {})
+
+    def test_undo_last_skips_a_later_unsubscribe_run(self):
+        # Documented flow: apply moves, then unsubscribe, then `undo --yes`.
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)
+        before = len(self.state.box("INBOX").messages)
+        code, out, err = run_cli("apply", *self.extra_args, "--yes", "--action", "move")
+        self.assertEqual(code, 0, err + out)
+        self.assertLess(len(self.state.box("INBOX").messages), before)
+        move_run = json.loads(run_cli("journal", "--json", *self.extra_args)[1])["runs"][0]["run"]
+        # No network: with unsubscribe disabled the skips are still journaled as a run.
+        self._disable_unsubscribe()
+        code, out, err = run_cli("unsubscribe", *self.extra_args, "--yes")
+        self.assertEqual(code, 0, err + out)
+        # Both runs can share a second; date the move run earlier so the
+        # unsubscribe run is unambiguously the newest.
+        journal = next((self.dir / "state").glob("*/journal.jsonl"))
+        entries = [json.loads(line) for line in
+                   journal.read_text(encoding="utf-8").splitlines() if line.strip()]
+        for entry in entries:
+            if entry["run"] == move_run:
+                entry["ts"] = "2000-01-01T00:00:00+00:00"
+        journal.write_text("".join(json.dumps(entry) + "\n" for entry in entries),
+                           encoding="utf-8")
+        runs = json.loads(run_cli("journal", "--json", *self.extra_args)[1])["runs"]
+        self.assertEqual(len(runs), 2)
+        self.assertNotEqual(runs[0]["run"], move_run)
+        code, out, err = run_cli("undo", *self.extra_args, "--yes")
+        self.assertEqual(code, 0, err + out)
+        self.assertIn(f"Picked run {move_run}", out)
+        self.assertEqual(len(self.state.box("INBOX").messages), before)
+        # A second `undo --yes` does not retry the same run or reach further back.
+        code, out, err = run_cli("undo", *self.extra_args, "--yes")
+        self.assertEqual(code, 0, err + out)
+        self.assertIn("Nothing to undo", out)
+        self.assertIn(f"undo --run {move_run} --yes", out)
+        code, out, err = run_cli("undo", *self.extra_args, "--yes", "--json")
+        self.assertEqual(code, 0, err + out)
+        payload = json.loads(out)
+        self.assertIsNone(payload["run"])
+        self.assertEqual(payload["already_undone"], move_run)
+
+    def test_undo_last_with_only_unsubscribe_runs_says_nothing_to_undo(self):
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)
+        self._disable_unsubscribe()
+        code, out, err = run_cli("unsubscribe", *self.extra_args, "--yes")
+        self.assertEqual(code, 0, err + out)
+        code, out, err = run_cli("undo", *self.extra_args, "--yes")
+        self.assertEqual(code, 0, err + out)
+        self.assertIn("Nothing to undo", out)
+        self.assertNotIn("has no reversible actions", out)
 
     def test_apply_limit_never_splits_a_sender(self):
         box = self.state.box("INBOX")

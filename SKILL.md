@@ -519,7 +519,7 @@ Stop immediately, explain what happened, and do not improvise if:
 
 ```bash
 python tools/mail.py undo --run <run> --yes
-# or the latest run:
+# or the last run that moved or archived mail (unsubscribe runs are skipped):
 python tools/mail.py undo --yes
 ```
 

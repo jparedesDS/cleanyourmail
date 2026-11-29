@@ -42,6 +42,22 @@ class JournalTest(unittest.TestCase):
         self.assertEqual(runs[1]["messages"], 2)
         self.assertEqual(len(self.journal.summary(limit=1)), 1)
 
+    def test_latest_undoable_run_skips_unsubscribe_and_undo_runs(self):
+        self.assertIsNone(self.journal.latest_undoable_run())
+        self.journal.append({"run": "r1", "op": "move", "uids": [1]})
+        self.journal.append({"run": "r2", "op": "label_remove", "uids": [2]})
+        # Same second as r2: the file order decides, not the timestamp.
+        self.journal.append({"run": "r3", "op": "unsubscribe"})
+        self.journal.append({"run": "r4", "op": "undo_move", "uids": [],
+                             "source_run": "r1"})
+        self.assertEqual(self.journal.latest_undoable_run(), "r2")
+        self.assertEqual(self.journal.undone_by("r1"), "r4")
+        self.assertIsNone(self.journal.undone_by("r2"))
+
+    def test_latest_undoable_run_none_without_moves(self):
+        self.journal.append({"run": "r1", "op": "unsubscribe"})
+        self.assertIsNone(self.journal.latest_undoable_run())
+
     def test_malformed_lines_are_ignored(self):
         self.journal.path.write_text(
             '{"run":"r1","op":"move","uids":[1]}\nnot json\n\n', encoding="utf-8")

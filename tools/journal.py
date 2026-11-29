@@ -8,6 +8,8 @@ from pathlib import Path
 from util import atomic_write_text, ensure_dir, ensure_private_file, from_iso, to_iso, utcnow
 
 JOURNAL_NAME = "journal.jsonl"
+# Journal operations that `undo` can reverse.
+UNDOABLE_OPS = frozenset({"move", "label_remove"})
 
 
 class Journal:
@@ -63,6 +65,25 @@ class Journal:
     def latest_run(self) -> str | None:
         runs = self.runs()
         return runs[0]["run"] if runs else None
+
+    def latest_undoable_run(self) -> str | None:
+        """The newest run with a move or Gmail archive, by journal order.
+
+        Unsubscribe and undo runs are skipped: they have nothing to restore.
+        The file is append-only, so its order is safer than second-resolution
+        timestamps.
+        """
+        for entry in reversed(self.entries()):
+            if entry.get("run") and entry.get("op") in UNDOABLE_OPS:
+                return entry["run"]
+        return None
+
+    def undone_by(self, run_id: str) -> str | None:
+        """The newest undo run that restored something from ``run_id``."""
+        for entry in reversed(self.entries()):
+            if entry.get("source_run") == run_id and entry.get("run"):
+                return entry["run"]
+        return None
 
     def run_entries(self, run_id: str) -> list[dict]:
         return [entry for entry in self.entries() if entry.get("run") == run_id]
