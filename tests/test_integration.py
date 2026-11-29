@@ -6,6 +6,7 @@ import os
 import sqlite3
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from helpers import TempDir, imap_date, raw_message, run_cli
 from fakeimap import FakeIMAPServer, FakeIMAPState
@@ -343,6 +344,96 @@ class IntegrationTest(unittest.TestCase):
         unsubs = [entry for entry in entries if entry.get("op") == "unsubscribe"]
         self.assertTrue(unsubs)
         self.assertTrue(all(entry.get("status") == "skipped" for entry in unsubs))
+
+    def _plan_file(self):
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)
+        return next((self.dir / "state").glob("*/plan.json"))
+
+    def _unsubscribe_offline(self, plan_file):
+        import mail
+        from unsub import UnsubResult
+
+        def fake(account, secret, chosen, options, dry_run=False):
+            return UnsubResult("sent", chosen["mode"], chosen.get("url") or chosen["address"])
+
+        with mock.patch.object(mail, "perform", side_effect=fake) as perform:
+            code, out, err = run_cli("unsubscribe", str(plan_file), *self.extra_args, "--yes")
+        sent = [call.args[2].get("url") or call.args[2].get("address")
+                for call in perform.call_args_list]
+        return code, out, err, sent
+
+    def _edit_unsubscribe(self, plan_file, current, **changes):
+        plan = json.loads(plan_file.read_text(encoding="utf-8"))
+        action = next(a for a in plan["actions"]
+                      if a["type"] == "unsubscribe" and a["target"] == current)
+        action.update(changes)
+        plan_file.write_text(json.dumps(plan), encoding="utf-8")
+
+    def test_unsubscribe_refuses_a_target_not_in_the_cache(self):
+        # A4-03: the target and sender of an edited plan are checked against the
+        # cached List-Unsubscribe headers.
+        plan_file = self._plan_file()
+        self._edit_unsubscribe(plan_file, "unsub@shop.example", target="unsub@other.example")
+        code, out, err, sent = self._unsubscribe_offline(plan_file)
+        self.assertEqual(code, 0, err + out)
+        self.assertEqual(sent, [])
+        self.assertIn("not in the cached List-Unsubscribe headers", out)
+        plan_file = self._plan_file()
+        self._edit_unsubscribe(plan_file, "unsub@shop.example", sender="x@unrelated.example")
+        code, out, err, sent = self._unsubscribe_offline(plan_file)
+        self.assertEqual(code, 0, err + out)
+        self.assertEqual(sent, [])
+        self.assertIn("sender did not send", out)
+
+    def test_unsubscribe_checks_every_sender_of_a_list(self):
+        # A4-04: one list, two sending domains; the second becomes protected.
+        for box in self.state.boxes.values():
+            box.messages.clear()
+        headers = {"List-Unsubscribe": "<https://lists.example/u/1>",
+                   "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+                   "List-Id": "<weekly.lists.example>"}
+        for index, sender in enumerate(("a@news.example", "b@other.example")):
+            self.state.add_message("INBOX", raw_message(
+                sender, f"Weekly {index}", OLD, headers, message_id=f"list-{index}"),
+                imap_date(OLD))
+        plan_file = self._plan_file()
+        text = self.config.read_text(encoding="utf-8")
+        self.config.write_text(text.replace('protect_domains = ["bank.example"]',
+                                            'protect_domains = ["other.example"]'),
+                               encoding="utf-8")
+        code, out, err, sent = self._unsubscribe_offline(plan_file)
+        self.assertEqual(code, 0, err + out)
+        self.assertEqual(sent, [])
+
+    def test_unsubscribe_remembers_a_sent_request_behind_a_skip(self):
+        # A5-02: a later skipped row must not hide an earlier sent one.
+        plan_file = self._plan_file()
+        from store import Store
+
+        store = Store(next((self.dir / "state").glob("*/cache.sqlite3")))
+        try:
+            for status in ("sent", "skipped"):
+                store.record_unsub(run="r0", domain="shop.example", sender="deals@shop.example",
+                                   target="unsub@shop.example", mode="mailto",
+                                   status=status, code=None, note="")
+        finally:
+            store.close()
+        code, out, err, sent = self._unsubscribe_offline(plan_file)
+        self.assertEqual(code, 0, err + out)
+        self.assertEqual(sent, [])
+        self.assertIn("already requested", out)
+
+    def test_apply_says_why_unsubscribes_did_not_run(self):
+        # A1-08: a skipped move stops the unsubscribes; the output must say so.
+        plan_file = self._plan_file()
+        for message in self.state.box("INBOX").messages.values():
+            if b"Weekly newsletter" in message.headers:
+                message.flags.add("\\Flagged")
+        code, out, err = run_cli("apply", str(plan_file), *self.extra_args,
+                                 "--yes", "--action", "move", "--action", "unsubscribe")
+        self.assertEqual(code, 1, err + out)
+        self.assertIn("Unsubscribe requests were not sent", err)
 
     def test_unsubscribe_rechecks_current_category(self):
         self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)

@@ -151,6 +151,8 @@ records them for audit only.
   private/link-local addresses, no non-standard ports (443, or 80 when HTTP is allowed).
 - No redirects, no cookies, no proxies, 32 KB response cap, explicit timeout.
 - Spam is excluded from unsubscribe actions.
+- At send time the plan's target and sender must match a cached `List-Unsubscribe` header, and
+  every sender of that header is checked against the protected senders and domains again.
 - Requests are capped by `unsubscribe.max_requests` and spaced by `unsubscribe.delay_seconds`.
 
 See [UNSUBSCRIBE.md](UNSUBSCRIBE.md) for the details and limitations.

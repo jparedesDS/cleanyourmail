@@ -20,7 +20,7 @@ from config import (ACTIONABLE_CATEGORIES, CATEGORIES, DEFAULT_FILENAME, Config,
 import oauth_ms
 from imap import MailClient, MailError, SafetyError
 from journal import UNDOABLE_OPS, Journal
-from mailparse import parse_headers
+from mailparse import parse_headers, unsubscribe_targets
 from planning import (ARCHIVE, JUNK, KEEP_CATEGORIES, Plan, build_plan, select_within,
                       plan_from_dict)
 from rules import filter_candidates, gmail_filters, sieve
@@ -991,6 +991,13 @@ def _execute_unsubs(config: Config, store: Store, journal: Journal, run: str,
     results = []
     maximum = int(limit if limit is not None else config.unsubscribe.max_requests)
     maximum = max(0, min(maximum, config.unsubscribe.max_requests))
+    # Plans are data: the target and sender must come from a cached header.
+    sources: dict[str, set[str]] = {}
+    for from_addr, header in store.unsubscribe_headers():
+        for item in unsubscribe_targets(header):
+            value = item.get("url") or item.get("address") or ""
+            if value:
+                sources.setdefault(value, set()).add(from_addr.strip().lower())
 
     def skip(action: dict, note: str) -> None:
         target = action.get("target") or ""
@@ -1026,8 +1033,19 @@ def _execute_unsubs(config: Config, store: Store, journal: Journal, run: str,
         if action.get("category") == "spam":
             skip(action, "spam is never unsubscribed")
             continue
-        reason = sender_protected(sender, config.policy.protect_domains,
-                                  config.policy.protect_addresses)
+        senders = sources.get(target)
+        if not senders:
+            skip(action, "target is not in the cached List-Unsubscribe headers; re-scan and plan")
+            continue
+        if sender.strip().lower() not in senders:
+            skip(action, "this sender did not send that List-Unsubscribe header; "
+                 "re-scan and plan")
+            continue
+        # Every sender of the list, not only the first one in the plan.
+        reason = next((found for found in (
+            sender_protected(address, config.policy.protect_domains,
+                             config.policy.protect_addresses)
+            for address in [sender, *sorted(senders)]) if found), None)
         if reason:
             skip(action, reason)
             continue
@@ -1037,6 +1055,11 @@ def _execute_unsubs(config: Config, store: Store, journal: Journal, run: str,
             skip(action, "domain is on never_unsubscribe_domains")
             continue
         categories, cached_protected = store.sender_state(domain, sender)
+        for other in sorted({address.rsplit("@", 1)[-1] for address in senders
+                             if "@" in address} - {domain.lower()}):
+            more, protected = store.sender_state(other)
+            categories |= more
+            cached_protected = cached_protected or protected
         if not categories:
             skip(action, "no cached metadata for this sender; re-scan")
             continue
@@ -1059,8 +1082,8 @@ def _execute_unsubs(config: Config, store: Store, journal: Journal, run: str,
         if mode not in {"one-click", "http", "mailto", "manual"}:
             skip(action, f"unknown unsubscribe mode {mode!r}")
             continue
-        previous = store.last_unsub_for(domain, target)
-        if previous and previous.get("status") == "sent" and previous.get("ts"):
+        previous = store.last_sent_unsub_for(domain, target)
+        if previous and previous.get("ts"):
             previous_at = from_iso(previous.get("ts"))
             if previous_at and (utcnow() - previous_at).days < 30:
                 result = UnsubResult("skipped", mode, target,
@@ -1340,6 +1363,9 @@ def cmd_apply(args) -> int:
                                     if item.get("status") == "failed")
                 if failed_unsubs:
                     failures.append(f"{failed_unsubs} unsubscribe request(s) failed")
+            elif unsub_actions:
+                warn("Unsubscribe requests were not sent because some moves failed or were "
+                     "skipped. Review the problems above, then run `unsubscribe` on its own.")
             if not args.json:
                 say("")
                 say(f"Run {run}: {moved} messages filed, {len(unsub_results)} unsubscribe "

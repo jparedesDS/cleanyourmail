@@ -294,6 +294,20 @@ class Store:
             (domain, target)).fetchone()
         return dict(row) if row else None
 
+    def last_sent_unsub_for(self, domain: str, target: str) -> dict | None:
+        """The newest request that was actually sent; later skips do not hide it."""
+        row = self.connection.execute(
+            "SELECT * FROM unsubs WHERE domain = ? AND target = ? AND status = 'sent' "
+            "ORDER BY id DESC LIMIT 1", (domain, target)).fetchone()
+        return dict(row) if row else None
+
+    def unsubscribe_headers(self) -> list[tuple[str, str]]:
+        """(from_addr, List-Unsubscribe) of every cached message that has one."""
+        rows = self.connection.execute(
+            "SELECT from_addr, list_unsub FROM messages "
+            "WHERE list_unsub IS NOT NULL AND list_unsub != ''").fetchall()
+        return [(row["from_addr"] or "", row["list_unsub"]) for row in rows]
+
     def messages_after(self, domain: str, timestamp: str) -> int:
         row = self.connection.execute(
             "SELECT COUNT(*) FROM messages WHERE from_addr LIKE ? AND date > ?",
