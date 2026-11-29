@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
+import helpers  # noqa: F401  (sets sys.path)
 from config import (Account, Config, DEFAULT_TAXONOMY, FolderOptions, Policy,
                     ScanOptions, UnsubscribeOptions)
 from planning import build_plan

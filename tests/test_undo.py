@@ -4,6 +4,7 @@ import contextlib
 import io
 import unittest
 
+import helpers  # noqa: F401  (sets sys.path)
 from imap import MailError
 from mail import _resolve_archive_uids, _undo_move
 

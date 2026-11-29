@@ -207,6 +207,26 @@ class IntegrationTest(unittest.TestCase):
         # A1-06: the summary counts messages, not operations.
         self.assertIn("1 messages restored, 0 missing, 0 operations refused", out)
 
+    def test_apply_limit_moves_the_oldest_messages_of_a_large_group(self):
+        # A4-12: --limit inside one group keeps its oldest UIDs.
+        for box in self.state.boxes.values():
+            box.messages.clear()
+        headers = {"List-Unsubscribe": "<https://list.example/u>"}
+        for days in (60, 200, 100):
+            when = NOW - dt.timedelta(days=days)
+            self.state.add_message("INBOX", raw_message(
+                "news@list.example", f"Digest {days}", when, headers,
+                message_id=f"age-{days}"), imap_date(when))
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)
+        plan_file = next((self.dir / "state").glob("*/plan.json"))
+        code, out, err = run_cli("apply", str(plan_file), *self.extra_args,
+                                 "--yes", "--action", "move", "--limit", "2")
+        self.assertEqual(code, 0, err + out)
+        moved = {m.message_id for m in self.state.box("CleanYourMail/Newsletters")
+                 .messages.values()}
+        self.assertEqual(moved, {"age-200@test", "age-100@test"})
+
     def test_scan_days_zero_reads_old_mail(self):
         ancient = NOW - dt.timedelta(days=800)
         self.state.add_message("INBOX", raw_message(

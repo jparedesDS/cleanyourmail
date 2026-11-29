@@ -6,6 +6,7 @@ import unittest
 import urllib.error
 from unittest.mock import patch
 
+import helpers  # noqa: F401  (sets sys.path)
 from config import Account, UnsubscribeOptions
 from unsub import (UnsafeURL, _NoRedirect, _mailto_allowed, http_unsubscribe,
                    mailto_unsubscribe, perform, polite_delay, validate_url)
@@ -126,7 +127,7 @@ class UnsubTest(unittest.TestCase):
                     UnsubscribeOptions())
         self.assertEqual(seen, [(v6, 443)])
 
-    def _plain_http_request(self, url):
+    def _plain_http_request(self, url, pinned_ip=PUBLIC_IP):
         """Run http_unsubscribe over a socketpair; return (connect address, bytes sent)."""
         client, server = socket.socketpair()
         self.addCleanup(server.close)
@@ -138,7 +139,7 @@ class UnsubTest(unittest.TestCase):
             return client
 
         with patch("unsub.socket.create_connection", side_effect=fake_connect):
-            result = http_unsubscribe(url, one_click=True, pinned_ip=PUBLIC_IP)
+            result = http_unsubscribe(url, one_click=True, pinned_ip=pinned_ip)
         self.assertEqual(result.status, "sent")
         server.settimeout(2)
         sent = server.recv(65536)
@@ -153,6 +154,13 @@ class UnsubTest(unittest.TestCase):
         address, sent = self._plain_http_request("http://list.example:8443/u")
         self.assertEqual(address, (PUBLIC_IP, 8443))
         self.assertIn(b"\r\nHost: list.example:8443\r\n", sent)
+
+    def test_host_header_of_an_ipv6_literal_keeps_its_brackets(self):
+        # A5-07
+        v6 = "2606:2800:220:1::1"
+        address, sent = self._plain_http_request(f"http://[{v6}]/u", pinned_ip=v6)
+        self.assertEqual(address, (v6, 80))
+        self.assertIn(f"\r\nHost: [{v6}]\r\n".encode(), sent)
 
     def test_https_verifies_the_certificate_and_sends_the_url_hostname_as_sni(self):
         client, server = socket.socketpair()

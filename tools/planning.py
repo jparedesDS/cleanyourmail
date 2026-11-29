@@ -390,7 +390,8 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
         if (mailbox, uid) in by_key
     ]
 
-    group.uids = {mailbox: sorted(values) for mailbox, values in uids.items() if values}
+    # Oldest first (not UID order), so a --limit cut inside a group keeps the oldest.
+    group.uids = {mailbox: list(values) for mailbox, values in uids.items() if values}
     group.actionable = sum(len(values) for values in group.uids.values())
     group.skipped = dict(skip)
     group.folder = folder if category != "spam" else JUNK

@@ -6,6 +6,7 @@ import json
 import unittest
 from pathlib import Path
 
+import helpers  # noqa: F401  (sets sys.path)
 from config import (Account, Config, DEFAULT_TAXONOMY, FolderOptions, Policy,
                     ScanOptions, UnsubscribeOptions)
 from planning import (ARCHIVE, JUNK, build_plan, plan_from_dict,
@@ -120,11 +121,28 @@ class PlanningTest(unittest.TestCase):
         b = message(2, from_addr="writer@substack.example", list_id="<beta.substack.example>")
         plan = build_plan([a, b], config())
         self.assertEqual(len(plan.groups), 2)
+        # A4-07: both groups keep the sending domain.
+        self.assertEqual({g.domain for g in plan.groups}, {"substack.example"})
 
     def test_list_id_formatting_does_not_split_a_group(self):  # Review Focus 1
         a = message(1, from_addr="a@news.example", list_id="<news.example.com>")
         b = message(2, from_addr="b@news.example", list_id='"News" <NEWS.example.com>')
-        self.assertEqual(len(build_plan([a, b], config()).groups), 1)
+        groups = build_plan([a, b], config()).groups
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(groups[0].domain, "news.example")
+        self.assertEqual(groups[0].subscription, "list:news.example.com")
+
+    def test_unsubscribe_target_ignores_missing_dates_and_breaks_ties_in_order(self):
+        # A4-07: a message without a date never wins; equal dates keep the first.
+        undated = message(1, from_addr="a@a.example", date=None,
+                          list_unsub="<https://a.example/undated>")
+        dated = message(2, from_addr="a@a.example", list_unsub="<https://a.example/dated>")
+        plan = build_plan([undated, dated], config())
+        self.assertEqual(plan.groups[0].unsub["url"], "https://a.example/dated")
+        first = message(3, from_addr="b@b.example", list_unsub="<https://b.example/first>")
+        second = message(4, from_addr="b@b.example", list_unsub="<https://b.example/second>")
+        plan = build_plan([first, second], config())
+        self.assertEqual(plan.groups[0].unsub["url"], "https://b.example/first")
 
     def test_group_keys_are_unique(self):
         msgs = [message(uid, from_addr=f"n{uid % 7}@d{uid % 3}.example") for uid in range(1, 60)]
@@ -453,6 +471,14 @@ class PlanningTest(unittest.TestCase):
         self.assertTrue(plan.groups[1].deferred)
         self.assertEqual(plan.groups[1].skipped["run_limit"], 2)
         self.assertEqual(plan.stats["stays"]["run_limit"], 2)
+
+    def test_select_within_passes_other_actions_and_honours_zero(self):
+        # A4-12
+        actions = [{"type": "unsubscribe", "id": "u1", "target": "x"},
+                   {"type": "move", "id": "a1", "group": "g", "uids": [1, 2]}]
+        self.assertEqual(select_within(actions, 0), [actions[0]])
+        self.assertEqual(select_within(actions, 1),
+                         [actions[0], {**actions[1], "uids": [1]}])
 
     def test_group_in_two_mailboxes_is_one_batch_unit(self):  # Review Focus 4
         msgs = ([message(i, from_addr="a@a.example", mailbox="INBOX") for i in range(1, 4)] +

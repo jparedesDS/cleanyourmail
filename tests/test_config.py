@@ -85,6 +85,30 @@ class ConfigTest(unittest.TestCase):
             self.assertEqual(policy["min_age_days_bulk"], 5)
             self.assertEqual(policy["spam_min_confidence"], 70)
 
+    def test_spam_min_confidence_is_validated(self):
+        # A4-08
+        with TempDir() as temp:
+            for value in ("101", '"x"', "true", "-1"):
+                with self.subTest(value=value):
+                    path = write_config(temp, MINIMAL + f"\n[policy]\nspam_min_confidence = {value}\n")
+                    with self.assertRaises(ConfigError):
+                        load_config(str(path))
+            for value in (0, 100):
+                path = write_config(temp, MINIMAL + f"\n[policy]\nspam_min_confidence = {value}\n")
+                self.assertEqual(load_config(str(path)).policy.spam_min_confidence, value)
+
+    def test_template_round_trips_the_spam_confidence(self):
+        # A4-08: the default template loads and keeps the default threshold.
+        with TempDir() as temp:
+            text = init_template("me@example.com", host="imap.example.com")
+            self.assertIn("spam_min_confidence = 55", text)
+            config = load_config(str(write_config(temp, text.replace(
+                "spam_min_confidence = 55", "spam_min_confidence = 70"))))
+            self.assertEqual(config.policy.spam_min_confidence, 70)
+            path = write_config(temp, text)
+            config = load_config(str(path))
+            self.assertEqual(config.policy.spam_min_confidence, 55)
+
     def test_spanish_template_folders(self):
         text = init_template("me@example.com", lang="es")
         self.assertIn('newsletter = "Boletines"', text)

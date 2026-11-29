@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import unittest
 
+import helpers  # noqa: F401  (sets sys.path)
 from config import Policy
 from mailparse import ParsedHeaders
 from safety import (Classification, classify, flags_protected, is_transactional,

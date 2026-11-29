@@ -92,6 +92,23 @@ class SkillTest(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, text.split("## Known limits", 1)[1])
 
+    def test_every_test_file_sets_the_path_before_tools_imports(self):
+        # A4-16: a test file run alone must import helpers (which adds tools/
+        # to sys.path) before any tools module.
+        tools = {path.stem for path in (ROOT / "tools").glob("*.py")}
+        pattern = re.compile(r"^(?:from|import)\s+(\w+)")
+        for path in sorted((ROOT / "tests").glob("test_*.py")):
+            with self.subTest(path=path.name):
+                for line in path.read_text(encoding="utf-8").splitlines():
+                    match = pattern.match(line)
+                    if not match:
+                        continue
+                    module = match.group(1)
+                    if module == "helpers":
+                        break
+                    self.assertNotIn(module, tools,
+                                     f"{path.name} imports {module} before helpers")
+
     def test_required_files_exist(self):
         for relative in DOCS:
             with self.subTest(path=relative):
