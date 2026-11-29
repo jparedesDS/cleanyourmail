@@ -35,10 +35,9 @@ class SafetyTest(unittest.TestCase):
         self.assertFalse(protect_verdict(headers("news@example.com", "Weekly news")).protected)
 
     def test_generic_word_does_not_protect_bulk_promotion(self):
-        for unsub in ({"list_unsub": "<https://shop.example/u>"}, {"list_id": "<shop.example>"}):
-            with self.subTest(unsub=unsub):
-                result = classify(headers(subject="Mejora tu cuenta con 50% de descuento", **unsub))
-                self.assertFalse(result.protected)
+        result = classify(headers(subject="Mejora tu cuenta con 50% de descuento",
+                                  list_unsub="<https://shop.example/u>"))
+        self.assertFalse(result.protected)
 
     def test_generic_word_still_protects_direct_mail(self):
         self.assertTrue(classify(headers(subject="Tu cuenta ha cambiado")).protected)
@@ -70,6 +69,51 @@ class SafetyTest(unittest.TestCase):
             with self.subTest(subject=subject):
                 for extra in ({"list_unsub": "<https://x.example/u>"}, {"list_id": "<x.example>"}):
                     self.assertTrue(classify(headers(subject=subject, **extra)).protected)
+
+    def test_wider_transactional_phrasings_protect_listed_mail(self):
+        subjects = (
+            'Your Amazon.es order of "Libro"', "Pedido 123-456 confirmado",
+            "Tu pedido ha sido confirmado", "Confirmación de reserva",
+            "Confirmación de tu reserva", "Confirmación de tu pedido", "Reservation confirmed",
+            "Tu reserva en Booking.com", 'Shipped: "Kindle"', "Delivered: your package",
+            "Your package has been delivered", "Tu pedido ya ha sido enviado",
+            "Tu pedido está en camino", "Pedido N° 12345", "Pedido nº 12345", "Payment failed",
+            "Your payment was declined", "Pago pendiente",
+            "Has realizado un pago con tu tarjeta", "Recordatorio de cita médica",
+            "Your e-ticket for flight IB3456", "Check-in now open for your flight",
+            "Your code is 482913", "Order #123 received", "Visa application update",
+        )
+        for subject in subjects:
+            with self.subTest(subject=subject):
+                result = classify(headers(subject=subject, list_unsub="<https://x.example/u>"))
+                self.assertTrue(result.protected)
+
+    def test_security_sign_in_notices_protect_listed_mail(self):
+        for subject in ("New login to Facebook from Chrome", "New sign-in to your account",
+                        "Nuevo inicio de sesión en tu cuenta", "Unusual sign-in activity",
+                        "Nuevo dispositivo conectado a tu cuenta"):
+            with self.subTest(subject=subject):
+                result = classify(headers("security@facebookmail.com", subject,
+                                          list_unsub="<https://x.example/u>"))
+                self.assertTrue(result.protected)
+                self.assertEqual(result.category, "transactional")
+
+    def test_list_id_alone_and_replies_keep_direct_mail_rules(self):
+        self.assertTrue(classify(headers(subject="Re: cita del jueves",
+                                         list_id="<familia.example>")).protected)
+        self.assertTrue(classify(headers(subject="Re: tu pedido",
+                                         list_unsub="<https://x.example/u>")).protected)
+        self.assertTrue(classify(headers(subject="Fwd: tu pedido",
+                                         list_unsub="<https://x.example/u>")).protected)
+
+    def test_promo_codes_and_bare_words_do_not_protect_listed_ads(self):
+        for subject in ("Usa el código BLACK2026 y ahorra", "Código promocional NAVIDAD2026: -20%",
+                        "Código descuento 123456: -20%", "Get 20% off your order",
+                        "Paga con tu tarjeta Visa y gana"):
+            with self.subTest(subject=subject):
+                result = classify(headers(subject=subject, list_unsub="<https://x.example/u>"))
+                self.assertFalse(result.protected)
+                self.assertNotEqual(result.category, "transactional")
 
     def test_commerce_words_still_protect_direct_mail(self):
         for subject in ("Tu pedido llega mañana", "Cita con el dentista"):

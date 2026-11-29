@@ -48,36 +48,53 @@ TRANSACTIONAL = re.compile(
 # reserva, tarjeta, seguro...) protect direct mail only.
 BULK_SAFE_SUBJECT = re.compile(
     r"(?:\b(?:otp|one[- ]time|password|passcode|2fa|two[- ]factor|invoice|receipt|statement|"
-    r"refund|payroll|payslip|passport|visa|boarding|prescription|court|immigration|"
-    r"order\s*(?:#|no\.?|number)\s*\d*|your order|order (?:confirmation|confirmed)|"
-    r"(?:has|have|had|been|was|were) shipped|booking (?:confirmed|confirmation)|"
+    r"refund|payroll|payslip|passport|boarding|prescription|court|immigration|"
+    r"visa (?:application|appointment)|"
+    r"order\s*number|order\s*(?:#|no\.?|n[°º])\s*\d+|order (?:of|confirmation|confirmed|"
+    r"shipped|delivered)|your\s+\S+\s+order|"
+    r"(?:has|have|had|been|was|were) (?:shipped|delivered)|(?:shipped|delivered)(?=\s*:)|"
+    r"(?:booking|reservation) (?:is )?(?:confirmed|confirmation)|"
     r"your (?:booking|reservation)|appointment (?:confirmed|confirmation|reminder)|"
     r"card\s+(?:\w+\s+){0,3}(?:blocked|declined|suspended)|"
-    r"payment (?:received|confirmation)|boarding pass|security alert|security code|"
-    r"verification code|one[- ]time code|password reset|sign[- ]in attempt|policy renewal)\b|"
+    r"payment (?:\w+\s+){0,2}(?:received|confirmation|failed|declined|pending)|"
+    r"boarding pass|security alert|security code|"
+    r"verification code|one[- ]time code|password reset|sign[- ]in attempt|policy renewal|"
+    r"e-?tickets?|check[- ]in\s+(?:\w+\s+){0,2}open|"
+    r"(?:new|unusual|suspicious)\s+(?:\w+\s+){0,2}(?:sign[- ]?in|log[- ]?in|device|activity))\b|"
     r"\b(?:contrase[nñ]a|factura|facturaci[oó]n|recibo|extracto|reembolso|n[oó]mina|"
     r"pasaporte|visado|embarque|receta|juzgado|inmigraci[oó]n|"
-    r"pedido\s+(?:\w+\s+){0,2}(?:enviado|entregado)|confirmaci[oó]n de (?:pedido|pago)|"
-    r"pedido\s*(?:n\.?\s*[oº]\.?|nº|n[uú]mero|#)\s*\d+|reserva confirmada|cita confirmada|"
-    r"tarjeta\s+(?:\w+\s+){0,3}bloqueada|pago recibido|"
-    r"c[oó]digo de (?:verificaci[oó]n|seguridad)|alerta de seguridad)\b)",
+    r"pedido\s+(?:\S+\s+){0,4}(?:enviado|entregado|confirmado|en camino)|"
+    r"confirmaci[oó]n de (?:tu |su )?(?:pedido|pago|reserva|cita|compra)|"
+    r"pedido\s*(?:n\.?\s*[oº°]\.?|n[º°]|#|no\.?|n[uú]mero)\s*\d+|"
+    r"reserva confirmada|tu reserva\s+(?:en|de|para|ha|est[aá])|cita confirmada|"
+    r"cita m[eé]dica|recordatorio de cita|"
+    r"tarjeta\s+(?:\w+\s+){0,3}bloqueada|pago con (?:tu|su|la) tarjeta|"
+    r"pago\s+(?:\S+\s+){0,2}(?:recibido|pendiente|fallido|rechazado)|"
+    r"c[oó]digo de (?:verificaci[oó]n|seguridad)|alerta de seguridad|"
+    r"inicio de sesi[oó]n|nuevo dispositivo|actividad sospechosa)\b)",
     re.IGNORECASE,
 )
 CODE_WORD = re.compile(r"\b(?:code|c[oó]digo)\b", re.IGNORECASE)
-CODE_NUMBER = re.compile(r"(?<!\d)\d{4,8}(?!\d)")
+CODE_NUMBER = re.compile(r"(?<![\w-])\d{4,8}(?![\w-])")
+PROMO_WORD = re.compile(r"promo|descuento|discount|cup[oó]n|coupon", re.IGNORECASE)
+REPLY_PREFIX = re.compile(r"^\s*(?:re|aw|sv|fwd?|rv|tr)\s*:", re.IGNORECASE)
 
 
 def is_listed(headers: ParsedHeaders) -> bool:
-    """Mailing-list shape: the only bulk signal that relaxes subject protection."""
-    return bool(headers.list_unsub or headers.list_id)
+    """Advertising shape: only List-Unsubscribe relaxes subject protection, and never a reply.
+
+    List-Id alone (a family or work group) keeps the direct-mail rules.
+    """
+    return bool(headers.list_unsub) and not REPLY_PREFIX.match(headers.subject or "")
 
 
 def transactional_hits(subject: str, listed: bool) -> list[str]:
     if not listed:
         return TRANSACTIONAL.findall(subject)
     hits = BULK_SAFE_SUBJECT.findall(subject)
-    if not hits and CODE_WORD.search(subject) and CODE_NUMBER.search(subject):
-        hits = [CODE_WORD.search(subject).group(0)]
+    code = CODE_WORD.search(subject)
+    if not hits and code and CODE_NUMBER.search(subject) and not PROMO_WORD.search(subject):
+        hits = [code.group(0)]
     return hits
 
 PROMOTION = re.compile(
