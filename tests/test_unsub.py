@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import socket
+import ssl
 import unittest
 import urllib.error
 from unittest.mock import patch
@@ -101,12 +102,78 @@ class UnsubTest(unittest.TestCase):
 
         account = Account(email="me@example.com")
         options = UnsubscribeOptions()
-        with patch("unsub.socket.getaddrinfo", side_effect=[public, private]) as resolver,              patch("unsub.socket.create_connection", side_effect=fake_connect):
+        with patch("unsub.socket.getaddrinfo", side_effect=[public, private]) as resolver, \
+                patch("unsub.socket.create_connection", side_effect=fake_connect):
             result = perform(account, "", {"mode": "one-click", "url": "https://list.example/u"},
                              options)
         self.assertEqual(seen[0][0], PUBLIC_IP)
         self.assertEqual(resolver.call_count, 1)
         self.assertEqual(result.status, "failed")
+
+    def test_ipv6_public_address_is_pinned_with_its_port(self):
+        v6 = "2606:2800:220:1::1"
+        answer = [(socket.AF_INET6, socket.SOCK_STREAM, 6, "", (v6, 443, 0, 0))]
+        seen = []
+
+        def fake_connect(address, *args, **kwargs):
+            seen.append(address)
+            raise OSError("stop here")
+
+        with patch("unsub.socket.getaddrinfo", return_value=answer), \
+                patch("unsub.socket.create_connection", side_effect=fake_connect):
+            perform(Account(email="me@example.com"), "",
+                    {"mode": "one-click", "url": "https://list.example/u"},
+                    UnsubscribeOptions())
+        self.assertEqual(seen, [(v6, 443)])
+
+    def _plain_http_request(self, url):
+        """Run http_unsubscribe over a socketpair; return (connect address, bytes sent)."""
+        client, server = socket.socketpair()
+        self.addCleanup(server.close)
+        server.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        seen = []
+
+        def fake_connect(address, *args, **kwargs):
+            seen.append(address)
+            return client
+
+        with patch("unsub.socket.create_connection", side_effect=fake_connect):
+            result = http_unsubscribe(url, one_click=True, pinned_ip=PUBLIC_IP)
+        self.assertEqual(result.status, "sent")
+        server.settimeout(2)
+        sent = server.recv(65536)
+        return seen[0], sent
+
+    def test_http_path_connects_to_the_pinned_ip_and_keeps_the_host_header(self):
+        address, sent = self._plain_http_request("http://list.example/u")
+        self.assertEqual(address, (PUBLIC_IP, 80))
+        self.assertIn(b"\r\nHost: list.example\r\n", sent)
+
+    def test_host_header_includes_a_non_default_port(self):
+        address, sent = self._plain_http_request("http://list.example:8443/u")
+        self.assertEqual(address, (PUBLIC_IP, 8443))
+        self.assertIn(b"\r\nHost: list.example:8443\r\n", sent)
+
+    def test_https_verifies_the_certificate_and_sends_the_url_hostname_as_sni(self):
+        client, server = socket.socketpair()
+        self.addCleanup(server.close)
+        captured = {}
+
+        def fake_wrap(context, sock, *args, **kwargs):
+            captured["context"] = context
+            captured["kwargs"] = kwargs
+            raise ssl.SSLError("stop here")
+
+        with patch("unsub.socket.create_connection", return_value=client) as connect, \
+                patch.object(ssl.SSLContext, "wrap_socket", autospec=True,
+                             side_effect=fake_wrap):
+            result = http_unsubscribe("https://list.example/u", pinned_ip=PUBLIC_IP)
+        self.assertEqual(result.status, "failed")
+        self.assertEqual(connect.call_args.args[0], (PUBLIC_IP, 443))
+        self.assertTrue(captured["context"].check_hostname)
+        self.assertEqual(captured["context"].verify_mode, ssl.CERT_REQUIRED)
+        self.assertEqual(captured["kwargs"].get("server_hostname"), "list.example")
+        self.assertEqual(client.fileno(), -1)  # the raw socket is closed on a failed handshake
 
     def test_http_unsubscribe_post(self):
         captured = {}

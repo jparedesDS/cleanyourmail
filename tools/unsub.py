@@ -66,6 +66,7 @@ class _PinnedHTTPConnection(http.client.HTTPConnection):
         self._pinned_ip = pinned_ip
 
     def connect(self):
+        """Deliberately omits stdlib extras (audit hook, source_address, TCP_NODELAY)."""
         self.sock = socket.create_connection((self._pinned_ip, self.port), self.timeout)
 
 
@@ -77,6 +78,7 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
         self._pinned_ip = pinned_ip
 
     def connect(self):
+        """Deliberately omits stdlib extras (audit hook, source_address, TCP_NODELAY)."""
         sock = socket.create_connection((self._pinned_ip, self.port), self.timeout)
         try:
             self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
