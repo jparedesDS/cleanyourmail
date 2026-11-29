@@ -12,6 +12,10 @@ from collections import Counter
 from pathlib import Path
 from urllib.parse import urlsplit
 
+if sys.version_info < (3, 11):  # config imports tomllib, new in 3.11
+    sys.stderr.write("CleanYourMail needs Python 3.11 or newer (it uses tomllib).\n")
+    raise SystemExit(2)
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from config import (ACTIONABLE_CATEGORIES, CATEGORIES, DEFAULT_FILENAME, Config,
@@ -388,7 +392,10 @@ def cmd_secret(args) -> int:
         import getpass
 
         value = getpass.getpass("Paste the app password (hidden): ")
-    value = "".join(str(value).split())
+    value = str(value).strip()
+    if args.provider == "gmail" or re.fullmatch(r"[A-Za-z0-9]{4}( [A-Za-z0-9]{4}){3,}", value):
+        # App passwords are shown in groups of four; the spaces are not part of it.
+        value = "".join(value.split())
     if not value:
         raise ConfigError("The secret is empty.")
     if len(value) > 512:
@@ -2035,9 +2042,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     _utf8_console()
-    if sys.version_info < (3, 11):
-        warn("CleanYourMail needs Python 3.11 or newer (it uses tomllib).")
-        return EXIT_CONFIG
     parser = build_parser()
     args = parser.parse_args(argv)
     global _REDACT_OUTPUT

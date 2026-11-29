@@ -53,6 +53,38 @@ class ConfigTest(unittest.TestCase):
             self.assertIsNone(config.folder_for("personal"))
             self.assertIn("me@example.com", config.safe_summary()["account"]["email"])
 
+    def test_plaintext_login_to_a_remote_host_warns(self):
+        # A2-01: plaintext is meant for a local server (Proton Bridge) only.
+        with TempDir() as temp:
+            remote = MINIMAL + "imap_ssl = false\n"
+            config = load_config(str(write_config(temp, remote)))
+            self.assertTrue(any("plain text" in item for item in config.warnings),
+                            config.warnings)
+            smtp = MINIMAL + 'smtp_host = "smtp.example.com"\nsmtp_starttls = false\n'
+            config = load_config(str(write_config(temp, smtp)))
+            self.assertTrue(any("SMTP" in item and "plain text" in item
+                                for item in config.warnings), config.warnings)
+            local = MINIMAL.replace("imap.example.com", "127.0.0.1") + "imap_ssl = false\n"
+            config = load_config(str(write_config(temp, local)))
+            self.assertFalse([item for item in config.warnings if "plain text" in item])
+
+    def test_secret_status_of_a_string_command(self):
+        # A2-02: a string command is shown by words, not characters.
+        with TempDir() as temp:
+            text = MINIMAL.replace('password_env = "CYM_PASSWORD"',
+                                   'password_command = "pass show mail/cym"')
+            config = load_config(str(write_config(temp, text)))
+            self.assertEqual(config.account.secret_status(), "command:pass show ...")
+
+    def test_safe_summary_lists_every_age_and_spam_setting(self):
+        # A2-03
+        with TempDir() as temp:
+            config = load_config(str(write_config(
+                temp, MINIMAL + "\n[policy]\nmin_age_days_bulk = 5\nspam_min_confidence = 70\n")))
+            policy = config.safe_summary()["policy"]
+            self.assertEqual(policy["min_age_days_bulk"], 5)
+            self.assertEqual(policy["spam_min_confidence"], 70)
+
     def test_spanish_template_folders(self):
         text = init_template("me@example.com", lang="es")
         self.assertIn('newsletter = "Boletines"', text)

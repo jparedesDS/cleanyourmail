@@ -138,7 +138,9 @@ class Account:
         if self.password_env:
             return f"env:{self.password_env}"
         if self.password_command:
-            return "command:" + " ".join(self.password_command[:2]) + (" ..." if len(self.password_command) > 2 else "")
+            words = (self.password_command.split() if isinstance(self.password_command, str)
+                     else list(self.password_command))
+            return "command:" + " ".join(words[:2]) + (" ..." if len(words) > 2 else "")
         if self.password_file:
             return f"file:{self.password_file}"
         if self.password:
@@ -232,6 +234,8 @@ class Config:
                 "protect_answered": self.policy.protect_answered,
                 "protect_flagged": self.policy.protect_flagged,
                 "max_messages_per_run": self.policy.max_messages_per_run,
+                "min_age_days_bulk": self.policy.min_age_days_bulk,
+                "spam_min_confidence": self.policy.spam_min_confidence,
             },
             "warnings": self.warnings,
         }
@@ -349,6 +353,7 @@ def load_config(explicit: str | None = None) -> Config:
 
     _fill_provider_defaults(account)
     _validate(account, scan, policy, unsubscribe, folders, taxonomy, path)
+    warnings.extend(_plaintext_warnings(account))
     state_dir = data.get("state_dir")
     if state_dir is not None and (not isinstance(state_dir, str) or not state_dir.strip()):
         raise ConfigError(f"{path}: state_dir must be a non-empty string")
@@ -425,6 +430,23 @@ def _reject_unknown(section: dict, allowed: set[str], where: str) -> None:
     unknown = sorted(set(section) - allowed)
     if unknown:
         raise ConfigError(f"Unknown key(s) in {where}: {', '.join(unknown)}")
+
+
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def _plaintext_warnings(account: Account) -> list[str]:
+    """A login without TLS sends the password in plain text: fine on this machine only."""
+    out = []
+    checks = [("IMAP", account.imap_host, account.imap_ssl or account.imap_starttls)]
+    if account.smtp_host:
+        checks.append(("SMTP", account.smtp_host, account.smtp_ssl or account.smtp_starttls))
+    for label, host, tls in checks:
+        host = (host or "").strip().lower().strip("[]")
+        if not tls and host not in LOCAL_HOSTS and not host.startswith("127."):
+            out.append(f"{label} to {host} has no TLS, so the password is sent in plain text. "
+                       "Use that only for a local server such as Proton Bridge.")
+    return out
 
 
 def _validate(account: Account, scan: ScanOptions, policy: Policy,

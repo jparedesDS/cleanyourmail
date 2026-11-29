@@ -457,6 +457,12 @@ class PlanningTest(unittest.TestCase):
         picked = select_within(build_plan(msgs, config()).actions, 6)
         self.assertEqual(sum(len(a["uids"]) for a in picked if a["type"] == "move"), 5)
 
+    def test_plan_limits_include_bulk_age_and_spam_confidence(self):
+        # A2-03
+        plan = build_plan([message(1)], config(min_age_days_bulk=4, spam_min_confidence=75))
+        self.assertEqual(plan.limits["min_age_days_bulk"], 4)
+        self.assertEqual(plan.limits["spam_min_confidence"], 75)
+
     def test_summary_skips_kept_people(self):
         plan = build_plan([message(1, "personal")], config())
         self.assertEqual(plan_summary_lines(plan), [])

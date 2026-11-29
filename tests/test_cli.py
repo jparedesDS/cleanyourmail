@@ -371,6 +371,36 @@ class CliTest(unittest.TestCase):
         self.assertEqual(path.read_text(encoding="utf-8"), "abcdefghijklmnop")
         self.assertNotIn("abcdefghijklmnop", out + err)
 
+    def test_secret_keeps_spaces_inside_a_password(self):
+        # A2-06: only an app password shown in groups loses its spaces.
+        cases = [("correct horse battery staple", "correct horse battery staple"),
+                 ("  pa ss  \n", "pa ss"),
+                 ("abcd efgh ijkl mnop", "abcdefghijklmnop")]
+        for value, saved in cases:
+            with self.subTest(value=value):
+                path = self.temp / "secret.txt"
+                with patch("getpass.getpass", return_value=value):
+                    code, out, err = run_cli("secret", "--file", str(path))
+                self.assertEqual(code, 0, err)
+                self.assertEqual(path.read_text(encoding="utf-8"), saved)
+
+    def test_old_python_gets_a_message_not_a_traceback(self):
+        # A2-07: the version check runs before config imports tomllib.
+        import subprocess
+        import sys
+        from pathlib import Path
+
+        code = ("import sys, runpy; sys.version_info = (3, 10, 0, 'final', 0); "
+                "sys.modules['tomllib'] = None; sys.argv = ['mail.py', '--help']; "
+                "runpy.run_path(sys.argv_path, run_name='__main__')")
+        mail_py = str(Path(__file__).resolve().parents[1] / "tools" / "mail.py")
+        result = subprocess.run(
+            [sys.executable, "-I", "-c", code.replace("sys.argv_path", repr(mail_py))],
+            capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("needs Python 3.11", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
     def test_secret_rejects_a_non_gmail_value(self):
         path = self.temp / "secret.txt"
         with patch("getpass.getpass", return_value="not-an-app-password"):

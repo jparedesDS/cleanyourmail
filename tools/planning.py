@@ -161,6 +161,8 @@ def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
     plan.uidvalidity = {message.mailbox: message.uidvalidity for message in messages}
     plan.limits = {
         "min_age_days": policy.min_age_days,
+        "min_age_days_bulk": policy.min_age_days_bulk,
+        "spam_min_confidence": policy.spam_min_confidence,
         "max_messages_per_group": policy.max_messages_per_group,
         "max_messages_per_run": policy.max_messages_per_run,
         "mode": mode,
