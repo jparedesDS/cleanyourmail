@@ -1636,18 +1636,24 @@ def _undo_move(client: MailClient, entry: dict) -> tuple[int, int]:
     unresolved = [uid for uid in uids if not mapping.get(str(uid))]
     if unresolved:
         # Without COPYUID, find the message in the destination by Message-ID.
+        # Take one copy per recorded message, the newest (highest UID): a copy
+        # that was already in the destination before the move stays there.
+        searched: dict[str, list[int]] = {}
         for uid in unresolved:
             message_id = wanted_ids.get(uid, "")
             if not message_id:
                 continue
-            try:
-                matches = client.find_by_message_id(dst, message_id)
-            except MailError as exc:
-                warn(f"Cannot find a message in {dst} by its Message-ID; "
-                     f"left in place: {exc}")
-                continue
-            for found in matches:
-                candidates[found] = message_id
+            if message_id not in searched:
+                try:
+                    searched[message_id] = sorted(
+                        client.find_by_message_id(dst, message_id), reverse=True)
+                except MailError as exc:
+                    warn(f"Cannot find a message in {dst} by its Message-ID; "
+                         f"left in place: {exc}")
+                    searched[message_id] = []
+            matches = [found for found in searched[message_id] if found not in candidates]
+            if matches:
+                candidates[matches[0]] = message_id
     if not candidates:
         return 0, len(uids)
     client.select(dst, readonly=False)
@@ -1689,7 +1695,7 @@ def _undo_move(client: MailClient, entry: dict) -> tuple[int, int]:
             to_move.append(uid)
     if to_move:
         client.select(dst, readonly=False)
-        client.move(to_move, src)
+        client.move(sorted(to_move), src)
     restored = len(to_move) + already_present
     return restored, max(0, len(uids) - restored)
 

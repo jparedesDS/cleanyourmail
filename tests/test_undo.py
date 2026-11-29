@@ -93,6 +93,31 @@ class UndoTest(unittest.TestCase):
         self.assertEqual(client.moves, [([10], "INBOX")])
         self.assertEqual(client.unmarked, [])
 
+    def test_undo_moves_back_one_copy_per_recorded_message(self):
+        # The destination already held a copy with the same Message-ID (UID 5)
+        # before the move added UID 10; only the moved copy goes back.
+        client = FakeClient()
+        client.by_message_id[("Archive", "dup@test")] = [5, 10]
+        client.ids.update({5: "dup@test", 10: "dup@test"})
+        entry = {
+            "src": "INBOX", "dst": "Archive", "uids": [1], "mapping": {},
+            "messages": [{"uid": 1, "message_id": "dup@test"}],
+        }
+        self.assertEqual(_undo_move(client, entry), (1, 0))
+        self.assertEqual(client.moves, [([10], "INBOX")])
+
+    def test_undo_moves_back_two_copies_when_two_were_moved(self):
+        client = FakeClient()
+        client.by_message_id[("Archive", "dup@test")] = [5, 10, 11]
+        client.ids.update({5: "dup@test", 10: "dup@test", 11: "dup@test"})
+        entry = {
+            "src": "INBOX", "dst": "Archive", "uids": [1, 2], "mapping": {},
+            "messages": [{"uid": 1, "message_id": "dup@test"},
+                         {"uid": 2, "message_id": "dup@test"}],
+        }
+        self.assertEqual(_undo_move(client, entry), (2, 0))
+        self.assertEqual(client.moves, [([10, 11], "INBOX")])
+
     def test_undo_move_without_copyuid_uses_message_id(self):
         client = FakeClient()
         client.by_message_id[("Archive", "expected@test")] = [10]
