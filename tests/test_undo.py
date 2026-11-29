@@ -70,12 +70,27 @@ class UndoTest(unittest.TestCase):
         client.by_message_id[("INBOX", "expected@test")] = [1]
         entry = {
             "src": "INBOX", "dst": "CleanYourMail/Newsletters", "uids": [1],
-            "mapping": {"1": 10},
+            "mapping": {"1": 10}, "incomplete": True,
             "messages": [{"uid": 1, "message_id": "expected@test"}],
         }
         self.assertEqual(_undo_move(client, entry), (1, 0))
         self.assertEqual(client.moves, [])
         self.assertEqual(client.unmarked, [[1]])
+
+    def test_undo_complete_move_ignores_a_source_duplicate(self):
+        # A1-05: a complete move expunged the original, so a source message with
+        # the same Message-ID is a duplicate delivery; the copy still goes back.
+        client = FakeClient()
+        client.ids[10] = "expected@test"
+        client.by_message_id[("INBOX", "expected@test")] = [2]
+        entry = {
+            "src": "INBOX", "dst": "CleanYourMail/Newsletters", "uids": [1],
+            "mapping": {"1": 10},
+            "messages": [{"uid": 1, "message_id": "expected@test"}],
+        }
+        self.assertEqual(_undo_move(client, entry), (1, 0))
+        self.assertEqual(client.moves, [([10], "INBOX")])
+        self.assertEqual(client.unmarked, [])
 
     def test_undo_move_without_copyuid_uses_message_id(self):
         client = FakeClient()
@@ -97,7 +112,7 @@ class UndoTest(unittest.TestCase):
         client.search_errors.add(("INBOX", "café@test"))
         entry = {
             "src": "INBOX", "dst": "Archive", "uids": [1, 2],
-            "mapping": {"1": 10, "2": 11},
+            "mapping": {"1": 10, "2": 11}, "incomplete": True,
             "messages": [{"uid": 1, "message_id": "café@test"},
                          {"uid": 2, "message_id": "plain@test"}],
         }

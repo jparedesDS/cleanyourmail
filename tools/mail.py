@@ -1186,6 +1186,13 @@ def _execute_moves(config: Config, client: MailClient, store: Store, journal: Jo
             kind, destination = _resolve_destination(client, dest, config)
             if kind == "folder" and destination.lower() == mailbox.lower():
                 continue
+            if kind == "archive-label" and mailbox.upper() != "INBOX":
+                # Gmail archive removes the Inbox label; mail in another label has
+                # none, and undo would put it in the inbox.
+                warn(f"{mailbox}: {len(keep_uids)} messages are not in the inbox, so Gmail "
+                     "archive does not apply; skipped.")
+                skipped_total += len(keep_uids)
+                continue
             for batch in chunks(keep_uids, batch_limit):
                 if dry_run:
                     if not quiet:
@@ -1602,6 +1609,10 @@ def _undo_move(client: MailClient, entry: dict) -> tuple[int, int]:
         return 0, len(uids)
     to_move = []
     already_present = 0
+    if not entry.get("incomplete"):
+        # A complete move expunged the source original, so a source copy with the
+        # same Message-ID is another message (a duplicate delivery): move ours back.
+        to_move, verified = verified, []
     for uid in verified:
         expected = candidates[uid]
         try:
@@ -1791,8 +1802,8 @@ def cmd_undo(args) -> int:
                    "failed": failed, "refused": refused, "operations": operations})
     else:
         say("")
-        say(f"Undo {new_run}: {restored} operations restored, {failed} missing, "
-            f"{refused} refused.")
+        say(f"Undo {new_run}: {restored} messages restored, {failed} missing, "
+            f"{refused} operations refused.")
         say("Unsubscribe requests are not reversible: the sender already received them.")
     if refused:
         return EXIT_CONFIG

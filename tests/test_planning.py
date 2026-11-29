@@ -233,6 +233,16 @@ class PlanningTest(unittest.TestCase):
         self.assertEqual(moved, {1})
         self.assertNotIn("no_message_id", plan.stats["stays"])
 
+    def test_gmail_archive_keeps_mail_outside_the_inbox(self):
+        msgs = [message(1), message(2, mailbox="Old news")]
+        plan = build_plan(msgs, config(), mode="archive", gmail=True)
+        moves = [a for a in plan.actions if a["type"] == "move"]
+        self.assertEqual([(a["mailbox"], a["uids"]) for a in moves], [("INBOX", [1])])
+        self.assertEqual(plan.stats["stays"].get("not_in_inbox"), 1)
+        # Elsewhere, archive is a folder move and works from any mailbox.
+        plan = build_plan(msgs, config(), mode="archive")
+        self.assertEqual(sum(len(a["uids"]) for a in plan.actions if a["type"] == "move"), 2)
+
     def test_message_already_in_its_folder_is_not_moved(self):
         plan = build_plan([message(1, mailbox="CleanYourMail/Newsletters")], config())
         self.assertFalse([a for a in plan.actions if a["type"] == "move"])

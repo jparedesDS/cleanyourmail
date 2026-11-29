@@ -14,6 +14,7 @@ _TEXT = {
     "low_confidence_spam": "kept because we are not sure they are spam",
     "already_junk": "already in your Junk folder",
     "already_filed": "already in the folder they would be filed to",
+    "not_in_inbox": "kept because Gmail archive only takes mail out of the inbox",
     "policy": "kept because your settings say so",
     "group_limit": "kept because of the per-sender limit for one run",
     "run_limit": "kept for a later run because of the per-run limit",

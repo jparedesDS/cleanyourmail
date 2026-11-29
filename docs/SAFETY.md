@@ -114,7 +114,9 @@ Gmail has labels, not folders. Archive mode:
 - removes `\Inbox` from the message with `UID STORE -X-GM-LABELS (\Inbox)`;
 - keeps the message in All Mail;
 - records `X-GM-MSGID` for each source UID, plus Message-ID fallback;
-- undo selects All Mail, finds the message by `X-GM-MSGID` (or Message-ID), and re-adds `\Inbox`.
+- undo selects All Mail, finds the message by `X-GM-MSGID` (or Message-ID), and re-adds `\Inbox`;
+- only mail in INBOX is archived: a message scanned in another label has no `\Inbox` to remove,
+  so the plan keeps it (`not_in_inbox`) and `apply` skips it.
 
 If Gmail does not return a stable ID and the cache has no Message-ID, the CLI refuses to archive:
 without an identity, the undo cannot be trusted.

@@ -345,6 +345,11 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
         elif folder and folder != ARCHIVE and item.mailbox.casefold() == folder.casefold():
             skip["already_filed"] += 1
             continue
+        if gmail and mode == "archive" and category != "spam" \
+                and item.mailbox.upper() != "INBOX":
+            # Gmail archive removes the Inbox label, which this message does not have.
+            skip["not_in_inbox"] += 1
+            continue
         if not gmail and not (item.message_id or "").strip():
             # Undo finds a moved message by Message-ID; without one it could not.
             skip["no_message_id"] += 1

@@ -5,6 +5,7 @@ import json
 import os
 import sqlite3
 import unittest
+from pathlib import Path
 
 from helpers import TempDir, imap_date, raw_message, run_cli
 from fakeimap import FakeIMAPServer, FakeIMAPState
@@ -180,6 +181,30 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual(plan["stats"]["stays"].get("no_message_id"), 1)
         group = next(g for g in plan["groups"] if "noid@example.com" in g["senders"])
         self.assertEqual(group["actionable"], 0)
+
+    def test_undo_restores_a_move_when_the_source_holds_a_duplicate(self):
+        # A1-05: duplicate delivery. The starred copy stays; undo must still bring
+        # the moved copy back instead of counting the starred one as restored.
+        for box in self.state.boxes.values():
+            box.messages.clear()
+        headers = {"List-Unsubscribe": "<https://list.example/u>"}
+        for flags in ([], ["\\Flagged"]):
+            self.state.add_message("INBOX", raw_message(
+                "news@list.example", "Weekly digest", OLD, headers, message_id="dup-1"),
+                imap_date(OLD), flags=flags)
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)
+        plan_file = next((self.dir / "state").glob("*/plan.json"))
+        code, out, err = run_cli("apply", str(plan_file), *self.extra_args,
+                                 "--yes", "--action", "move")
+        self.assertEqual(code, 0, err + out)
+        self.assertEqual(len(self.state.box("INBOX").messages), 1)
+        code, out, err = run_cli("undo", *self.extra_args, "--yes")
+        self.assertEqual(code, 0, err + out)
+        self.assertEqual(len(self.state.box("INBOX").messages), 2)
+        self.assertEqual(self.state.box("CleanYourMail/Newsletters").messages, {})
+        # A1-06: the summary counts messages, not operations.
+        self.assertIn("1 messages restored, 0 missing, 0 operations refused", out)
 
     def test_scan_days_zero_reads_old_mail(self):
         ancient = NOW - dt.timedelta(days=800)
@@ -438,6 +463,15 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)
         code, out, err = run_cli("apply", *self.extra_args, "--yes", "--action", "move")
         self.assertEqual(code, 0, err + out)
+        # Without the COPYUID mapping undo must search the destination by Message-ID.
+        journal = next((self.dir / "state").glob("*/journal.jsonl"))
+        entries = [json.loads(line) for line in
+                   journal.read_text(encoding="utf-8").splitlines() if line.strip()]
+        for entry in entries:
+            if entry.get("op") == "move":
+                entry["mapping"] = {}
+        journal.write_text("".join(json.dumps(entry) + "\n" for entry in entries),
+                           encoding="utf-8")
         self.state.charset_search = False
         self.addCleanup(setattr, self.state, "charset_search", True)
         code, out, err = run_cli("undo", *self.extra_args, "--yes")
@@ -607,6 +641,39 @@ class GmailArchiveIntegrationTest(unittest.TestCase):
         del self.state.boxes["All Mail"]
         code, out, err = run_cli("undo", *self.extra_args, "--yes")
         self.assertEqual(code, 2, err + out)
+
+    def test_gmail_archive_skips_mail_outside_the_inbox(self):
+        # A1-07: Gmail archive removes the Inbox label; mail in another label has none.
+        if "Receipts old" not in self.state.boxes:
+            self.state.add_box("Receipts old")
+        self.state.box("Receipts old").messages.clear()
+        self.state.add_message("Receipts old", raw_message(
+            "news@example.com", "Older newsletter", OLD, {
+                "List-Unsubscribe": "<https://example.com/u>",
+            }, message_id="gmail-news-old"), imap_date(OLD))
+        self.assertEqual(run_cli("scan", *self.extra_args, "--mailbox", "INBOX",
+                                 "--mailbox", "Receipts old")[0], 0)
+        code, out, err = run_cli("plan", *self.extra_args, "--mode", "archive", "--json")
+        self.assertEqual(code, 0, err)
+        payload = json.loads(out)
+        self.assertEqual(payload["plan"]["stats"]["stays"].get("not_in_inbox"), 1)
+        moves = [a for a in payload["plan"]["actions"] if a["type"] == "move"]
+        self.assertEqual({a["mailbox"] for a in moves}, {"INBOX"})
+        # An edited plan that archives from the label is refused for those messages.
+        plan_file = Path(payload["path"])
+        data = json.loads(plan_file.read_text(encoding="utf-8"))
+        uid = next(iter(self.state.box("Receipts old").messages))
+        data["actions"].append({**moves[0], "id": "a99", "mailbox": "Receipts old",
+                                "uids": [uid]})
+        plan_file.write_text(json.dumps(data), encoding="utf-8")
+        code, out, err = run_cli("apply", str(plan_file), *self.extra_args,
+                                 "--yes", "--action", "move")
+        self.assertIn("not in the inbox", err)
+        journal = next((self.dir / "state").glob("*/journal.jsonl"))
+        entries = [json.loads(line) for line in journal.read_text(encoding="utf-8").splitlines()
+                   if line.strip()]
+        self.assertEqual({e.get("mailbox") for e in entries if e.get("op") == "label_remove"},
+                         {"INBOX"})
 
     def test_gmail_archive_without_message_id_uses_gm_msgid(self):
         for box in self.state.boxes.values():
