@@ -149,6 +149,7 @@ class ScanOptions:
 @dataclass
 class Policy:
     min_age_days: int = 30
+    min_age_days_bulk: int = 3
     protect_answered: bool = True
     protect_flagged: bool = True
     protect_domains: list[str] = field(default_factory=list)
@@ -457,8 +458,8 @@ def _validate(account: Account, scan: ScanOptions, policy: Policy,
         raise ConfigError(f"{path}: account.imap_ssl and account.imap_starttls cannot both be true")
     if int(account.timeout) < 5:
         raise ConfigError(f"{path}: account.timeout must be at least 5 seconds")
-    if scan.days < 1 or scan.days > 3650:
-        raise ConfigError(f"{path}: scan.days must be between 1 and 3650")
+    if scan.days < 0 or scan.days > 3650:
+        raise ConfigError(f"{path}: scan.days must be between 0 (no limit) and 3650")
     if scan.batch_size < 10 or scan.batch_size > 500:
         raise ConfigError(f"{path}: scan.batch_size must be between 10 and 500")
     if not scan.mailboxes:
@@ -468,6 +469,11 @@ def _validate(account: Account, scan: ScanOptions, policy: Policy,
             raise ConfigError(f"{path}: scan.mailboxes contains an invalid name")
     if policy.min_age_days < 0:
         raise ConfigError(f"{path}: policy.min_age_days cannot be negative")
+    if (isinstance(policy.min_age_days_bulk, bool) or not isinstance(policy.min_age_days_bulk, int)
+            or not 0 <= policy.min_age_days_bulk <= 3650):
+        raise ConfigError(f"{path}: policy.min_age_days_bulk must be between 0 and 3650")
+    if policy.min_age_days_bulk > policy.min_age_days:
+        raise ConfigError(f"{path}: policy.min_age_days_bulk cannot be larger than policy.min_age_days")
     if policy.max_messages_per_run < 1 or policy.max_messages_per_run > 5000:
         raise ConfigError(f"{path}: policy.max_messages_per_run must be between 1 and 5000")
     if policy.max_messages_per_group < 1 or policy.max_messages_per_group > 5000:
@@ -639,11 +645,12 @@ auth = {_toml_string(auth)}
 {secret_block}
 [scan]
 mailboxes = ["INBOX"]
-days = 365
+days = 0
 batch_size = 200
 
 [policy]
 min_age_days = 30
+min_age_days_bulk = 3
 protect_answered = true
 protect_flagged = true
 protect_domains = []

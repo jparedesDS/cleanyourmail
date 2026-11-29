@@ -50,12 +50,16 @@ timeout = 30
 [scan]
 # Mailboxes to scan. Gmail labels can be listed too, e.g. "CleanYourMail/Newsletters".
 mailboxes = ["INBOX"]
-days = 365
+# 0 = scan the whole mailbox, however old.
+days = 0
 batch_size = 200
 
 [policy]
 # Messages younger than this are never moved or unsubscribed.
 min_age_days = 30
+# Newsletters, promotions, social and notifications that carry a list header
+# (List-Unsubscribe or List-Id) move after this many days instead.
+min_age_days_bulk = 3
 
 # Starred and already-answered messages are kept.
 protect_answered = true

@@ -141,6 +141,20 @@ class IntegrationTest(unittest.TestCase):
         self.assertIn('"newsletter"', out)
         self.assertIn('"spam"', out)
 
+    def test_scan_days_zero_reads_old_mail(self):
+        ancient = NOW - dt.timedelta(days=800)
+        self.state.add_message("INBOX", raw_message(
+            "ancient@example.com", "Very old note", ancient, {}, message_id="ancient-1"),
+            imap_date(ancient))
+        code, out, err = run_cli("scan", *self.extra_args)
+        self.assertEqual(code, 0, err)
+        self.assertIn("9/9 cached", out)
+        self.config.write_text(self.config.read_text(encoding="utf-8")
+                               .replace("days = 365", "days = 0"), encoding="utf-8")
+        code, out, err = run_cli("scan", *self.extra_args)
+        self.assertEqual(code, 0, err)
+        self.assertIn("10/10 cached", out)
+
     def test_plan_is_reversible_and_excludes_protected(self):
         self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
         code, out, err = run_cli("plan", *self.extra_args)

@@ -542,7 +542,7 @@ def cmd_scan(args) -> int:
     config = load_config(args.config)
     mailboxes = args.mailbox or list(config.scan.mailboxes)
     days = args.days if args.days is not None else config.scan.days
-    since = None if args.all else (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days))
+    since = None if args.all or not days else (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days))
     store = open_store(config)
     client, _secret = _connect(config)
     results = {}

@@ -207,6 +207,13 @@ def select_within(actions: list[dict], limit: int) -> list[dict]:
     return result
 
 
+BULK_CATEGORIES = frozenset({"newsletter", "promotion", "social", "notification"})
+
+
+def is_bulk(message: StoredMessage) -> bool:
+    return bool(message.list_unsub or message.list_id)
+
+
 def normalize_list_id(value: str) -> str:
     """The text inside the last <...> if present, else the whole value."""
     value = value or ""
@@ -323,7 +330,10 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
         if age is None:
             skip["unknown_date"] += 1
             continue
-        if age < policy.min_age_days:
+        minimum = policy.min_age_days
+        if is_bulk(item) and category in BULK_CATEGORIES:
+            minimum = min(minimum, policy.min_age_days_bulk)
+        if age < minimum:
             skip["too_recent"] += 1
             continue
         dated.append((item.date or "", item.mailbox, item.uid))

@@ -48,6 +48,32 @@ def message(uid, category="newsletter", from_addr=None, subject=None,
 
 
 class PlanningTest(unittest.TestCase):
+    def test_advertising_moves_after_bulk_minimum(self):
+        four_days = to_iso(utcnow() - dt.timedelta(days=4))
+        ad = message(1, "promotion", date=four_days, list_unsub="<https://shop.example/u>")
+        person = message(2, "cold", date=four_days)
+        plan = build_plan([ad, person], config(min_age_days_bulk=3))
+        moved = {u for a in plan.actions if a["type"] == "move" for u in a["uids"]}
+        self.assertEqual(moved, {1})
+
+    def test_bulk_minimum_does_not_apply_to_plain_mail(self):
+        four_days = to_iso(utcnow() - dt.timedelta(days=4))
+        plain = message(1, "newsletter", date=four_days)
+        plan = build_plan([plain], config(min_age_days_bulk=3))
+        self.assertFalse([a for a in plan.actions if a["type"] == "move"])
+
+    def test_too_recent_bulk_still_reported(self):
+        one_day = to_iso(utcnow() - dt.timedelta(days=1))
+        ad = message(1, "promotion", date=one_day, list_unsub="<https://shop.example/u>")
+        plan = build_plan([ad], config(min_age_days_bulk=3))
+        self.assertFalse([a for a in plan.actions if a["type"] == "move"])
+        self.assertEqual(plan.groups[0].skipped.get("too_recent"), 1)
+
+    def test_protected_bulk_mail_still_waits(self):
+        ad = message(1, "newsletter", date=to_iso(utcnow() - dt.timedelta(days=4)),
+                     list_unsub="<https://x.example/u>", protected=True, protected_reason="invoice")
+        self.assertFalse([a for a in build_plan([ad], config()).actions if a["type"] == "move"])
+
     def test_groups_and_actions(self):
         messages = [
             message(1, "newsletter", "news@example.com",

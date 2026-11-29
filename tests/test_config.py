@@ -94,7 +94,7 @@ class ConfigTest(unittest.TestCase):
         cases = [
             MINIMAL.replace("me@example.com", "bad"),
             MINIMAL.replace("imap.example.com", ""),
-            MINIMAL + "\n[scan]\ndays = 0\n",
+            MINIMAL + "\n[scan]\ndays = -1\n",
             MINIMAL + "\n[scan]\nbatch_size = 1\n",
             MINIMAL + "\n[policy]\nmax_messages_per_run = 0\n",
             MINIMAL + "\n[policy]\nmax_messages_per_group = 0\n",
@@ -155,6 +155,20 @@ class ConfigTest(unittest.TestCase):
             config.account.password_command = [sys.executable, "-c", "raise SystemExit(3)"]
             with self.assertRaises(ConfigError):
                 resolve_secret(config.account)
+
+    def test_bulk_minimum_cannot_exceed_minimum(self):
+        body = MINIMAL + "\n[policy]\nmin_age_days = 10\nmin_age_days_bulk = 20\n"
+        with TempDir() as temp:
+            with self.assertRaises(ConfigError):
+                load_config(str(write_config(temp, body)))
+
+    def test_template_scans_whole_inbox(self):
+        content = init_template(email="me@example.com", name="x")
+        self.assertIn("days = 0", content)
+        with TempDir() as temp:
+            config = load_config(str(write_config(temp, content)))
+            self.assertEqual(config.scan.days, 0)
+            self.assertEqual(config.policy.min_age_days_bulk, 3)
 
     def test_init_template_is_valid(self):
         with TempDir() as temp:
