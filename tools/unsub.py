@@ -1,6 +1,7 @@
 """Unsubscribe with an SSRF guard. Never follows redirects, never sends cookies."""
 from __future__ import annotations
 
+import http.client
 import ipaddress
 import re
 import smtplib
@@ -57,8 +58,63 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class _PinnedHTTPConnection(http.client.HTTPConnection):
+    """Connect to the address that passed the SSRF check instead of resolving again."""
+
+    def __init__(self, *args, pinned_ip: str, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._pinned_ip = pinned_ip
+
+    def connect(self):
+        self.sock = socket.create_connection((self._pinned_ip, self.port), self.timeout)
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """Like _PinnedHTTPConnection; TLS still verifies, and sends SNI for, the URL's hostname."""
+
+    def __init__(self, *args, pinned_ip: str, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._pinned_ip = pinned_ip
+
+    def connect(self):
+        sock = socket.create_connection((self._pinned_ip, self.port), self.timeout)
+        try:
+            self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
+        except BaseException:
+            sock.close()
+            raise
+
+
+class _PinnedHTTPHandler(urllib.request.HTTPHandler):
+    def __init__(self, pinned_ip: str):
+        super().__init__()
+        self._pinned_ip = pinned_ip
+
+    def http_open(self, req):
+        return self.do_open(_PinnedHTTPConnection, req, pinned_ip=self._pinned_ip)
+
+
+class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    def __init__(self, pinned_ip: str):
+        super().__init__(context=ssl.create_default_context())
+        self._pinned_ip = pinned_ip
+
+    def https_open(self, req):
+        return self.do_open(_PinnedHTTPSConnection, req, context=self._context,
+                            pinned_ip=self._pinned_ip)
+
+
 def validate_url(url: str, allow_http: bool = False) -> str:
     """Reject anything that is not a public HTTPS endpoint."""
+    return checked_target(url, allow_http=allow_http)[0]
+
+
+def checked_target(url: str, allow_http: bool = False) -> tuple[str, str]:
+    """Validate ``url`` and return ``(safe_url, ip)``.
+
+    ``ip`` is the address the request must connect to: the literal IP, or the first resolved
+    address once every resolved address passed the public-address check.
+    """
     if not url or len(url) > MAX_URL_LENGTH:
         raise UnsafeURL("unsubscribe URL is empty or too long")
     if any(ord(char) < 0x20 or char == "\x7f" for char in url):
@@ -93,6 +149,7 @@ def validate_url(url: str, allow_http: bool = False) -> str:
     if ip is not None:
         if not ip.is_global:
             raise UnsafeURL("URL points to a non-public IP address")
+        pinned = str(ip)
     else:
         try:
             ascii_host = host.encode("idna").decode("ascii")
@@ -112,8 +169,9 @@ def validate_url(url: str, allow_http: bool = False) -> str:
                 raise UnsafeURL("URL host resolved to an invalid address") from exc
             if not resolved.is_global:
                 raise UnsafeURL("URL host resolves to a non-public address")
+        pinned = str(ipaddress.ip_address(infos[0][4][0]))
     clean = parsed._replace(fragment="")
-    return urllib.parse.urlunsplit(clean)
+    return urllib.parse.urlunsplit(clean), pinned
 
 
 def perform(account: Account, secret: str, chosen: dict, options,
@@ -122,13 +180,13 @@ def perform(account: Account, secret: str, chosen: dict, options,
     if mode in {"one-click", "http"}:
         url = chosen.get("url") or ""
         try:
-            safe_url = validate_url(url, allow_http=bool(options.allow_http))
+            safe_url, pinned_ip = checked_target(url, allow_http=bool(options.allow_http))
         except UnsafeURL as exc:
             return UnsubResult("skipped", mode, url, note=str(exc))
         if dry_run:
             return UnsubResult("skipped", mode, safe_url, note="dry run")
         return http_unsubscribe(safe_url, one_click=(mode == "one-click"),
-                                timeout=int(options.timeout_seconds))
+                                timeout=int(options.timeout_seconds), pinned_ip=pinned_ip)
     if mode == "mailto":
         address = chosen.get("address") or ""
         if not _mailto_allowed(address, chosen.get("sender") or account.email):
@@ -172,7 +230,8 @@ def _base_domain(domain: str) -> str:
     return ".".join(parts[-2:])
 
 
-def http_unsubscribe(url: str, one_click: bool = True, timeout: int = 15) -> UnsubResult:
+def http_unsubscribe(url: str, one_click: bool = True, timeout: int = 15,
+                     pinned_ip: str | None = None) -> UnsubResult:
     data = b"List-Unsubscribe=One-Click" if one_click else None
     headers = {
         "User-Agent": USER_AGENT,
@@ -182,7 +241,10 @@ def http_unsubscribe(url: str, one_click: bool = True, timeout: int = 15) -> Uns
         headers["Content-Type"] = "application/x-www-form-urlencoded"
     request = urllib.request.Request(url, data=data, headers=headers,
                                      method="POST" if data is not None else "GET")
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+    handlers = [urllib.request.ProxyHandler({}), _NoRedirect()]
+    if pinned_ip is not None:
+        handlers += [_PinnedHTTPHandler(pinned_ip), _PinnedHTTPSHandler(pinned_ip)]
+    opener = urllib.request.build_opener(*handlers)
     try:
         with opener.open(request, timeout=timeout) as response:
             code = getattr(response, "status", None) or response.getcode()

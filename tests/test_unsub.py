@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import socket
 import unittest
 import urllib.error
 from unittest.mock import patch
@@ -88,6 +89,24 @@ class UnsubTest(unittest.TestCase):
             }, UnsubscribeOptions())
         self.assertEqual(result.status, "sent")
         mocked.assert_called_once()
+
+    def test_one_click_connects_to_the_checked_address(self):
+        public = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (PUBLIC_IP, 443))]
+        private = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 443))]
+        seen = []
+
+        def fake_connect(address, *args, **kwargs):
+            seen.append(address)
+            raise OSError("stop here")
+
+        account = Account(email="me@example.com")
+        options = UnsubscribeOptions()
+        with patch("unsub.socket.getaddrinfo", side_effect=[public, private]) as resolver,              patch("unsub.socket.create_connection", side_effect=fake_connect):
+            result = perform(account, "", {"mode": "one-click", "url": "https://list.example/u"},
+                             options)
+        self.assertEqual(seen[0][0], PUBLIC_IP)
+        self.assertEqual(resolver.call_count, 1)
+        self.assertEqual(result.status, "failed")
 
     def test_http_unsubscribe_post(self):
         captured = {}
