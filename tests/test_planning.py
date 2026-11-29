@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from dataclasses import replace
 import json
 import unittest
 from pathlib import Path
@@ -8,7 +9,7 @@ from pathlib import Path
 from config import (Account, Config, DEFAULT_TAXONOMY, FolderOptions, Policy,
                     ScanOptions, UnsubscribeOptions)
 from planning import (ARCHIVE, JUNK, build_plan, plan_from_dict,
-                      plan_summary_lines)
+                      plan_summary_lines, subscription_key)
 from store import StoredMessage
 from util import to_iso, utcnow
 
@@ -32,7 +33,7 @@ def config(**policy_kwargs):
 def message(uid, category="newsletter", from_addr=None, subject=None,
             date=OLD, flags=None, list_unsub="", list_unsub_post="",
             protected=False, protected_reason=None, mailbox="INBOX",
-            uidvalidity=1):
+            uidvalidity=1, list_id=""):
     return StoredMessage(
         mailbox=mailbox, uid=uid, uidvalidity=uidvalidity,
         message_id=f"id-{uid}@test",
@@ -42,6 +43,7 @@ def message(uid, category="newsletter", from_addr=None, subject=None,
         protected=protected, protected_reason=protected_reason,
         reasons=["test"], bulk=bool(list_unsub),
         list_unsub=list_unsub, list_unsub_post=list_unsub_post,
+        list_id=list_id,
     )
 
 
@@ -68,6 +70,45 @@ class PlanningTest(unittest.TestCase):
         move_uids = {uid for a in actions if a["type"] == "move"
                      for uid in a["uids"]}
         self.assertEqual(move_uids, {1, 2, 3})
+
+    def test_unique_unsubscribe_tokens_make_one_group(self):
+        msgs = [message(uid, from_addr="news@shop.example",
+                        list_unsub=f"<https://esp.example/u/{uid:08x}>",
+                        list_unsub_post="List-Unsubscribe=One-Click") for uid in range(1, 41)]
+        plan = build_plan(msgs, config())
+        self.assertEqual(len(plan.groups), 1)
+        self.assertEqual(len([a for a in plan.actions if a["type"] == "unsubscribe"]), 1)
+        self.assertEqual(len([a for a in plan.actions if a["type"] == "move"]), 1)
+
+    def test_unsubscribe_target_comes_from_newest_message(self):
+        old = message(1, from_addr="n@shop.example", date=to_iso(utcnow() - dt.timedelta(days=200)),
+                      list_unsub="<https://esp.example/u/old>", list_unsub_post="List-Unsubscribe=One-Click")
+        new = message(2, from_addr="n@shop.example", date=OLD,
+                      list_unsub="<https://esp.example/u/new>", list_unsub_post="List-Unsubscribe=One-Click")
+        plan = build_plan([old, new], config())
+        unsub = next(a for a in plan.actions if a["type"] == "unsubscribe")
+        self.assertEqual(unsub["target"], "https://esp.example/u/new")
+
+    def test_shared_sending_domain_splits_by_list_id(self):
+        a = message(1, from_addr="writer@substack.example", list_id="<alpha.substack.example>")
+        b = message(2, from_addr="writer@substack.example", list_id="<beta.substack.example>")
+        plan = build_plan([a, b], config())
+        self.assertEqual(len(plan.groups), 2)
+
+    def test_list_id_formatting_does_not_split_a_group(self):  # Review Focus 1
+        a = message(1, from_addr="a@news.example", list_id="<news.example.com>")
+        b = message(2, from_addr="b@news.example", list_id='"News" <NEWS.example.com>')
+        self.assertEqual(len(build_plan([a, b], config()).groups), 1)
+
+    def test_group_keys_are_unique(self):
+        msgs = [message(uid, from_addr=f"n{uid % 7}@d{uid % 3}.example") for uid in range(1, 60)]
+        keys = [g.key for g in build_plan(msgs, config()).groups]
+        self.assertEqual(len(keys), len(set(keys)))
+
+    def test_subscription_key_fallbacks(self):
+        self.assertEqual(subscription_key(message(1, from_addr="A@B.example", list_id="<L.x>")), "list:l.x")
+        self.assertEqual(subscription_key(message(1, from_addr="A@B.example")), "from:a@b.example")
+        self.assertEqual(subscription_key(replace(message(1), from_addr="")), "")
 
     def test_plan_includes_message_previews(self):
         messages = [
@@ -113,10 +154,10 @@ class PlanningTest(unittest.TestCase):
 
     def test_recent_starred_and_answered_are_skipped(self):
         messages = [
-            message(1, date=RECENT),
-            message(2, flags=["\\Flagged"]),
-            message(3, flags=["\\Answered"]),
-            message(4),
+            message(1, from_addr="news@example.com", date=RECENT),
+            message(2, from_addr="news@example.com", flags=["\\Flagged"]),
+            message(3, from_addr="news@example.com", flags=["\\Answered"]),
+            message(4, from_addr="news@example.com"),
         ]
         plan = build_plan(messages, config())
         group = next(g for g in plan.groups if g.category == "newsletter")
@@ -132,9 +173,9 @@ class PlanningTest(unittest.TestCase):
         self.assertEqual(plan.stats["actionable"], 0)
 
     def test_group_limit_and_run_limit(self):
-        messages = ([message(uid, from_addr=f"news{uid}@a.example")
+        messages = ([message(uid, from_addr="news@a.example")
                      for uid in range(1, 5)] +
-                    [message(uid, from_addr=f"news{uid}@b.example")
+                    [message(uid, from_addr="news@b.example")
                      for uid in range(5, 9)])
         plan = build_plan(messages, config(max_messages_per_group=3,
                                            max_messages_per_run=5))

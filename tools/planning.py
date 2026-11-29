@@ -22,6 +22,7 @@ class Group:
     key: str
     category: str
     domain: str
+    subscription: str = ""
     senders: list[str] = field(default_factory=list)
     count: int = 0
     actionable: int = 0
@@ -47,6 +48,7 @@ class Group:
             "key": self.key,
             "category": self.category,
             "domain": self.domain,
+            "subscription": self.subscription,
             "senders": self.senders[:12],
             "count": self.count,
             "actionable": self.actionable,
@@ -109,18 +111,18 @@ def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
                only_categories: set[str] | None = None) -> Plan:
     policy = config.policy
     now = utcnow()
-    buckets: dict[tuple[str, str, str], list[StoredMessage]] = defaultdict(list)
+    buckets: dict[tuple[str, str], list[StoredMessage]] = defaultdict(list)
 
     for message in messages:
         category = message.category
         if only_categories and category not in only_categories:
             continue
-        target = _target_key(message, config)
-        buckets[(category, message.from_addr.rsplit("@", 1)[-1].lower(), target)].append(message)
+        buckets[(category, subscription_key(message))].append(message)
 
     groups: list[Group] = []
-    for (category, domain, _target), items in buckets.items():
-        group = _build_group(category, domain, items, config, mode, now)
+    for (category, subscription), items in buckets.items():
+        domain = _sender_domain(items[0])
+        group = _build_group(category, domain, subscription, items, config, mode, now)
         if group:
             groups.append(group)
 
@@ -138,22 +140,39 @@ def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
     return plan
 
 
-def _target_key(message: StoredMessage, config) -> str:
-    chosen = choose_unsubscribe(message.list_unsub, message.list_unsub_post,
-                                config.unsubscribe)
-    if chosen:
-        if chosen.get("mode") == "mailto":
-            return "mailto:" + chosen.get("address", "")
-        return chosen.get("url", "") or "none"
-    return "none"
+def normalize_list_id(value: str) -> str:
+    """The text inside the last <...> if present, else the whole value."""
+    value = value or ""
+    start = value.rfind("<")
+    if start != -1:
+        end = value.find(">", start)
+        if end != -1:
+            value = value[start + 1:end]
+    return value.strip().lower()
 
 
-def _build_group(category: str, domain: str, items: list[StoredMessage],
+def _sender_domain(message: StoredMessage) -> str:
+    return message.from_addr.rsplit("@", 1)[-1].lower() if "@" in message.from_addr else ""
+
+
+def subscription_key(message: StoredMessage) -> str:
+    list_id = normalize_list_id(message.list_id)
+    if list_id:
+        return f"list:{list_id}"
+    address = (message.from_addr or "").strip().lower()
+    if address:
+        return f"from:{address}"
+    domain = _sender_domain(message)
+    return f"domain:{domain}" if domain else ""
+
+
+def _build_group(category: str, domain: str, subscription: str, items: list[StoredMessage],
                  config, mode: str, now) -> Group | None:
     if not items:
         return None
     policy = config.policy
-    group = Group(key="", category=category, domain=domain or "unknown")
+    group = Group(key="", category=category, domain=domain or "unknown",
+                  subscription=subscription)
     group.count = len(items)
     group.size = sum(max(0, item.size or 0) for item in items)
     group.unread = sum(1 for item in items if "\\Seen" not in {f.upper() for f in item.flags})
@@ -179,12 +198,10 @@ def _build_group(category: str, domain: str, items: list[StoredMessage],
     group.samples = seen_subjects
 
     chosen = None
-    headers = Counter()
-    for item in items:
-        if item.list_unsub:
-            headers[(item.list_unsub, item.list_unsub_post)] += 1
-    if headers:
-        header, post = headers.most_common(1)[0][0]
+    with_unsub = [item for item in items if item.list_unsub]
+    if with_unsub:
+        newest = max(with_unsub, key=lambda item: item.date or "")
+        header, post = newest.list_unsub, newest.list_unsub_post
         chosen = choose_unsubscribe(header, post, config.unsubscribe)
         if chosen:
             group.unsub = {key: value for key, value in chosen.items() if key != "raw"}
@@ -282,8 +299,8 @@ def _build_group(category: str, domain: str, items: list[StoredMessage],
         group.recommended = ("unsubscribe + archive" if group.unsub and group.unsub.get("automatic")
                              else "archive")
 
-    fingerprint = f"{category}|{domain}|{'|'.join(group.senders[:3])}"
-    group.key = f"{category}-{domain or 'unknown'}-{hashlib.sha1(fingerprint.encode()).hexdigest()[:6]}"
+    digest = hashlib.sha1(f"{category}|{subscription}".encode()).hexdigest()[:8]
+    group.key = f"{category}-{domain or 'unknown'}-{digest}"
     return group
 
 
@@ -373,7 +390,8 @@ def plan_from_dict(data: dict) -> Plan:
     for raw in data.get("groups", []):
         group = Group(
             key=raw.get("key", ""), category=raw.get("category", "personal"),
-            domain=raw.get("domain", ""), senders=raw.get("senders", []),
+            domain=raw.get("domain", ""), subscription=raw.get("subscription", ""),
+            senders=raw.get("senders", []),
             count=raw.get("count", 0), actionable=raw.get("actionable", 0),
             unread=raw.get("unread", 0), size=raw.get("size", 0),
             oldest=raw.get("oldest"), newest=raw.get("newest"),

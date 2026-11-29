@@ -668,6 +668,7 @@ def _redact_group_data(data: dict) -> dict:
     out = dict(data)
     out["key"] = "***"
     out["domain"] = "***"
+    out["subscription"] = "***"
     out["senders"] = ["***"] if out.get("senders") else []
     out["samples"] = []
     if "messages" in out:
@@ -730,6 +731,7 @@ def _report_group(group, redact: bool, no_subjects: bool) -> dict:
     if redact:
         data["key"] = "***"
         data["domain"] = "***"
+        data["subscription"] = "***"
         data["senders"] = ["***"] if data.get("senders") else []
         data["samples"] = []
         data["reasons"] = ["redacted"]
