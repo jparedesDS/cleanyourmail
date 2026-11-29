@@ -1301,13 +1301,17 @@ def _execute_moves(config: Config, client: MailClient, store: Store, journal: Jo
                             "mapping": {}, "messages": messages, "incomplete": True,
                         })
                         raise
-                    journal.append({
+                    leftovers = client.fetch_flags(batch)
+                    entry = {
                         "run": run, "account": config.account.email, "op": "move",
                         "src": mailbox, "dst": destination, "uids": batch,
                         "mapping": {str(key): value for key, value in mapping.items()},
                         "messages": messages,
-                    })
-                    leftovers = client.fetch_flags(batch)
+                    }
+                    if leftovers:
+                        # Undo must then check the source before moving copies back.
+                        entry["incomplete"] = True
+                    journal.append(entry)
                     if leftovers:
                         message = (f"{mailbox}: {len(leftovers)} messages still in source "
                                    "after move")

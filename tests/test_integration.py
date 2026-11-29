@@ -249,6 +249,28 @@ class IntegrationTest(unittest.TestCase):
                  .messages.values()}
         self.assertEqual(moved, {"age-200@test", "age-100@test"})
 
+    def test_move_that_leaves_the_source_is_journaled_incomplete(self):
+        # Undo keeps its source duplicate check only for incomplete entries.
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)
+        plan_file = next((self.dir / "state").glob("*/plan.json"))
+        self.state.move_keeps_source = True
+        self.addCleanup(setattr, self.state, "move_keeps_source", False)
+        before = len(self.state.box("INBOX").messages)
+        code, out, err = run_cli("apply", str(plan_file), *self.extra_args,
+                                 "--yes", "--action", "move")
+        self.assertIn("still in source", err)
+        journal = next((self.dir / "state").glob("*/journal.jsonl"))
+        moves = [json.loads(line) for line in journal.read_text(encoding="utf-8").splitlines()
+                 if line.strip() and json.loads(line).get("op") == "move"]
+        self.assertTrue(moves)
+        self.assertTrue(all(entry.get("incomplete") for entry in moves))
+        # Undo sees the originals still in the source and does not duplicate them.
+        self.state.move_keeps_source = False
+        code, out, err = run_cli("undo", *self.extra_args, "--yes")
+        self.assertEqual(code, 0, err + out)
+        self.assertEqual(len(self.state.box("INBOX").messages), before)
+
     def test_scan_days_zero_reads_old_mail(self):
         ancient = NOW - dt.timedelta(days=800)
         self.state.add_message("INBOX", raw_message(

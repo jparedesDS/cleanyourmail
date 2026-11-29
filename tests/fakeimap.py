@@ -55,6 +55,8 @@ class FakeIMAPState:
         self.charset_search = True
         # Hierarchy delimiter sent in LIST responses.
         self.delimiter = "/"
+        # A broken server whose MOVE answers OK but leaves the source message.
+        self.move_keeps_source = False
         self.boxes: "OrderedDict[str, FakeBox]" = OrderedDict()
         self.lock = threading.RLock()
         self.command_log: list[str] = []
@@ -397,7 +399,7 @@ class _Handler(socketserver.StreamRequestHandler):
             dest.add(message.clone(new_uid))
             old_uids.append(uid)
             new_uids.append(new_uid)
-            if move:
+            if move and not state.move_keeps_source:
                 del box.messages[uid]
         # COPYUID is a UIDPLUS response code: a server without UIDPLUS sends none.
         code = (f"[COPYUID {dest.uidvalidity} {','.join(map(str, old_uids))} "
