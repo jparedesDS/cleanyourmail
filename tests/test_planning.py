@@ -244,12 +244,29 @@ class PlanningTest(unittest.TestCase):
         self.assertEqual(moved, {2})
         self.assertEqual(plan.stats["stays"].get("no_message_id"), 1)
 
-    def test_message_without_message_id_moves_on_gmail(self):
+    def test_message_without_message_id_moves_only_by_gmail_archive(self):
+        # X-GM-MSGID is journaled only for Gmail archive (a label removal), so only
+        # that move can be undone without a Message-ID.
         bare = replace(message(1), message_id="")
-        plan = build_plan([bare], config(), gmail=True)
+        plan = build_plan([bare], config(), mode="archive", gmail=True)
         moved = {u for a in plan.actions if a["type"] == "move" for u in a["uids"]}
         self.assertEqual(moved, {1})
         self.assertNotIn("no_message_id", plan.stats["stays"])
+
+    def test_message_without_message_id_stays_in_gmail_folders_mode(self):
+        bare = replace(message(1), message_id="")
+        plan = build_plan([bare], config(), mode="folders", gmail=True)
+        self.assertFalse([a for a in plan.actions if a["type"] == "move"])
+        self.assertEqual(plan.stats["stays"].get("no_message_id"), 1)
+
+    def test_gmail_spam_without_message_id_stays(self):
+        bare = replace(message(1, "spam"), message_id="")
+        bare.confidence = 95
+        for mode in ("folders", "archive"):
+            with self.subTest(mode=mode):
+                plan = build_plan([bare], config(), mode=mode, gmail=True)
+                self.assertFalse([a for a in plan.actions if a["type"] == "move"])
+                self.assertEqual(plan.stats["stays"].get("no_message_id"), 1)
 
     def test_gmail_archive_keeps_mail_outside_the_inbox(self):
         msgs = [message(1), message(2, mailbox="Old news")]

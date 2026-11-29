@@ -124,8 +124,9 @@ def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
                senders: int | None = None, gmail: bool = False) -> Plan:
     """Group cached messages and choose actions.
 
-    `gmail` says the scanned server is Gmail (X-GM-EXT-1): there X-GM-MSGID
-    identifies a message, so one without a Message-ID can still be undone.
+    `gmail` says the scanned server is Gmail (X-GM-EXT-1). A Gmail archive (a
+    label removal) journals X-GM-MSGID, so only that move of a message without a
+    Message-ID can be undone; every other move needs the Message-ID.
     """
     policy = config.policy
     now = utcnow()
@@ -352,7 +353,8 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
             # Gmail archive removes the Inbox label, which this message does not have.
             skip["not_in_inbox"] += 1
             continue
-        if not gmail and not (item.message_id or "").strip():
+        gmail_archive = gmail and mode == "archive" and category != "spam"
+        if not gmail_archive and not (item.message_id or "").strip():
             # Undo finds a moved message by Message-ID; without one it could not.
             skip["no_message_id"] += 1
             continue
