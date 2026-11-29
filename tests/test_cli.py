@@ -169,6 +169,31 @@ class CliTest(unittest.TestCase):
         self.assertNotIn("example.com", out)
         self.assertNotIn("https://example.com/u", out)
 
+    def test_redact_keeps_addresses_out_of_every_stream(self):
+        # A1-17: --redact masks the account and senders on stdout and stderr.
+        self.assertEqual(self.cli("scan")[0], 0)
+        self.assertEqual(self.cli("plan")[0], 0)
+        plan_file = next((self.temp / "state").glob("*/plan.json"))
+        os.environ["CYM_PASSWORD"] = "wrong"
+        for extra in (("--json",), ()):
+            with self.subTest(extra=extra):
+                code, out, err = self.cli("apply", str(plan_file), "--yes",
+                                          "--action", "move", "--redact", *extra)
+                self.assertEqual(code, 2, out + err)
+                self.assertTrue(err.strip())
+                self.assertNotIn("me@example.com", out + err)
+                self.assertNotIn("me@", out + err)
+        os.environ["CYM_PASSWORD"] = "secret"
+        runs = [("plan", "--redact"), ("plan", "--redact", "--json"),
+                ("apply", str(plan_file), "--dry-run", "--redact"),
+                ("unsubscribe", str(plan_file), "--redact"),
+                ("report", "--redact"), ("journal", "--redact"), ("unsubs", "--redact")]
+        for args in runs:
+            with self.subTest(args=args):
+                code, out, err = self.cli(*args)
+                for local in ("me@", "news@", "alerts@"):
+                    self.assertNotIn(local, out + err)
+
     def test_report_does_not_include_plan_message_previews(self):
         self.assertEqual(self.cli("scan")[0], 0)
         code, out, err = self.cli("report", "--json")

@@ -49,16 +49,26 @@ def _utf8_console() -> None:
             pass
 
 
+# With --redact every line we print goes through _scrub, so an address inside
+# an error message (for example an IMAP login failure) cannot reach the screen.
+_REDACT_OUTPUT = False
+_ADDRESS_RE = re.compile(r"[^\s<>\"'(),;:@\[\]]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+
+
+def _scrub(text: str) -> str:
+    return _ADDRESS_RE.sub("***", text) if _REDACT_OUTPUT else text
+
+
 def say(text: str = "") -> None:
-    print(text)
+    print(_scrub(text))
 
 
 def warn(text: str) -> None:
-    print(text, file=sys.stderr)
+    print(_scrub(text), file=sys.stderr)
 
 
 def emit_json(payload) -> None:
-    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    print(_scrub(json.dumps(payload, ensure_ascii=False, indent=2)))
 
 
 def table(headers: list[str], rows: list[list], max_width: int = 44) -> str:
@@ -1952,6 +1962,8 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_CONFIG
     parser = build_parser()
     args = parser.parse_args(argv)
+    global _REDACT_OUTPUT
+    _REDACT_OUTPUT = bool(getattr(args, "redact", False))
     try:
         return args.func(args)
     except ConfigError as exc:
