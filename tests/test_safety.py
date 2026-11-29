@@ -236,6 +236,37 @@ class SafetyTest(unittest.TestCase):
                 self.assertFalse(result.protected)
                 self.assertNotEqual(result.category, "transactional")
 
+    def test_bills_and_card_charges_with_an_amount_stay_protected(self):
+        for subject in ("Payment due for March: $120", "Payment due for your account: $80",
+                        "Tu tarjeta Visa cargo de 49,99 €", "Nueva cargo de 20 €",
+                        "Transferencia de 500 € recibida", "Cargo a tu tarjeta de 30 €",
+                        "Pago con tarjeta de 25 € en Mercadona",
+                        "Subscription renewal: $9.99 charged",
+                        "Your subscription will renew on Dec 3 for $9.99"):
+            with self.subTest(subject=subject):
+                result = classify(headers("noreply@svc.example", subject,
+                                          list_unsub="<https://svc.example/u>"))
+                self.assertTrue(result.protected)
+                self.assertNotIn(result.category, {"newsletter", "promotion"})
+
+    def test_appointment_ticket_and_results_ads_are_not_protected(self):
+        for subject in ("Book your appointment at our salon: 20% off",
+                        "Your appointment is waiting: 50% off first visit",
+                        "Reserva tu cita de belleza: 30% dto",
+                        "Reserva tu cita para la ITV con 20% de descuento",
+                        "Pide tu cita del mes: 2x1 gratis", "Billete de tren a Madrid desde 15 €",
+                        "Tu billete de avión desde 19 €", "Check in now and earn 2x points: 20% off",
+                        "Online check-in deals: save 30%",
+                        "Your test results are in: 30% off DNA kits",
+                        "Tax return season: save 20% on TurboTax",
+                        "Payment due? Pay in 3 with 0% interest",
+                        "Corre a cargo de nosotros: 20% off"):
+            with self.subTest(subject=subject):
+                result = classify(headers("noreply@svc.example", subject,
+                                          list_unsub="<https://svc.example/u>"))
+                self.assertFalse(result.protected)
+                self.assertNotEqual(result.category, "transactional")
+
     def test_new_strong_words_protect_direct_and_cue_less_listed_mail(self):
         subjects = ("Transferencia enviada", "Transfer completed", "Cargo de 12,30 en tu cuenta",
                     "You were charged", "Charge pending", "Nuevo movimiento",
