@@ -53,6 +53,8 @@ class FakeIMAPState:
         self.gmail = gmail
         # SEARCH CHARSET UTF-8 support; False answers NO [BADCHARSET].
         self.charset_search = True
+        # Hierarchy delimiter sent in LIST responses.
+        self.delimiter = "/"
         self.boxes: "OrderedDict[str, FakeBox]" = OrderedDict()
         self.lock = threading.RLock()
         self.command_log: list[str] = []
@@ -215,7 +217,7 @@ class _Handler(socketserver.StreamRequestHandler):
         for box in state.boxes.values():
             if pattern == "*" or pattern == "" or _match(pattern, box.name):
                 flags = " ".join(["\\HasNoChildren"] + box.flags)
-                self._write(f'* LIST ({flags}) "/" "{box.name}"')
+                self._write(f'* LIST ({flags}) "{state.delimiter}" "{box.name}"')
         self._write(f"{tag} OK LIST completed")
 
     def _status(self, tag: str, rest: str) -> None:

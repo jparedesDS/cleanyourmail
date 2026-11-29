@@ -243,6 +243,12 @@ class PlanningTest(unittest.TestCase):
         plan = build_plan(msgs, config(), mode="archive")
         self.assertEqual(sum(len(a["uids"]) for a in plan.actions if a["type"] == "move"), 2)
 
+    def test_message_already_in_its_folder_on_a_dot_server_is_not_moved(self):
+        # A1-13: on a "." server the scanned mailbox is CleanYourMail.Newsletters.
+        plan = build_plan([message(1, mailbox="CleanYourMail.Newsletters")], config())
+        self.assertFalse([a for a in plan.actions if a["type"] == "move"])
+        self.assertEqual(plan.stats["stays"].get("already_filed"), 1)
+
     def test_message_already_in_its_folder_is_not_moved(self):
         plan = build_plan([message(1, mailbox="CleanYourMail/Newsletters")], config())
         self.assertFalse([a for a in plan.actions if a["type"] == "move"])

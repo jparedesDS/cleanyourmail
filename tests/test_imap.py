@@ -69,6 +69,44 @@ class ImapTest(unittest.TestCase):
         self.assertIn("CleanYourMail", names)
         self.assertIn("CleanYourMail/Newsletters", names)
 
+    def test_ensure_folder_uses_the_server_delimiter(self):
+        # A1-13: config paths use "/"; a "." server gets a real child folder.
+        self.state.delimiter = "."
+        self.client.folders(refresh=True)
+        name = self.client.ensure_folder("CleanYourMail/Newsletters")
+        self.assertEqual(name, "CleanYourMail.Newsletters")
+        names = {folder.name for folder in self.client.folders(refresh=True)}
+        self.assertIn("CleanYourMail", names)
+        self.assertIn("CleanYourMail.Newsletters", names)
+        self.assertNotIn("CleanYourMail/Newsletters", names)
+        self.assertEqual(self.client.server_name("CleanYourMail/Newsletters"),
+                         "CleanYourMail.Newsletters")
+
+    def test_ensure_folder_refuses_control_characters(self):
+        # A1-12: the raw part would be created, so refuse instead of cleaning it.
+        for name in ("CleanYourMail/X\r\nY", "CleanYourMail/Tab\there", "Bell\x07"):
+            with self.subTest(name=name):
+                with self.assertRaises(MailError):
+                    self.client.ensure_folder(name)
+        self.assertFalse([line for line in self.state.command_log if " CREATE " in line])
+
+    def test_login_failure_hint_depends_on_the_method(self):
+        # A1-14: the app-password hint is for password sign-in, not XOAUTH2.
+        with self.assertRaises(MailError) as raised:
+            MailClient(account(self.server.port), "wrong").connect()
+        self.assertIn("app password", str(raised.exception))
+        oauth = account(self.server.port)
+        oauth.auth = "xoauth2"
+        with self.assertRaises(MailError) as raised:
+            MailClient(oauth, "token").connect()
+        self.assertNotIn("app password", str(raised.exception))
+        self.assertIn("connect", str(raised.exception))
+
+    def test_unused_trash_and_flag_helpers_are_gone(self):
+        # A1-15: 2.0 never moves mail to Trash.
+        for name in ("trash", "junk", "mark_read", "mark_unread"):
+            self.assertFalse(hasattr(MailClient, name), name)
+
     def test_move_with_move_extension(self):
         first = self.add("One")
         self.client.select("INBOX")

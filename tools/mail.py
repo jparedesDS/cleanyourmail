@@ -485,8 +485,8 @@ def cmd_doctor(args) -> int:
         out(f"INBOX ....... {inbox.get('messages', '?')} messages, {inbox.get('unseen', '?')} unread")
         if "UIDPLUS" not in client.capabilities and "MOVE" not in client.capabilities \
                 and "X-GM-EXT-1" not in client.capabilities:
-            warn("Warning: server has neither UIDPLUS nor MOVE; bulk moves will refuse "
-                 "if other messages are already marked deleted.")
+            warn("Warning: server has neither UIDPLUS nor MOVE; moves will be refused, "
+                 "because only a mailbox-wide EXPUNGE would be available.")
         payload["server"] = {
             "capabilities": sorted(client.capabilities),
             "special": special,
@@ -978,8 +978,9 @@ def _resolve_destination(client: MailClient, dest: str, config: Config) -> tuple
     if dest.startswith("__") and dest.endswith("__"):
         raise SafetyError(f"Unknown reserved destination {dest}; refusing.")
     existing = client.folder_names()
-    if dest.lower() in existing:
-        return "folder", existing[dest.lower()]
+    name = client.server_name(dest)
+    if name.lower() in existing:
+        return "folder", existing[name.lower()]
     if not config.folders.create:
         raise SafetyError(f"Folder {dest} does not exist and folders.create is false.")
     return "folder", client.ensure_folder(dest)

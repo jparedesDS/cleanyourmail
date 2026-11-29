@@ -137,6 +137,18 @@ class CliTest(unittest.TestCase):
         self.assertIn("IMAP4REV1", payload["server"]["capabilities"])
         self.assertEqual(payload["server"]["inbox"]["messages"], 2)
 
+    def test_doctor_warns_that_moves_are_refused_without_uidplus_or_move(self):
+        # A1-11: the client refuses every move there, not only some.
+        state = FakeIMAPState(move=False, uidplus=False)
+        server = FakeIMAPServer(state).start()
+        self.addCleanup(server.stop)
+        self.config.write_text(config_text(server.port, str(self.temp / "state")),
+                               encoding="utf-8")
+        code, out, err = self.cli("doctor")
+        self.assertEqual(code, 0, err)
+        self.assertIn("moves will be refused", err)
+        self.assertNotIn("already marked deleted", err)
+
     def test_folders_create(self):
         code, out, err = self.cli("folders", "--create", "--json")
         self.assertEqual(code, 0, err)

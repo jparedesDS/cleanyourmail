@@ -342,7 +342,7 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
             if item.confidence < policy.spam_min_confidence:
                 skip["low_confidence_spam"] += 1
                 continue
-        elif folder and folder != ARCHIVE and item.mailbox.casefold() == folder.casefold():
+        elif folder and folder != ARCHIVE and _same_folder(item.mailbox, folder):
             skip["already_filed"] += 1
             continue
         if gmail and mode == "archive" and category != "spam" \
@@ -426,6 +426,12 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
     digest = hashlib.sha1(f"{category}|{subscription}".encode()).hexdigest()[:8]
     group.key = f"{category}-{domain or 'unknown'}-{digest}"
     return group
+
+
+def _same_folder(mailbox: str, folder: str) -> bool:
+    """Config folders use "/"; a server may use "." as its delimiter instead."""
+    mailbox, folder = mailbox.casefold(), folder.casefold()
+    return mailbox == folder or mailbox == folder.replace("/", ".")
 
 
 def _keep_all(group: Group, code: str, recommended: str) -> None:

@@ -90,9 +90,13 @@ class MailClient:
                 self.connection.login(self.account.email, self.secret)
         except imaplib.IMAP4.error as exc:
             self._logout_quietly()
+            if self.account.auth == "xoauth2":
+                hint = ("The sign-in token was refused; run `python tools/mail.py connect "
+                        "outlook` to sign in again. ")
+            else:
+                hint = "Use an app password, not your normal password. "
             raise MailError(
-                f"IMAP authentication failed for {self.account.email}. "
-                "Use an app password, not your normal password. "
+                f"IMAP authentication failed for {self.account.email}. {hint}"
                 f"Server said: {_clean_error(exc)}"
             ) from exc
         except (OSError, ssl.SSLError) as exc:
@@ -181,11 +185,21 @@ class MailClient:
                 return candidate
         return None
 
+    def server_name(self, path: str) -> str:
+        """A config path joined with "/" written with the server's delimiter."""
+        if self.delimiter and self.delimiter != "/":
+            return path.replace("/", self.delimiter)
+        return path
+
     def ensure_folder(self, name: str) -> str:
         """Create the folder and its parents. Returns the IMAP name to use."""
         name = name.strip("/")
         if not name:
             raise MailError("Empty folder name.")
+        if any(ord(ch) < 32 or ch == "\x7f" for ch in name):
+            raise MailError(f"Invalid folder name {name!r}: control characters")
+        self.folders()  # learn the delimiter before splitting
+        name = self.server_name(name)
         existing = self.folder_names()
         if name.lower() in existing:
             return existing[name.lower()]
@@ -446,28 +460,6 @@ class MailClient:
         if not folder:
             raise SafetyError("This server has no Archive folder; refusing to guess.")
         self.move(uids, folder.name)
-
-    def trash(self, uids: list[int]) -> None:
-        folder = self.special("\\Trash")
-        if not folder:
-            folder = self.resolve_special("\\Trash", ("Trash", "Deleted Items", "Deleted Messages"))
-        if not folder:
-            raise SafetyError("This server has no Trash folder; refusing to delete.")
-        self.move(uids, folder.name)
-
-    def junk(self, uids: list[int]) -> None:
-        folder = self.special("\\Junk")
-        if not folder:
-            folder = self.resolve_special("\\Junk", ("Junk", "Spam", "Bulk Mail", "Junk Email"))
-        if not folder:
-            raise SafetyError("This server has no Junk/Spam folder; refusing to guess.")
-        self.move(uids, folder.name)
-
-    def mark_read(self, uids: list[int]) -> None:
-        self._store_flags(uids, "+FLAGS.SILENT", "(\\Seen)")
-
-    def mark_unread(self, uids: list[int]) -> None:
-        self._store_flags(uids, "-FLAGS.SILENT", "(\\Seen)")
 
     def unmark_deleted(self, uids: list[int]) -> None:
         self._store_flags(uids, "-FLAGS.SILENT", "(\\Deleted)")
