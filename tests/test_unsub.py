@@ -445,6 +445,5 @@ class MailtoRecipientsTest(unittest.TestCase):
         self.assertEqual(_RecordingSMTP.sent, [])
 
 
-
 if __name__ == "__main__":
     unittest.main()

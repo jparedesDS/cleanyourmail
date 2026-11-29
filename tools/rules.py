@@ -3,11 +3,9 @@ from __future__ import annotations
 
 from xml.sax.saxutils import escape, quoteattr
 
-from planning import Plan
+from planning import KEEP_CATEGORIES, Plan
 from util import unique
 
-
-KEPT = {"transactional", "personal"}
 
 
 def _protected_senders(plan: Plan) -> set[str]:
@@ -15,7 +13,7 @@ def _protected_senders(plan: Plan) -> set[str]:
     per address, so it would also catch that protected mail."""
     blocked = {sender.strip().lower() for sender in plan.protected_senders}
     for group in plan.groups:
-        if group.protected or group.category in KEPT:
+        if group.protected or group.category in KEEP_CATEGORIES:
             blocked.update(sender.strip().lower() for sender in group.senders)
     return blocked
 
@@ -24,7 +22,7 @@ def _eligible(plan: Plan, config) -> list:
     blocked = _protected_senders(plan)
     out = []
     for group in plan.groups:
-        if group.protected or group.category in KEPT | {"spam"}:
+        if group.protected or group.category in KEEP_CATEGORIES | {"spam"}:
             continue
         senders = [sender for sender in group.senders[:25]
                    if sender.strip().lower() not in blocked]

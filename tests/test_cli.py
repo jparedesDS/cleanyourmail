@@ -197,6 +197,31 @@ class CliTest(unittest.TestCase):
                 for local in ("me@", "news@", "alerts@"):
                     self.assertNotIn(local, out + err)
 
+    def test_redact_scrubs_idn_and_dotless_domains(self):
+        import mail
+
+        self.addCleanup(setattr, mail, "_REDACT_OUTPUT", False)
+        mail._REDACT_OUTPUT = True
+        for text in ("login failed for me@localhost", "from ana@b\u00fccher.example",
+                     "to j\u00f6rg@m\u00fcnchen", "user@example.com"):
+            with self.subTest(text=text):
+                self.assertNotIn("@", mail._scrub(text))
+        self.assertEqual(mail._scrub("me@host, then"), "***, then")
+
+    def test_rules_redact_to_stdout_says_display_only(self):
+        self.assertEqual(self.cli("scan")[0], 0)
+        self.assertEqual(self.cli("plan")[0], 0)
+        code, out, err = self.cli("rules", "--format", "sieve", "--redact")
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("news@", out)
+        self.assertIn("for display only", out)
+        out_file = self.temp / "rules.sieve"
+        code, out, err = self.cli("rules", "--format", "sieve", "--redact",
+                                  "--out", str(out_file))
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("for display only", out)
+        self.assertIn("news@example.com", out_file.read_text(encoding="utf-8"))
+
     def test_report_does_not_include_plan_message_previews(self):
         self.assertEqual(self.cli("scan")[0], 0)
         code, out, err = self.cli("report", "--json")

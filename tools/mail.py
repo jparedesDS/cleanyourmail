@@ -52,7 +52,8 @@ def _utf8_console() -> None:
 # With --redact every line we print goes through _scrub, so an address inside
 # an error message (for example an IMAP login failure) cannot reach the screen.
 _REDACT_OUTPUT = False
-_ADDRESS_RE = re.compile(r"[^\s<>\"'(),;:@\[\]]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+# Any domain after the @: IDN (non-ASCII) and dotless hosts such as `localhost` too.
+_ADDRESS_RE = re.compile(r"[^\s<>\"'(),;:@\[\]]+@[^\s<>\"'(),;:@\[\]/?#]+")
 
 
 def _scrub(text: str) -> str:
@@ -1820,6 +1821,8 @@ def cmd_rules(args) -> int:
             say(f"Wrote {path}")
     elif not args.json:
         say(content)
+        if args.redact:
+            say("Redacted rules are for display only; write them with --out to get usable rules.")
     if args.json:
         emit_json({
             "format": args.format,
@@ -1985,6 +1988,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--plan", default=None)
     p.add_argument("--format", choices=["gmail", "sieve"], default="gmail")
     p.add_argument("--out", default=None)
+    p.add_argument("--redact", action="store_true",
+                   help="Mask addresses in output (a file written with --out is not masked)")
     p.set_defaults(func=cmd_rules)
 
     return parser
