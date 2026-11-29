@@ -184,13 +184,16 @@ class CliTest(unittest.TestCase):
                 self.assertNotIn("me@example.com", out + err)
                 self.assertNotIn("me@", out + err)
         os.environ["CYM_PASSWORD"] = "secret"
-        runs = [("plan", "--redact"), ("plan", "--redact", "--json"),
-                ("apply", str(plan_file), "--dry-run", "--redact"),
-                ("unsubscribe", str(plan_file), "--redact"),
-                ("report", "--redact"), ("journal", "--redact"), ("unsubs", "--redact")]
-        for args in runs:
+        # unsubscribe without --yes only previews and asks for confirmation (exit 3).
+        runs = [(0, ("plan", "--redact")), (0, ("plan", "--redact", "--json")),
+                (0, ("apply", str(plan_file), "--dry-run", "--redact")),
+                (3, ("unsubscribe", str(plan_file), "--redact")),
+                (0, ("report", "--redact")), (0, ("journal", "--redact")),
+                (0, ("unsubs", "--redact"))]
+        for expected, args in runs:
             with self.subTest(args=args):
                 code, out, err = self.cli(*args)
+                self.assertEqual(code, expected, out + err)
                 for local in ("me@", "news@", "alerts@"):
                     self.assertNotIn(local, out + err)
 
