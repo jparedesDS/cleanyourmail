@@ -110,9 +110,7 @@ newsletter = "Newsletters"
 promotion = "Promotions"
 social = "Social"
 notification = "Notifications"
-transactional = "Receipts"
-cold = "Cold"
-spam = "Spam"
+cold = "Outreach"
 
 # Provider-specific examples:
 #

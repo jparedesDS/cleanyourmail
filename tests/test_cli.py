@@ -9,6 +9,7 @@ from unittest.mock import patch
 from helpers import TempDir, imap_date, raw_message, run_cli
 from fakeimap import FakeIMAPServer, FakeIMAPState
 import oauth_ms
+from config import load_config
 
 NOW = dt.datetime.now(dt.timezone.utc)
 OLD = NOW - dt.timedelta(days=100)
@@ -107,6 +108,21 @@ class CliTest(unittest.TestCase):
         code, out, err = run_cli("validate", "--config", str(path), "--json")
         self.assertEqual(code, 0, err)
         self.assertTrue(json.loads(out)["ok"])
+
+    def test_init_lang_es_loads_and_names_folders(self):
+        path = self.temp / "es.toml"
+        code, out, err = run_cli("init", "--config", str(path), "--email", "me@example.com",
+                                 "--host", "imap.example.com", "--lang", "es")
+        self.assertEqual(code, 0, err)
+        config = load_config(str(path))
+        self.assertEqual(config.folder_for("newsletter"), "CleanYourMail/Boletines")
+
+    def test_init_rejects_ssl_and_starttls_together(self):
+        path = self.temp / "both.toml"
+        with self.assertRaises(SystemExit) as raised:
+            run_cli("init", "--config", str(path), "--ssl", "--starttls")
+        self.assertEqual(raised.exception.code, 2)
+        self.assertFalse(path.exists())
 
     def test_doctor(self):
         code, out, err = self.cli("doctor", "--json")

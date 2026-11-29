@@ -141,6 +141,26 @@ class IntegrationTest(unittest.TestCase):
         self.assertIn('"newsletter"', out)
         self.assertIn('"spam"', out)
 
+    def test_spanish_folder_with_space_move_and_undo(self):
+        self.config.write_text(self.config.read_text(encoding="utf-8")
+                               .replace('social = "Social"', 'social = "Redes sociales"'),
+                               encoding="utf-8")
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)
+        plan_file = next((self.dir / "state").glob("*/plan.json"))
+        code, out, err = run_cli("apply", str(plan_file), *self.extra_args,
+                                 "--yes", "--action", "move")
+        self.assertEqual(code, 0, err + out)
+
+        def subjects(name):
+            return [m.headers for m in self.state.box(name).messages.values()]
+        self.assertTrue(any(b"new connection" in raw
+                            for raw in subjects("CleanYourMail/Redes sociales")))
+        code, out, err = run_cli("undo", *self.extra_args, "--yes")
+        self.assertEqual(code, 0, err + out)
+        self.assertTrue(any(b"new connection" in raw for raw in subjects("INBOX")))
+        self.assertEqual(subjects("CleanYourMail/Redes sociales"), [])
+
     def test_scan_days_zero_reads_old_mail(self):
         ancient = NOW - dt.timedelta(days=800)
         self.state.add_message("INBOX", raw_message(

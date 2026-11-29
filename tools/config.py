@@ -34,6 +34,13 @@ DEFAULT_TAXONOMY = {
     "spam": "Spam",
 }
 
+TAXONOMY_BY_LANG = {
+    "en": {"newsletter": "Newsletters", "promotion": "Promotions", "social": "Social",
+           "notification": "Notifications", "cold": "Outreach"},
+    "es": {"newsletter": "Boletines", "promotion": "Promociones", "social": "Redes sociales",
+           "notification": "Avisos", "cold": "Comerciales"},
+}
+
 # host suffix -> (smtp host, smtp port, smtp ssl, note)
 PROVIDERS = {
     "gmail.com": ("smtp.gmail.com", 587, False,
@@ -597,19 +604,30 @@ def resolve_secret(account: Account, environ: dict | None = None) -> str:
 
 def init_template(email: str = "you@example.com", host: str = "imap.example.com",
                   name: str = "personal", auth: str | None = None,
-                  secret_file: str | None = None) -> str:
+                  secret_file: str | None = None, lang: str = "en",
+                  port: int | None = None, security: str | None = None) -> str:
     domain = email.rsplit("@", 1)[-1].lower() if "@" in email else ""
     auth = auth or ("xoauth2" if is_microsoft(email, host) else "login")
     preset = IMAP_PRESETS.get(domain)
     if preset and host == "imap.example.com":
-        host, port, ssl = preset
+        host, _preset_port, ssl = preset
     elif is_outlook(email) and host == "imap.example.com":
-        host, port, ssl = ("outlook.office365.com", 993, True)
+        host, _preset_port, ssl = ("outlook.office365.com", 993, True)
     else:
-        port, ssl = 993, True
+        _preset_port, ssl = 993, True
+    if security == "ssl":
+        ssl = True
+    elif security == "starttls":
+        ssl = False
+    if port is None and security is not None and not (preset and host == preset[0]):
+        port = 143 if security == "starttls" else 993
+    port = port if port is not None else _preset_port
     note = provider_note(email, host)
     note_line = f"# {note}\n" if note else ""
-    starttls = "true" if domain in {"proton.me", "protonmail.com"} else "false"
+    if security is None:
+        starttls = "true" if domain in {"proton.me", "protonmail.com"} else "false"
+    else:
+        starttls = "true" if security == "starttls" else "false"
     microsoft = is_microsoft(email, host) and auth == "xoauth2"
     if microsoft:
         intro = "# Microsoft sign-in is stored outside this file, never in it."
@@ -632,6 +650,8 @@ def init_template(email: str = "you@example.com", host: str = "imap.example.com"
 # password_file = "~/.secrets/cleanyourmail.txt"
 # password = "never-commit-this"
 """.format(slug=_toml_string('mail/' + slugify(name)))
+    names = TAXONOMY_BY_LANG.get(lang, TAXONOMY_BY_LANG["en"])
+    taxonomy_block = "\n".join(f"{key} = {_toml_string(value)}" for key, value in names.items())
     return f"""# CleanYourMail configuration -- keep this file out of git.
 {intro}
 {note_line}[account]
@@ -677,13 +697,7 @@ root = "CleanYourMail"
 create = true
 
 [taxonomy]
-newsletter = "Newsletters"
-promotion = "Promotions"
-social = "Social"
-notification = "Notifications"
-transactional = "Receipts"
-cold = "Cold"
-spam = "Spam"
+{taxonomy_block}
 """
 
 

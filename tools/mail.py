@@ -178,7 +178,9 @@ def cmd_init(args) -> int:
     auth = args.auth or ("xoauth2" if is_microsoft(args.email, host) else "login")
     microsoft = auth == "xoauth2" and is_microsoft(args.email, host)
     content = init_template(email=args.email, host=host,
-                            name=args.name, auth=auth, secret_file=args.secret_file)
+                            name=args.name, auth=auth, secret_file=args.secret_file,
+                            lang=args.lang, port=args.port,
+                            security="ssl" if args.ssl else "starttls" if args.starttls else None)
     atomic_write_text(path, content)
     if args.json:
         emit_json({"path": str(path), "email": args.email, "auth": auth})
@@ -1823,6 +1825,12 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Store the app password in this file instead of an env var")
     p.add_argument("--path", default=None)
     p.add_argument("--force", action="store_true")
+    p.add_argument("--lang", choices=["en", "es"], default="en",
+                   help="Language of the folder names")
+    p.add_argument("--port", type=int, default=None, help="IMAP port")
+    tls = p.add_mutually_exclusive_group()
+    tls.add_argument("--ssl", action="store_true", help="Implicit TLS")
+    tls.add_argument("--starttls", action="store_true", help="STARTTLS")
     p.set_defaults(func=cmd_init)
 
     p = sub.add_parser("connect", parents=[common],

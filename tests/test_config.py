@@ -53,6 +53,19 @@ class ConfigTest(unittest.TestCase):
             self.assertIsNone(config.folder_for("personal"))
             self.assertIn("me@example.com", config.safe_summary()["account"]["email"])
 
+    def test_spanish_template_folders(self):
+        text = init_template("me@example.com", lang="es")
+        self.assertIn('newsletter = "Boletines"', text)
+        self.assertNotIn("transactional =", text)
+        self.assertNotIn('spam = "Spam"', text)
+
+    def test_template_port_and_starttls(self):
+        text = init_template("me@example.com", host="mail.example.com", port=143,
+                             security="starttls")
+        self.assertIn("imap_port = 143", text)
+        self.assertIn("imap_ssl = false", text)
+        self.assertIn("imap_starttls = true", text)
+
     def test_provider_defaults(self):
         with TempDir() as temp:
             path = write_config(temp, '[account]\nemail = "me@gmail.com"\n')
