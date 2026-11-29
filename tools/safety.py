@@ -82,8 +82,8 @@ BULK_SAFE_SUBJECT = re.compile(
     # Appointments, results, tax and travel notices. Possessive forms protect even with an
     # offer in the subject (ruling: safety over ad cleanup, known limit A3-05).
     r"out for delivery|(?:lab|test) results|your\s+(?:\S+\s+){0,2}results|tax return|"
-    r"check[- ]in now|check[- ]in for your flight|train tickets?|"
-    r"(?<!\bbook )(?<!\breserve )(?<!\bschedule )your appointment)\b|"
+    r"check[- ]in now|check[- ]in for your flight|train tickets?|your\s+(?:\S+\s+){0,2}tickets?|"
+    r"(?<!\bbook )(?<!\breserve )(?<!\bschedule )your\s+(?:\S+\s+){0,2}appointment)\b|"
     # "Sin cargo", "a cargo de", "hazte cargo de": no-charge and idiom ads, not a card charge.
     r"\b(?:(?<!\bsin )(?<!\ba )(?<!\bhazte )(?<!\bhacerse )(?<!\bse hace )(?<!\bhacerte )"
     r"cargo (?:de|en|por)|cargo a (?:tu|su) (?:tarjeta|cuenta)|"
@@ -96,7 +96,7 @@ BULK_SAFE_SUBJECT = re.compile(
     r"resultados de (?:tu |tus |sus )?(?:anal[ií]tica|an[aá]lisis|pruebas|laboratorio)|"
     r"(?:tus|sus) resultados|declaraci[oó]n de (?:la )?renta|declaraci[oó]n presentada|"
     r"billete de (?:tren|avi[oó]n|autob[uú]s)|(?:tu|su) billete|tarjeta de embarque|"
-    r"(?<!\breserva )(?<!\breservar )(?<!\bpide )(?<!\bpedir )(?<!\bagenda )(?:tu|su) cita)\b|"
+    r"(?<!\breserva )(?<!\breservar )(?<!\bpide )(?<!\bpedir )(?<!\bagenda )(?:tu|su)\s+(?:\S+\s+)?cita)\b|"
     r"\b(?:contrase[nñ]a|factura|facturaci[oó]n|recibo|extracto|reembolso|n[oó]mina|"
     r"pasaporte|visado|embarque|receta|juzgado|inmigraci[oó]n|"
     r"pedido\s+(?:\S+\s+){0,5}(?:enviado|entregado|confirmado|en camino)|"

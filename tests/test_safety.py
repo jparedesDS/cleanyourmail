@@ -268,7 +268,13 @@ class SafetyTest(unittest.TestCase):
                         "Tu cita en el centro de salud: copago 10 €",
                         "Tus resultados de laboratorio están listos: app gratis",
                         "Resultados de tu analítica — 15% en tu próxima visita",
-                        "Your train ticket from 10:45 — free seat change"):
+                        "Your train ticket from 10:45 — free seat change",
+                        "Your upcoming appointment on Monday — free parking",
+                        "Your next appointment: Dec 12 at 10:30 — free parking",
+                        "Your hospital appointment letter — free parking",
+                        "Tu próxima cita: martes 10:00 — parking gratis",
+                        "Recordatorio de tu próxima cita: 10% en farmacia",
+                        "Your flight ticket — free seat selection"):
             with self.subTest(subject=subject):
                 result = classify(headers("noreply@svc.example", subject,
                                           list_unsub="<https://svc.example/u>"))
@@ -281,7 +287,8 @@ class SafetyTest(unittest.TestCase):
                      "Billete de tren a Madrid desde 15 €", "Tu billete de avión desde 19 €",
                      "Check in now and earn 2x points: 20% off",
                      "Your test results are in: 30% off DNA kits",
-                     "Tax return season: save 20% on TurboTax")
+                     "Tax return season: save 20% on TurboTax",
+                     "Tu próxima cita en la peluquería: -20%")
 
     def test_ads_with_possessive_appointment_wording_stay_protected(self):
         for subject in self.ADS_KEPT_SAFE:
@@ -295,7 +302,11 @@ class SafetyTest(unittest.TestCase):
                         "Reserva tu cita para la ITV con 20% de descuento",
                         "Pide tu cita del mes: 2x1 gratis", "Online check-in deals: save 30%",
                         "Payment due? Pay in 3 with 0% interest",
-                        "Corre a cargo de nosotros: 20% off"):
+                        "Corre a cargo de nosotros: 20% off",
+                        "Agenda tu cita de belleza: 30% dto",
+                        "Schedule your appointment today: 20% off",
+                        "Book your next appointment: 20% off",
+                        "Reserva tu próxima cita: 30% dto"):
             with self.subTest(subject=subject):
                 result = classify(headers("noreply@svc.example", subject,
                                           list_unsub="<https://svc.example/u>"))
