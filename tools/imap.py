@@ -372,9 +372,10 @@ class MailClient:
         uidset = ",".join(str(uid) for uid in uids)
         if "MOVE" in self.capabilities:
             try:
+                _clear_copyuid(connection)
                 typ, data = connection.uid("MOVE", uidset, encoded)
                 if typ == "OK":
-                    return _copyuid_map(connection)
+                    return _copyuid_map(connection, data, uids)
             except imaplib.IMAP4.error:
                 pass
 
@@ -388,12 +389,13 @@ class MailClient:
                 "delete another client's message. Use a client that supports UIDPLUS/MOVE, "
                 "or move the messages manually.")
         try:
+            _clear_copyuid(connection)
             typ, data = connection.uid("COPY", uidset, encoded)
         except imaplib.IMAP4.error as exc:
             raise MailError(f"COPY to {destination} failed: {_clean_error(exc)}") from exc
         if typ != "OK":
             raise MailError(f"COPY to {destination} failed: {_clean_error(data)}")
-        mapping = _copyuid_map(connection)
+        mapping = _copyuid_map(connection, data, uids)
         try:
             self._mark_deleted(uids)
             self._expunge_only(uids)
@@ -579,21 +581,58 @@ def _parse_list_line(text: str) -> Folder | None:
     return Folder(name=imap_utf7_decode(name), flags=flags, delimiter=delimiter)
 
 
-def _copyuid_map(connection: imaplib.IMAP4) -> dict[int, int]:
+def _clear_copyuid(connection: imaplib.IMAP4) -> None:
+    """Drop a COPYUID left by an earlier command so it cannot be read as ours.
+
+    imaplib clears untagged OK/NO/BAD before each command, but not the
+    response-code keys such as COPYUID.
+    """
+    responses = getattr(connection, "untagged_responses", None)
+    if isinstance(responses, dict):
+        responses.pop("COPYUID", None)
+
+
+def _copyuid_map(connection: imaplib.IMAP4, data=None,
+                 uids: list[int] | None = None) -> dict[int, int]:
+    """Read the COPYUID mapping of the last COPY or MOVE.
+
+    RFC 4315 returns COPYUID in the tagged OK of COPY; imaplib stores that
+    response code under the key ``COPYUID`` as ``<uidvalidity> <src> <dst>``.
+    RFC 6851 sends it in an untagged OK for MOVE, which imaplib also keeps as
+    ``[COPYUID ...] text`` under ``OK``. Read the tagged data first, then both
+    untagged forms.
+    """
     candidates: list[str] = []
-    for key, values in getattr(connection, "untagged_responses", {}).items():
+
+    def add(value, prefix: str = "") -> None:
+        if isinstance(value, bytes):
+            value = value.decode("utf-8", "replace")
+        if isinstance(value, str):
+            candidates.append(prefix + value)
+
+    for value in data or []:
+        add(value)
+    responses = getattr(connection, "untagged_responses", {}) or {}
+    for value in responses.get("COPYUID") or []:
+        add(value, "COPYUID ")
+    for key, values in responses.items():
+        if key == "COPYUID":
+            continue
         for value in values or []:
-            if isinstance(value, bytes):
-                candidates.append(value.decode("utf-8", "replace"))
+            add(value)
     regex = re.compile(r"\[?COPYUID\s+\d+\s+([\d,:]+)\s+([\d,:]+)\]?", re.I)
+    requested = set(uids) if uids is not None else None
     for text in candidates:
         match = regex.search(text)
         if not match:
             continue
         old = _expand_uid_set(match.group(1))
         new = _expand_uid_set(match.group(2))
-        if len(old) == len(new):
-            return dict(zip(old, new))
+        if len(old) != len(new):
+            continue
+        if requested is not None and not set(old) <= requested:
+            continue
+        return dict(zip(old, new))
     return {}
 
 

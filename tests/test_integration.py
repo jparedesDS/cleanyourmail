@@ -363,6 +363,32 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual(code, 0, err + out)
         self.assertEqual(len(self.state.box("INBOX").messages), before)
 
+    def test_copy_fallback_journals_copyuid_and_undoes(self):
+        # UIDPLUS without MOVE: COPYUID arrives in the tagged OK of COPY.
+        self.state.move = False
+        self.addCleanup(setattr, self.state, "move", True)
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)
+        plan_file = next((self.dir / "state").glob("*/plan.json"))
+        before = len(self.state.box("INBOX").messages)
+        code, out, err = run_cli("apply", str(plan_file), *self.extra_args,
+                                 "--yes", "--action", "move")
+        self.assertEqual(code, 0, err + out)
+        self.assertLess(len(self.state.box("INBOX").messages), before)
+        journal = next((self.dir / "state").glob("*/journal.jsonl"))
+        moves = [json.loads(line) for line in journal.read_text(encoding="utf-8").splitlines()
+                 if line.strip() and json.loads(line).get("op") == "move"]
+        self.assertTrue(moves)
+        for entry in moves:
+            self.assertEqual(sorted(int(uid) for uid in entry["mapping"]),
+                             sorted(entry["uids"]), entry)
+            dest = self.state.box(entry["dst"])
+            for new_uid in entry["mapping"].values():
+                self.assertIn(int(new_uid), dest.messages)
+        code, out, err = run_cli("undo", *self.extra_args, "--yes")
+        self.assertEqual(code, 0, err + out)
+        self.assertEqual(len(self.state.box("INBOX").messages), before)
+
     def test_apply_limit_never_splits_a_sender(self):
         box = self.state.box("INBOX")
         box.messages.clear()

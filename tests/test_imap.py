@@ -91,7 +91,6 @@ class ImapTest(unittest.TestCase):
         untagged_ok = connection.untagged_responses.get("OK") or []
         self.assertFalse([item for item in untagged_ok if b"COPYUID" in item])
 
-    @unittest.expectedFailure  # MailClient reads COPYUID only from untagged OK lines.
     def test_move_fallback_without_move(self):
         self.state.move = False
         first = self.add("One")
@@ -101,6 +100,16 @@ class ImapTest(unittest.TestCase):
         self.assertEqual(mapping[first.uid], 1)
         self.assertEqual(self.state.box("INBOX").messages, {})
         self.assertEqual(len(self.state.box("Archive").messages), 1)
+
+    def test_copy_fallback_does_not_reuse_an_old_copyuid(self):
+        # imaplib keeps the COPYUID response code across commands; a later COPY
+        # without one must not return the earlier mapping.
+        self.state.move = False
+        first = self.add("One")
+        self.client.capabilities.discard("MOVE")
+        self.client.select("INBOX")
+        self.assertEqual(self.client.move([first.uid], "Archive"), {first.uid: 1})
+        self.assertEqual(self.client.move([first.uid + 50], "Archive"), {})
 
     def test_move_refuses_mailbox_wide_expunge_with_other_deleted(self):
         self.state.uidplus = False
