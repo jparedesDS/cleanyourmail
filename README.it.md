@@ -74,8 +74,8 @@ annullarlo.
 - **Archivia in modo reversibile.** Sposta in cartelle/etichette o Junk; l’archivio Gmail rimuove
   l’etichetta Inbox. Ogni spostamento è registrato con COPYUID e Message-ID, e `undo` lo ripristina.
   Due avvertenze: il provider svuota Junk secondo i propri tempi, quindi l’undo dello spam funziona
-  solo fino ad allora; e fuori da Gmail un messaggio senza Message-ID resta dov’è e non viene mai
-  spostato.
+  solo fino ad allora; e un messaggio senza Message-ID non viene mai spostato, tranne con
+  l’archivio Gmail, dove `X-GM-MSGID` lo identifica.
 - **Si disiscrive in sicurezza.** POST one-click RFC 8058, `mailto:` o link manuale. Nessun link dal
   corpo, nessun redirect, nessun cookie, nessuna destinazione locale/privata.
 - **Esporta regole** per filtri Gmail e Sieve, così le nuove email vengono archiviate automaticamente
@@ -166,7 +166,7 @@ fallimenti parziali escono con codice **1**.
 |---|---|
 | **Nessuna eliminazione permanente** | Gli spostamenti copiano prima e usano solo `UID EXPUNGE`. Nessun expunge globale; Trash non viene mai usata né svuotata. Senza UIDPLUS/MOVE lo spostamento viene rifiutato. |
 | **Posta protetta** | Banche, codici di sicurezza, fatture, viaggi, salute, governo, legale, personale, preferiti, risposti e recenti non vengono mai spostati né disiscritti automaticamente. |
-| **Spostamenti reversibili** | Un journal JSONL append-only registra COPYUID e Message-ID. L’archivio Gmail registra `X-GM-MSGID`. `undo` verifica il messaggio prima del ripristino. |
+| **Spostamenti reversibili** | Un journal JSONL append-only registra COPYUID e Message-ID. L’archivio Gmail registra `X-GM-MSGID`. `undo` verifica il messaggio prima del ripristino. Il provider svuota Junk secondo i propri tempi; l’undo dello spam funziona solo fino ad allora. Un messaggio senza Message-ID non viene mai spostato, tranne con l’archivio Gmail, dove `X-GM-MSGID` lo identifica. |
 | **Disiscrizione sicura** | Solo intestazioni `List-Unsubscribe`, POST RFC 8058, nessun redirect/cookie/proxy, limite 32 KB, solo HTTPS pubblico, destinazioni private/locali rifiutate. |
 | **Resistente al prompt injection** | Intestazioni e oggetti sono dati. Le istruzioni nelle email non vengono mai seguite; i link manuali li apri tu. |
 | **Segreti fuori dal repository** | Le password per app vanno in `password_env` o in un `password_file` privato; `secret` non le mostra mai. Microsoft salva solo un refresh token, mai la password dell’account. I file di stato usano permessi privati dove l’OS lo consente. |

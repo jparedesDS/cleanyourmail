@@ -75,8 +75,8 @@ rückgängig machen kannst.
 - **Sortiert umkehrbar.** Verschiebt in Ordner/Labels oder Junk; Gmail-Archiv entfernt das
   Inbox-Label. Jede Verschiebung wird mit COPYUID und Message-ID protokolliert, `undo` stellt sie
   wieder her. Zwei Einschränkungen: Dein Anbieter leert Junk nach eigenem Zeitplan, daher
-  funktioniert `undo` für Spam nur bis dahin; und außerhalb von Gmail bleibt eine Nachricht ohne
-  Message-ID liegen und wird nie verschoben.
+  funktioniert `undo` für Spam nur bis dahin; und eine Nachricht ohne Message-ID wird nie
+  verschoben, außer beim Gmail-Archiv, wo `X-GM-MSGID` sie erkennt.
 - **Meldet sicher ab.** RFC-8058-One-Click-POST, `mailto:` oder manueller Link. Keine Links aus dem
   Nachrichtentext, keine Redirects, keine Cookies, keine lokalen/privaten Ziele.
 - **Exportiert Regeln** für Gmail-Filter und Sieve, damit neue Mails nach deiner Prüfung automatisch
@@ -169,7 +169,7 @@ Code **2**. Teilfehler enden mit Code **1**.
 |---|---|
 | **Keine dauerhafte Löschung** | Verschiebungen kopieren zuerst und nutzen nur `UID EXPUNGE`. Kein globales Expunge; Trash wird nie benutzt oder geleert. Ohne UIDPLUS/MOVE wird die Verschiebung verweigert. |
 | **Geschützte Mail** | Banken, Sicherheitscodes, Rechnungen, Reisen, Gesundheit, Behörden, Recht, Privates, Markiertes, Beantwortetes und Neues werden nie automatisch verschoben oder abgemeldet. |
-| **Umkehrbare Verschiebungen** | Ein append-only JSONL-Journal speichert COPYUID und Message-ID. Gmail-Archiv speichert `X-GM-MSGID`. `undo` prüft die Nachricht vor der Wiederherstellung. |
+| **Umkehrbare Verschiebungen** | Ein append-only JSONL-Journal speichert COPYUID und Message-ID. Gmail-Archiv speichert `X-GM-MSGID`. `undo` prüft die Nachricht vor der Wiederherstellung. Dein Anbieter leert Junk nach eigenem Zeitplan; `undo` für Spam funktioniert nur bis dahin. Eine Nachricht ohne Message-ID wird nie verschoben, außer beim Gmail-Archiv, wo `X-GM-MSGID` sie erkennt. |
 | **Sichere Abmeldung** | Nur `List-Unsubscribe`-Header, RFC-8058-POST, keine Redirects/Cookies/Proxys, 32-KB-Limit, nur öffentliches HTTPS, private/lokale Ziele abgelehnt. |
 | **Prompt-Injection-resistent** | Header und Betreffs sind Daten. Anweisungen in E-Mails werden nie befolgt; manuelle Links öffnest du selbst. |
 | **Secrets bleiben draußen** | App-Passwörter gehen an `password_env` oder eine private `password_file`; `secret` zeigt sie nie an. Microsoft speichert nur ein Refresh-Token, nie das Kontopasswort. State-Dateien nutzen private Rechte, wenn das OS es erlaubt. |

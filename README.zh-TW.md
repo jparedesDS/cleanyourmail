@@ -66,7 +66,8 @@
   `plan` 期間不會改變任何東西。
 - **可逆歸檔。** 移動到資料夾/標籤或 Junk；Gmail 封存會移除 Inbox 標籤。每次移動都用
   COPYUID 和 Message-ID 記錄，`undo` 可還原。兩點注意：Junk 由服務商依自己的時程清空，
-  所以垃圾郵件的 undo 只在那之前有效；在 Gmail 之外，沒有 Message-ID 的郵件會留在原處，永不移動。
+  所以垃圾郵件的 undo 只在那之前有效；沒有 Message-ID 的郵件永不移動，Gmail 封存除外
+  （由 `X-GM-MSGID` 識別）。
 - **安全退訂。** RFC 8058 一鍵 POST、`mailto:` 或手動連結。不使用本文連結、重新導向、Cookie 或
   本機/私有目標。
 - **匯出規則**：Gmail 篩選器和 Sieve。你審閱後，新郵件可以自動歸檔。
@@ -154,7 +155,7 @@ python tools/mail.py undo --run <run> --yes
 |---|---|
 | **不永久刪除** | 移動先複製，只使用 `UID EXPUNGE`。不做全信箱 EXPUNGE，絕不使用或清空 Trash。伺服器不支援 UIDPLUS/MOVE 時拒絕移動。 |
 | **保護郵件** | 銀行、安全驗證碼、發票、旅行、醫療、政府、法律、個人、星號、已回覆和近期郵件絕不會被自動移動或退訂。 |
-| **可逆移動** | 附加式 JSONL 日誌記錄 COPYUID 和 Message-ID。Gmail 封存記錄 `X-GM-MSGID`。`undo` 在還原前驗證郵件。 |
+| **可逆移動** | 附加式 JSONL 日誌記錄 COPYUID 和 Message-ID。Gmail 封存記錄 `X-GM-MSGID`。`undo` 在還原前驗證郵件。 Junk 由服務商依自己的時程清空，垃圾郵件的 undo 只在那之前有效。沒有 Message-ID 的郵件永不移動，Gmail 封存除外（由 `X-GM-MSGID` 識別）。 |
 | **安全退訂** | 僅使用 `List-Unsubscribe` 標頭，RFC 8058 POST，無重新導向/Cookie/代理，32 KB 上限，僅公開 HTTPS，拒絕私有/本機目標。 |
 | **抵禦提示注入** | 郵件標頭和主旨都是資料。郵件裡的指令永遠不會被執行；手動連結由你自己開啟。 |
 | **密鑰不進入儲存庫** | 應用程式密碼會存入 `password_env` 或私有的 `password_file`；`secret` 絕不顯示它們。Microsoft 只儲存 refresh token，絕不儲存帳號密碼。作業系統支援時，狀態檔案使用私有權限。 |

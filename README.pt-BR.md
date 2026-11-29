@@ -74,7 +74,8 @@ desfazer.
 - **Arquiva de forma reversível.** Move para pastas/marcadores ou Junk; arquivar no Gmail remove
   o marcador Inbox. Cada movimento é registrado com COPYUID e Message-ID, e `undo` restaura.
   Duas ressalvas: seu provedor esvazia o Junk no próprio cronograma, então o undo de spam só
-  funciona até lá; e fora do Gmail, uma mensagem sem Message-ID fica onde está e nunca é movida.
+  funciona até lá; e uma mensagem sem Message-ID nunca é movida, exceto ao arquivar no Gmail, onde
+  `X-GM-MSGID` a identifica.
 - **Descadastra com segurança.** POST one-click RFC 8058, `mailto:` ou link manual. Sem links do
   corpo, sem redirecionamentos, sem cookies, sem destinos locais/privados.
 - **Exporta regras** para filtros do Gmail e Sieve, para que novos e-mails sejam arquivados
@@ -165,7 +166,7 @@ saem com código **1**.
 |---|---|
 | **Sem exclusão permanente** | Os movimentos copiam primeiro e usam apenas `UID EXPUNGE`. Sem expunge geral; a Trash nunca é usada nem esvaziada. Se o servidor não tiver UIDPLUS/MOVE, o movimento é recusado. |
 | **E-mail protegido** | Bancos, códigos de segurança, faturas, viagens, saúde, governo, jurídico, pessoal, favoritos, respondidos e recentes nunca são movidos nem descadastrados automaticamente. |
-| **Movimentos reversíveis** | Um journal JSONL append-only registra COPYUID e Message-ID. Arquivar no Gmail registra `X-GM-MSGID`. `undo` verifica a mensagem antes de restaurar. |
+| **Movimentos reversíveis** | Um journal JSONL append-only registra COPYUID e Message-ID. Arquivar no Gmail registra `X-GM-MSGID`. `undo` verifica a mensagem antes de restaurar. Seu provedor esvazia o Junk no próprio cronograma; o undo de spam só funciona até lá. Uma mensagem sem Message-ID nunca é movida, exceto ao arquivar no Gmail, onde `X-GM-MSGID` a identifica. |
 | **Descadastro seguro** | Apenas cabeçalhos `List-Unsubscribe`, POST RFC 8058, sem redirecionamentos/cookies/proxies, limite de 32 KB, apenas HTTPS público, destinos privados/locais recusados. |
 | **Resistente a prompt injection** | Cabeçalhos e assuntos são dados. Instruções dentro de e-mails nunca são seguidas; links manuais são para você abrir. |
 | **Segredos fora do repositório** | As senhas de app vão para `password_env` ou para um `password_file` privado; `secret` nunca as exibe. A Microsoft guarda apenas um refresh token, nunca a senha da conta. Arquivos de estado usam permissões privadas quando o sistema permite. |
