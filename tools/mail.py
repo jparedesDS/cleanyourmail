@@ -1572,7 +1572,13 @@ def _undo_move(client: MailClient, entry: dict) -> tuple[int, int]:
             message_id = wanted_ids.get(uid, "")
             if not message_id:
                 continue
-            for found in client.find_by_message_id(dst, message_id):
+            try:
+                matches = client.find_by_message_id(dst, message_id)
+            except MailError as exc:
+                warn(f"Cannot find a message in {dst} by its Message-ID; "
+                     f"left in place: {exc}")
+                continue
+            for found in matches:
                 candidates[found] = message_id
     if not candidates:
         return 0, len(uids)
@@ -1592,7 +1598,14 @@ def _undo_move(client: MailClient, entry: dict) -> tuple[int, int]:
     already_present = 0
     for uid in verified:
         expected = candidates[uid]
-        in_source = client.find_by_message_id(src, expected)
+        try:
+            in_source = client.find_by_message_id(src, expected)
+        except MailError as exc:
+            # Without the source check a partial move could be duplicated;
+            # refuse this message and report it instead of guessing.
+            warn(f"Cannot check {src} for a message by its Message-ID; "
+                 f"left in {dst}: {exc}")
+            continue
         if in_source:
             # A partial move can leave the source original in place while the
             # destination copy exists. Do not move the copy back and create a
@@ -1635,7 +1648,11 @@ def _resolve_archive_uids(client: MailClient, entry: dict,
                     continue
             message_id = item.get("message_id") or ""
             if message_id:
-                matches = client.find_by_message_id(all_mail, message_id)
+                try:
+                    matches = client.find_by_message_id(all_mail, message_id)
+                except MailError as exc:
+                    warn(f"Cannot find a message in {all_mail} by its Message-ID: {exc}")
+                    continue
                 if matches:
                     found.update(matches)
                     covered.add(source_uid)

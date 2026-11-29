@@ -111,6 +111,25 @@ class ImapTest(unittest.TestCase):
         self.assertEqual(self.client.move([first.uid], "Archive"), {first.uid: 1})
         self.assertEqual(self.client.move([first.uid + 50], "Archive"), {})
 
+    def test_find_by_non_ascii_message_id(self):
+        message = self.state.add_message(
+            "INBOX", raw_message("news@example.com", "Café", NOW,
+                                 message_id="café-1"), imap_date(NOW))
+        self.add("Other")
+        self.assertEqual(self.client.find_by_message_id("INBOX", "café-1@test"),
+                         [message.uid])
+        self.assertIn("CHARSET UTF-8", " ".join(self.state.command_log))
+
+    def test_find_by_non_ascii_message_id_refused_by_server(self):
+        self.state.charset_search = False
+        self.state.add_message(
+            "INBOX", raw_message("news@example.com", "Café", NOW,
+                                 message_id="café-1"), imap_date(NOW))
+        with self.assertRaises(MailError):
+            self.client.find_by_message_id("INBOX", "café-1@test")
+        # The connection is still usable afterwards.
+        self.assertEqual(self.client.find_by_message_id("INBOX", "nope@test"), [])
+
     def test_move_refuses_mailbox_wide_expunge_with_other_deleted(self):
         self.state.uidplus = False
         self.state.move = False

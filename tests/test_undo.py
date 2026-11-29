@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import contextlib
+import io
 import unittest
 
+from imap import MailError
 from mail import _resolve_archive_uids, _undo_move
 
 
@@ -13,6 +16,7 @@ class FakeClient:
         self.ids = {}
         self.by_message_id = {}
         self.by_gm = {}
+        self.search_errors = set()
 
     def select(self, mailbox, readonly=False):
         self.selected.append((mailbox, readonly))
@@ -22,6 +26,8 @@ class FakeClient:
         return {uid: self.ids.get(uid, "") for uid in uids}
 
     def find_by_message_id(self, mailbox, message_id):
+        if (mailbox, message_id) in self.search_errors:
+            raise MailError("SEARCH by Message-ID failed: [BADCHARSET]")
         return list(self.by_message_id.get((mailbox, message_id), []))
 
     def find_by_gm_msgid(self, message_id):
@@ -82,6 +88,49 @@ class UndoTest(unittest.TestCase):
         }
         self.assertEqual(_undo_move(client, entry), (1, 0))
         self.assertEqual(client.moves, [([10], "INBOX")])
+
+    def test_undo_move_refuses_when_source_check_cannot_search(self):
+        # The source check cannot run, so the copy is not moved back blindly;
+        # the other message of the batch is still restored.
+        client = FakeClient()
+        client.ids.update({10: "café@test", 11: "plain@test"})
+        client.search_errors.add(("INBOX", "café@test"))
+        entry = {
+            "src": "INBOX", "dst": "Archive", "uids": [1, 2],
+            "mapping": {"1": 10, "2": 11},
+            "messages": [{"uid": 1, "message_id": "café@test"},
+                         {"uid": 2, "message_id": "plain@test"}],
+        }
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(_undo_move(client, entry), (1, 1))
+        self.assertIn("Message-ID", err.getvalue())
+        self.assertEqual(client.moves, [([11], "INBOX")])
+
+    def test_undo_move_reports_unsearchable_destination(self):
+        client = FakeClient()
+        client.by_message_id[("Archive", "plain@test")] = [11]
+        client.ids[11] = "plain@test"
+        client.search_errors.add(("Archive", "café@test"))
+        entry = {
+            "src": "INBOX", "dst": "Archive", "uids": [1, 2], "mapping": {},
+            "messages": [{"uid": 1, "message_id": "café@test"},
+                         {"uid": 2, "message_id": "plain@test"}],
+        }
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(_undo_move(client, entry), (1, 1))
+        self.assertIn("Message-ID", err.getvalue())
+        self.assertEqual(client.moves, [([11], "INBOX")])
+
+    def test_resolve_archive_uids_reports_unsearchable_message_id(self):
+        client = FakeClient()
+        client.search_errors.add(("All Mail", "café@test"))
+        entry = {"msgids": {}, "messages": [{"uid": 1, "message_id": "café@test"}]}
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(_resolve_archive_uids(client, entry, "All Mail"), ([], 1))
+        self.assertIn("Message-ID", err.getvalue())
 
     def test_resolve_archive_uids_with_gm_msgid(self):
         client = FakeClient()

@@ -51,6 +51,8 @@ class FakeIMAPState:
         self.move = move
         self.uidplus = uidplus
         self.gmail = gmail
+        # SEARCH CHARSET UTF-8 support; False answers NO [BADCHARSET].
+        self.charset_search = True
         self.boxes: "OrderedDict[str, FakeBox]" = OrderedDict()
         self.lock = threading.RLock()
         self.command_log: list[str] = []
@@ -119,6 +121,7 @@ class _Handler(socketserver.StreamRequestHandler):
             text = line.decode("utf-8", "replace").rstrip("\r\n")
             if not text:
                 continue
+            text = self._read_literals(text)
             state.command_log.append(text)
             parts = text.split(" ", 2)
             if len(parts) < 2:
@@ -190,6 +193,18 @@ class _Handler(socketserver.StreamRequestHandler):
             self._write(f"{tag} BAD unsupported command {command}")
         return True
 
+    def _read_literals(self, text: str) -> str:
+        """Read synchronizing literals ({n} at line end) and splice each in quoted."""
+        while True:
+            match = re.search(r"\{(\d+)\}$", text)
+            if not match:
+                return text
+            self._write("+ go ahead")
+            data = self.rfile.read(int(match.group(1))).decode("utf-8", "replace")
+            quoted = '"' + data.replace("\\", "\\\\").replace('"', '\\"') + '"'
+            more = self.rfile.readline().decode("utf-8", "replace").rstrip("\r\n")
+            text = text[:match.start()] + quoted + more
+
     def _write(self, text: str) -> None:
         self.wfile.write(text.encode("utf-8") + b"\r\n")
 
@@ -250,6 +265,13 @@ class _Handler(socketserver.StreamRequestHandler):
             elif token == "SINCE":
                 value = criteria[index + 1] if index + 1 < len(criteria) else ""
                 selected = [item for item in selected if _date_key(item.internaldate) >= _date_key(value)]
+                index += 1
+            elif token == "CHARSET":
+                charset = criteria[index + 1].upper() if index + 1 < len(criteria) else ""
+                if charset not in {"US-ASCII", "UTF-8"} or (
+                        charset == "UTF-8" and not self.server.state.charset_search):
+                    self._write(f"{tag} NO [BADCHARSET (US-ASCII)] charset not supported")
+                    return
                 index += 1
             elif token == "HEADER":
                 field = criteria[index + 1] if index + 1 < len(criteria) else ""

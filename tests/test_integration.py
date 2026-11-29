@@ -389,6 +389,43 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual(code, 0, err + out)
         self.assertEqual(len(self.state.box("INBOX").messages), before)
 
+    def test_undo_restores_non_ascii_message_id(self):
+        # A sender-controlled Message-ID with non-ASCII characters must not
+        # crash undo with a traceback.
+        for box in self.state.boxes.values():
+            box.messages.clear()
+        self.state.add_message("INBOX", raw_message(
+            "news@list.example", "Weekly digest", OLD,
+            {"List-Unsubscribe": "<https://list.example/u>"},
+            message_id="café-1"), imap_date(OLD))
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)
+        code, out, err = run_cli("apply", *self.extra_args, "--yes", "--action", "move")
+        self.assertEqual(code, 0, err + out)
+        self.assertEqual(self.state.box("INBOX").messages, {})
+        code, out, err = run_cli("undo", *self.extra_args, "--yes")
+        self.assertEqual(code, 0, err + out)
+        self.assertEqual(len(self.state.box("INBOX").messages), 1)
+
+    def test_undo_reports_non_ascii_message_id_the_server_cannot_search(self):
+        for box in self.state.boxes.values():
+            box.messages.clear()
+        self.state.add_message("INBOX", raw_message(
+            "news@list.example", "Weekly digest", OLD,
+            {"List-Unsubscribe": "<https://list.example/u>"},
+            message_id="café-1"), imap_date(OLD))
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)
+        code, out, err = run_cli("apply", *self.extra_args, "--yes", "--action", "move")
+        self.assertEqual(code, 0, err + out)
+        self.state.charset_search = False
+        self.addCleanup(setattr, self.state, "charset_search", True)
+        code, out, err = run_cli("undo", *self.extra_args, "--yes")
+        self.assertEqual(code, 1, err + out)
+        self.assertIn("1 missing", out)
+        self.assertIn("Message-ID", err)
+        self.assertEqual(self.state.box("INBOX").messages, {})
+
     def test_apply_limit_never_splits_a_sender(self):
         box = self.state.box("INBOX")
         box.messages.clear()

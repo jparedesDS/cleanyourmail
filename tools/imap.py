@@ -492,11 +492,32 @@ class MailClient:
     def find_by_message_id(self, mailbox: str, message_id: str) -> list[int]:
         if not message_id:
             return []
+        value = f"<{message_id.strip('<>')}>"
+        literal = None
+        if not value.isascii():
+            # A sender-controlled Message-ID can hold non-ASCII text. imaplib
+            # sends arguments as ASCII, so send it as a UTF-8 literal with
+            # CHARSET UTF-8. A server that refuses the charset answers NO.
+            try:
+                literal = value.encode("utf-8")
+            except UnicodeEncodeError as exc:
+                raise MailError("SEARCH by Message-ID failed: the Message-ID "
+                                "cannot be encoded as UTF-8") from exc
+            if b"\r" in literal or b"\n" in literal:
+                raise MailError("SEARCH by Message-ID failed: line break in the Message-ID")
         self.select(mailbox, readonly=True)
         connection = self._require()
         try:
-            typ, data = connection.uid("SEARCH", "HEADER", "Message-ID",
-                                       imap_quote(f"<{message_id.strip('<>')}>"))
+            if literal is None:
+                typ, data = connection.uid("SEARCH", "HEADER", "Message-ID",
+                                           imap_quote(value))
+            else:
+                connection.literal = literal
+                try:
+                    typ, data = connection.uid("SEARCH", "CHARSET", "UTF-8",
+                                               "HEADER", "Message-ID")
+                finally:
+                    connection.literal = None
         except imaplib.IMAP4.error as exc:
             raise MailError(f"SEARCH by Message-ID failed: {_clean_error(exc)}") from exc
         if typ != "OK":
