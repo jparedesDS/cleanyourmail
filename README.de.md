@@ -179,7 +179,7 @@ Vollständiges Bedrohungsmodell: [docs/SAFETY.md](docs/SAFETY.md).
 | Anbieter | Authentifizierung | Hinweise |
 |---|---|---|
 | Gmail / Google Workspace | App-Passwort (2FA nötig) | IMAP aktivieren. Labels; Archiv; Junk; All Mail. |
-| Outlook.com / Microsoft 365 | Microsoft-Anmeldung (`connect outlook`) | Speichert ein Refresh-Token und erneuert es automatisch. Microsoft 365 erfordert die Zustimmung des Tenant-Administrators; Private Outlook.com-Konten melden sich an, aber die IMAP-Server von Microsoft lehnen die Sitzung ab (`User is authenticated but not connected`, seit Oktober 2026 gemeldet); CleanYourMail 2.0 stellt sie auf Microsoft Graph um. Der Tenant kann SMTP AUTH deaktivieren. |
+| Outlook.com / Microsoft 365 | Microsoft-Anmeldung (`connect outlook`) | Private Outlook.com-Konten melden sich an, aber die IMAP-Server von Microsoft lehnen die Sitzung ab (`User is authenticated but not connected`, seit Oktober 2026 gemeldet); die Bereinigung funktioniert dafür derzeit nicht. CleanYourMail 2.0 (in Arbeit) stellt sie auf Microsoft Graph um. Microsoft-365-Geschäftskonten können funktionieren, wenn der Tenant IMAP erlaubt und ein Administrator zustimmt; die Anmeldung speichert ein Refresh-Token und erneuert es automatisch. Der Tenant kann SMTP AUTH deaktivieren. |
 | Yahoo | App-Passwort | Account Security → Generate app password. |
 | iCloud | App-spezifisches Passwort | Apple 2FA nötig. |
 | Fastmail | App-Passwort | Begrenztes IMAP/SMTP-Passwort; Sieve-Export. |

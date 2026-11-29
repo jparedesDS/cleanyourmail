@@ -20,11 +20,11 @@ Verification and IMAP enabled.
 
 ## Does it work with Outlook or Microsoft 365?
 
-Yes. Basic authentication is disabled, so run `python tools/mail.py connect outlook`. The CLI opens
-a Microsoft sign-in page with a short code, stores only a refresh token on your machine, and renews
-the access token automatically. Microsoft 365 work/school accounts may need administrator
-consent. Personal Outlook.com/Hotmail/Live accounts sign in successfully, but Microsoft's IMAP
-servers then refuse the session with `User is authenticated but not connected` (measured 2026-11-29;
+Microsoft 365 work/school: possibly, if the tenant allows IMAP and an administrator grants consent.
+Personal Outlook.com/Hotmail/Live: not right now. Basic authentication is disabled, so the CLI uses
+`python tools/mail.py connect outlook`: it opens a Microsoft sign-in page with a short code, stores
+only a refresh token on your machine, and renews the access token automatically. Personal accounts
+sign in successfully, but Microsoft's IMAP servers then refuse the session with `User is authenticated but not connected` (measured 2026-11-29;
 Microsoft Q&A reports it since October 2026 and calls it server-side; no confirmed IMAP fix).
 CleanYourMail 2.0 (in progress) moves personal Microsoft accounts to Microsoft Graph. Some tenants
 disable SMTP AUTH, so a `mailto:` unsubscribe may need to be done manually. See

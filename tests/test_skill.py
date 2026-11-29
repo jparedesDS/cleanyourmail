@@ -40,6 +40,19 @@ class SkillTest(unittest.TestCase):
             with self.subTest(path=relative):
                 self.assertNotIn("verified publisher", text)
                 self.assertNotIn("editor verificado", text)
+                for phrase in (
+                    "éditeur vérifié", "verifizierten publisher", "verifizierter herausgeber",
+                    "editore verificato", "publisher verificado", "verified-publisher",
+                    "publisher-verified", "確認済みの発行元", "已验证的发布者", "已驗證的發行者",
+                    "확인된 게시자",
+                ):
+                    self.assertNotIn(phrase, text)
+
+    def test_faq_outlook_answer_is_not_a_plain_yes(self):
+        text = (ROOT / "docs/FAQ.md").read_text(encoding="utf-8")
+        heading = "## Does it work with Outlook or Microsoft 365?"
+        answer = text.split(heading, 1)[1].strip()
+        self.assertFalse(answer.lower().startswith("yes"))
 
     def test_required_files_exist(self):
         for relative in DOCS:

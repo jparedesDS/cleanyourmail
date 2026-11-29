@@ -165,7 +165,7 @@ python tools/mail.py undo --run <run> --yes
 | 服務商 | 驗證 | 說明 |
 |---|---|---|
 | Gmail / Google Workspace | 應用程式密碼（需 2FA） | 啟用 IMAP。標籤、封存、Junk、All Mail。 |
-| Outlook.com / Microsoft 365 | Microsoft 登入（`connect outlook`） | 儲存 refresh token 並自動更新。Microsoft 365 需要租用戶管理員同意；Outlook.com 個人帳戶可以登入，但 Microsoft 的 IMAP 伺服器會拒絕工作階段（`User is authenticated but not connected`，自 2026 年 10 月起有回報）；CleanYourMail 2.0 將改用 Microsoft Graph。租用戶可能停用 SMTP AUTH。 |
+| Outlook.com / Microsoft 365 | Microsoft 登入（`connect outlook`） | Outlook.com 個人帳戶可以登入，但 Microsoft 的 IMAP 伺服器會拒絕工作階段（`User is authenticated but not connected`，自 2026 年 10 月起有回報），因此目前無法清理；CleanYourMail 2.0（開發中）將改用 Microsoft Graph。Microsoft 365 工作帳戶在租用戶允許 IMAP 且管理員同意時可能可用；登入會儲存 refresh token 並自動更新。租用戶可能停用 SMTP AUTH。 |
 | Yahoo | 應用程式密碼 | Account Security → Generate app password。 |
 | iCloud | App 專用密碼 | 需要 Apple 2FA。 |
 | Fastmail | 應用程式密碼 | 有範圍的 IMAP/SMTP 密碼；Sieve 匯出。 |

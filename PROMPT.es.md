@@ -1,10 +1,12 @@
 # El prompt
 
 Pega esto en Claude Code, Codex, Cursor, Gemini CLI, OpenCode o cualquier agente con acceso a shell.
-Funciona con Gmail, Outlook/Microsoft 365, Yahoo, iCloud, Fastmail, Proton Bridge y
-servidores IMAP propios que admitan UIDPLUS o MOVE y las carpetas que necesite tu plan.
+Funciona con Gmail, Yahoo, iCloud, Fastmail, Proton Bridge, cuentas de trabajo de Microsoft 365
+(si el tenant permite IMAP y un administrador da su consentimiento) y servidores IMAP propios que admitan UIDPLUS o MOVE y las carpetas que necesite tu plan.
 **No** funciona si IMAP está desactivado, si la cuenta es de una empresa que bloquea IMAP,
-o si el proveedor exige un login interactivo que el agente no puede completar.
+o si el proveedor exige un login interactivo que el agente no puede completar. Las cuentas personales de Outlook.com/Hotmail no
+funcionan hoy: los servidores IMAP de Microsoft rechazan la sesión (CleanYourMail 2.0, en desarrollo,
+las pasa a Microsoft Graph).
 
 Antes de empezar, instala Python 3.11+ y crea una contraseña de aplicación (o, para Outlook, usa el
 inicio de sesión integrado de Microsoft; para Proton, la contraseña de Bridge). Guárdala en local con

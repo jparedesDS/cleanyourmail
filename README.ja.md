@@ -172,7 +172,7 @@ python tools/mail.py undo --run <run> --yes
 | プロバイダー | 認証 | メモ |
 |---|---|---|
 | Gmail / Google Workspace | アプリパスワード（2FA 必須） | IMAP を有効化。ラベル、アーカイブ、Junk、All Mail。 |
-| Outlook.com / Microsoft 365 | Microsoft サインイン（`connect outlook`） | refresh token を保存し、自動で更新します。Microsoft 365 はテナント管理者の同意が必要で、Outlook.com の個人アカウントはサインインできますが、Microsoft の IMAP サーバーがセッションを拒否します（`User is authenticated but not connected`、2026年10月から報告）。CleanYourMail 2.0 では Microsoft Graph に移行します。テナントが SMTP AUTH を無効化する場合があります。 |
+| Outlook.com / Microsoft 365 | Microsoft サインイン（`connect outlook`） | Outlook.com の個人アカウントはサインインできますが、Microsoft の IMAP サーバーがセッションを拒否するため（`User is authenticated but not connected`、2026年10月から報告）、現在はクリーンアップできません。CleanYourMail 2.0（開発中）では Microsoft Graph に移行します。Microsoft 365 の職場アカウントは、テナントが IMAP を許可し管理者が同意すれば動作する場合があります。サインインは refresh token を保存し、自動で更新します。テナントが SMTP AUTH を無効化する場合があります。 |
 | Yahoo | アプリパスワード | Account Security → Generate app password。 |
 | iCloud | アプリ専用パスワード | Apple の 2FA が必要。 |
 | Fastmail | アプリパスワード | スコープ付き IMAP/SMTP パスワード。Sieve エクスポート。 |

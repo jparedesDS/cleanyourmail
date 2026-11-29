@@ -179,7 +179,7 @@ Modèle de menace complet : [docs/SAFETY.md](docs/SAFETY.md).
 | Fournisseur | Authentification | Notes |
 |---|---|---|
 | Gmail / Google Workspace | App Password (2FA requise) | Activez IMAP. Libellés ; archive ; Junk ; All Mail. |
-| Outlook.com / Microsoft 365 | Connexion Microsoft (`connect outlook`) | Stocke un refresh token et le renouvelle automatiquement. Microsoft 365 exige le consentement de l’administrateur du tenant ; les comptes Outlook.com personnels se connectent, mais les serveurs IMAP de Microsoft refusent la session (`User is authenticated but not connected`, signalé depuis octobre 2026) ; CleanYourMail 2.0 les fait passer à Microsoft Graph. Le tenant peut désactiver SMTP AUTH. |
+| Outlook.com / Microsoft 365 | Connexion Microsoft (`connect outlook`) | Les comptes Outlook.com personnels se connectent, mais les serveurs IMAP de Microsoft refusent la session (`User is authenticated but not connected`, signalé depuis octobre 2026) : le nettoyage ne fonctionne donc pas pour eux aujourd’hui ; CleanYourMail 2.0 (en cours) les fait passer à Microsoft Graph. Les comptes professionnels Microsoft 365 peuvent fonctionner si le tenant autorise IMAP et qu’un administrateur donne son consentement ; la connexion stocke un refresh token et le renouvelle automatiquement. Le tenant peut désactiver SMTP AUTH. |
 | Yahoo | Mot de passe d’application | Account Security → Generate app password. |
 | iCloud | Mot de passe spécifique | Apple exige la 2FA. |
 | Fastmail | Mot de passe d’application | Mot de passe IMAP/SMTP limité ; export Sieve. |

@@ -1,10 +1,11 @@
 # The prompt
 
 Paste this into Claude Code, Codex, Cursor, Gemini CLI, OpenCode or any coding agent with shell
-access. It works with Gmail, Outlook/Microsoft 365, Yahoo, iCloud, Fastmail, Proton Bridge and custom
-IMAP servers that support UIDPLUS or MOVE and the folders your plan needs. It does **not** work if
+access. It works with Gmail, Yahoo, iCloud, Fastmail, Proton Bridge, Microsoft 365 work accounts (if the
+tenant allows IMAP and an administrator consents) and custom IMAP servers that support UIDPLUS or MOVE and the folders your plan needs. It does **not** work if
 IMAP is disabled, the account is managed by a tenant that blocks IMAP, or the provider requires an
-interactive login the agent cannot complete.
+interactive login the agent cannot complete. Personal Outlook.com/Hotmail accounts do not work today:
+Microsoft's IMAP servers refuse the session (CleanYourMail 2.0, in progress, moves them to Microsoft Graph).
 
 Before you start, install Python 3.11+ and create an app password (or, for Outlook, use the built-in
 Microsoft sign-in; for Proton, the Bridge password). Save it locally with

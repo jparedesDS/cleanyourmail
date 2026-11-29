@@ -164,7 +164,7 @@ python tools/mail.py undo --run <run> --yes
 | 服务商 | 认证 | 说明 |
 |---|---|---|
 | Gmail / Google Workspace | 应用专用密码（需 2FA） | 启用 IMAP。标签、归档、Junk、All Mail。 |
-| Outlook.com / Microsoft 365 | Microsoft 登录（`connect outlook`） | 保存 refresh token 并自动续期。Microsoft 365 需要租户管理员同意；Outlook.com 个人账户可以登录，但 Microsoft 的 IMAP 服务器会拒绝会话（`User is authenticated but not connected`，自 2026 年 10 月起有报告）；CleanYourMail 2.0 将其改用 Microsoft Graph。租户可能禁用 SMTP AUTH。 |
+| Outlook.com / Microsoft 365 | Microsoft 登录（`connect outlook`） | Outlook.com 个人账户可以登录，但 Microsoft 的 IMAP 服务器会拒绝会话（`User is authenticated but not connected`，自 2026 年 10 月起有报告），因此目前无法清理；CleanYourMail 2.0（开发中）将其改用 Microsoft Graph。Microsoft 365 工作账户在租户允许 IMAP 且管理员同意时可能可用；登录会保存 refresh token 并自动续期。租户可能禁用 SMTP AUTH。 |
 | Yahoo | 应用密码 | Account Security → Generate app password。 |
 | iCloud | App 专用密码 | 需要 Apple 2FA。 |
 | Fastmail | 应用密码 | 有范围的 IMAP/SMTP 密码；Sieve 导出。 |
