@@ -219,6 +219,20 @@ class PlanningTest(unittest.TestCase):
         self.assertFalse([a for a in plan.actions if a["type"] == "move"])
         self.assertEqual(plan.stats["stays"].get("no_sender"), 1)
 
+    def test_message_without_message_id_stays_outside_gmail(self):
+        bare = replace(message(1), message_id="")
+        plan = build_plan([bare, message(2)], config())
+        moved = {u for a in plan.actions if a["type"] == "move" for u in a["uids"]}
+        self.assertEqual(moved, {2})
+        self.assertEqual(plan.stats["stays"].get("no_message_id"), 1)
+
+    def test_message_without_message_id_moves_on_gmail(self):
+        bare = replace(message(1), message_id="")
+        plan = build_plan([bare], config(), gmail=True)
+        moved = {u for a in plan.actions if a["type"] == "move" for u in a["uids"]}
+        self.assertEqual(moved, {1})
+        self.assertNotIn("no_message_id", plan.stats["stays"])
+
     def test_message_already_in_its_folder_is_not_moved(self):
         plan = build_plan([message(1, mailbox="CleanYourMail/Newsletters")], config())
         self.assertFalse([a for a in plan.actions if a["type"] == "move"])

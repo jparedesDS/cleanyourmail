@@ -129,6 +129,10 @@ and Message-IDs. On undo:
 - Gmail archive entries: the CLI searches All Mail by `X-GM-MSGID`, or by Message-ID if the stable ID
   is missing, and re-adds `\Inbox`.
 
+Outside Gmail, the planner never moves a message that has no Message-ID: without COPYUID, undo could
+not find it again. The plan keeps it and says why (`no_message_id`). On Gmail, `X-GM-MSGID`
+identifies it, so it is filed as usual.
+
 If a message was deleted, moved again, or its Message-ID changed, the undo reports it and leaves the
 journal intact. Restore manually in the mail client using the journal. Do not empty Trash.
 

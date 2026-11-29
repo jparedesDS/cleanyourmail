@@ -548,6 +548,8 @@ python tools/mail.py undo --yes
 - Moves are restored by COPYUID mapping when available, otherwise by Message-ID search. The CLI
   verifies the Message-ID before moving a message back, so a reused UID cannot restore the wrong
   message. Non-ASCII Message-IDs are searched with `CHARSET UTF-8`, or the restore is refused.
+- Outside Gmail, a message without a Message-ID is never moved (the plan keeps it as
+  `no_message_id`): its move could not be safely undone. Gmail identifies it by `X-GM-MSGID`.
 - Spam undo works only while the provider has not emptied Junk.
 - Gmail archive is undone by finding `X-GM-MSGID` in All Mail (Message-ID fallback) and re-adding the
   `\Inbox` label.

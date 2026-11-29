@@ -10,6 +10,7 @@ _TEXT = {
     "kept_by_category": "kept because personal and transactional mail is never moved",
     "unknown_date": "kept because their date could not be read",
     "no_sender": "kept because they have no sender to group them by",
+    "no_message_id": "kept because they have no Message-ID, so a move could not be safely undone",
     "low_confidence_spam": "kept because we are not sure they are spam",
     "already_junk": "already in your Junk folder",
     "already_filed": "already in the folder they would be filed to",

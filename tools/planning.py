@@ -121,7 +121,12 @@ class Plan:
 
 def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
                only_categories: set[str] | None = None,
-               senders: int | None = None) -> Plan:
+               senders: int | None = None, gmail: bool = False) -> Plan:
+    """Group cached messages and choose actions.
+
+    `gmail` says the scanned server is Gmail (X-GM-EXT-1): there X-GM-MSGID
+    identifies a message, so one without a Message-ID can still be undone.
+    """
     policy = config.policy
     now = utcnow()
     buckets: dict[tuple[str, str], list[StoredMessage]] = defaultdict(list)
@@ -142,7 +147,7 @@ def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
     for (category, subscription), items in buckets.items():
         counts = Counter(_sender_domain(item) for item in items)
         domain = min(counts, key=lambda d: (-counts[d], d))
-        group = _build_group(category, domain, subscription, items, config, mode, now)
+        group = _build_group(category, domain, subscription, items, config, mode, now, gmail)
         if group:
             groups.append(group)
             if group.protected:  # also its senders without protected mail of their own
@@ -255,7 +260,7 @@ def subscription_key(message: StoredMessage) -> str:
 
 
 def _build_group(category: str, domain: str, subscription: str, items: list[StoredMessage],
-                 config, mode: str, now) -> Group | None:
+                 config, mode: str, now, gmail: bool = False) -> Group | None:
     if not items:
         return None
     policy = config.policy
@@ -339,6 +344,10 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
                 continue
         elif folder and folder != ARCHIVE and item.mailbox.casefold() == folder.casefold():
             skip["already_filed"] += 1
+            continue
+        if not gmail and not (item.message_id or "").strip():
+            # Undo finds a moved message by Message-ID; without one it could not.
+            skip["no_message_id"] += 1
             continue
         age = days_between(from_iso(item.date), now)
         if age is None:

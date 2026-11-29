@@ -559,6 +559,8 @@ def cmd_scan(args) -> int:
     client, _secret = _connect(config)
     results = {}
     try:
+        # The planner keeps mail without a Message-ID except on Gmail (X-GM-MSGID).
+        store.set_meta("gmail", "1" if "X-GM-EXT-1" in client.capabilities else "0")
         for mailbox in mailboxes:
             client.select(mailbox, readonly=True)
             uidvalidity = client.uidvalidity()
@@ -802,11 +804,12 @@ def cmd_report(args) -> int:
     store = open_store(config)
     try:
         messages = store.messages()
+        gmail = store.get_meta("gmail") == "1"
     finally:
         store.close()
     if not messages:
         raise ConfigError("The cache is empty. Run `python tools/mail.py scan` first.")
-    plan = build_plan(messages, config, mode="folders")
+    plan = build_plan(messages, config, mode="folders", gmail=gmail)
     data = _report_payload(config, messages, plan, redact=args.redact,
                            no_subjects=args.no_subjects)
     if args.json:
@@ -890,6 +893,7 @@ def cmd_plan(args) -> int:
     store = open_store(config)
     try:
         messages = store.messages()
+        gmail = store.get_meta("gmail") == "1"
     finally:
         store.close()
     if not messages:
@@ -899,7 +903,8 @@ def cmd_plan(args) -> int:
     if unknown:
         raise ConfigError(f"Unknown category: {', '.join(sorted(unknown))}")
     plan = build_plan(messages, config, mode=args.mode,
-                      only_categories=categories or None, senders=args.senders)
+                      only_categories=categories or None, senders=args.senders,
+                      gmail=gmail)
     path = _plan_path(config, args.save)
     atomic_write_json(path, plan.to_dict())
     ensure_private_file(path)

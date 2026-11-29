@@ -168,6 +168,19 @@ class IntegrationTest(unittest.TestCase):
         self.assertTrue(any(b"new connection" in raw for raw in subjects("INBOX")))
         self.assertEqual(subjects("CleanYourMail/Redes sociales"), [])
 
+    def test_message_without_message_id_is_kept_outside_gmail(self):
+        self.state.add_message("INBOX", raw_message(
+            "noid@example.com", "Weekly digest without id", OLD, {
+                "List-Unsubscribe": "<https://example.com/u/noid>",
+            }, include_message_id=False), imap_date(OLD))
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        code, out, err = run_cli("plan", *self.extra_args, "--json")
+        self.assertEqual(code, 0, err)
+        plan = json.loads(out)["plan"]
+        self.assertEqual(plan["stats"]["stays"].get("no_message_id"), 1)
+        group = next(g for g in plan["groups"] if "noid@example.com" in g["senders"])
+        self.assertEqual(group["actionable"], 0)
+
     def test_scan_days_zero_reads_old_mail(self):
         ancient = NOW - dt.timedelta(days=800)
         self.state.add_message("INBOX", raw_message(
