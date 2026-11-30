@@ -271,6 +271,40 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual(code, 0, err + out)
         self.assertEqual(len(self.state.box("INBOX").messages), before)
 
+    def test_move_is_journaled_when_the_leftover_check_fails(self):
+        # A successful move must never be left without a journal entry.
+        import imap
+
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)
+        before = len(self.state.box("INBOX").messages)
+        original_move, original_flags = imap.MailClient.move, imap.MailClient.fetch_flags
+        moved = {"done": False}
+
+        def move(client, *args, **kwargs):
+            result = original_move(client, *args, **kwargs)
+            moved["done"] = True
+            return result
+
+        def fetch_flags(client, uids):
+            if moved["done"]:
+                raise imap.MailError("FETCH FLAGS failed: connection dropped")
+            return original_flags(client, uids)
+
+        with mock.patch.object(imap.MailClient, "move", move), \
+                mock.patch.object(imap.MailClient, "fetch_flags", fetch_flags):
+            code, out, err = run_cli("apply", *self.extra_args, "--yes", "--action", "move")
+        self.assertNotEqual(code, 0, out + err)
+        self.assertLess(len(self.state.box("INBOX").messages), before)
+        journal = next((self.dir / "state").glob("*/journal.jsonl"))
+        moves = [json.loads(line) for line in journal.read_text(encoding="utf-8").splitlines()
+                 if line.strip() and json.loads(line).get("op") == "move"]
+        self.assertEqual(len(moves), 1)
+        self.assertTrue(moves[0].get("incomplete"))
+        code, out, err = run_cli("undo", *self.extra_args, "--yes")
+        self.assertEqual(code, 0, err + out)
+        self.assertEqual(len(self.state.box("INBOX").messages), before)
+
     def test_scan_days_zero_reads_old_mail(self):
         ancient = NOW - dt.timedelta(days=800)
         self.state.add_message("INBOX", raw_message(
