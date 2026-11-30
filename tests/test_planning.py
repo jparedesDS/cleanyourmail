@@ -76,6 +76,18 @@ class PlanningTest(unittest.TestCase):
         moved = {u for a in plan.actions if a["type"] == "move" for u in a["uids"]}
         self.assertEqual(moved, {3})
 
+    def test_mail_kept_by_the_persons_protected_list_has_its_own_code(self):
+        mine = message(1, "newsletter", from_addr="news@bank.example", protected=True,
+                       protected_reason="domain bank.example is on your protected list")
+        boss = message(2, "newsletter", from_addr="boss@corp.example", protected=True,
+                       protected_reason="sender boss@corp.example is on your protected list")
+        bill = message(3, "newsletter", from_addr="bills@power.example", protected=True,
+                       protected_reason="subject looks transactional ('bill')")
+        plan = build_plan([mine, boss, bill], config(protect_domains=["bank.example"],
+                                                     protect_addresses=["boss@corp.example"]))
+        self.assertEqual(plan.stats["stays"].get("protected_sender"), 2)
+        self.assertEqual(plan.stats["stays"].get("protected"), 1)
+
     def test_too_recent_bulk_still_reported(self):
         one_day = to_iso(utcnow() - dt.timedelta(days=1))
         ad = message(1, "promotion", date=one_day, list_unsub="<https://shop.example/u>")

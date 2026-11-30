@@ -6,6 +6,7 @@ _TEXT = {
     "starred": "kept because they are starred",
     "answered": "kept because you already replied to them",
     "protected": "kept because they look important (orders, security, banking, personal)",
+    "protected_sender": "kept because you protected this sender",
     "important_in_group": "kept because another message from the same sender looks important",
     "kept_by_category": "kept because personal and transactional mail is never moved",
     "unknown_date": "kept because their date could not be read",

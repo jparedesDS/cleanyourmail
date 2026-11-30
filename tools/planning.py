@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from mailparse import choose_unsubscribe
 from reasons import KEPT_CODES
-from safety import FREEMAIL_DOMAIN, REPLY_PREFIX, flags_protected
+from safety import FREEMAIL_DOMAIN, REPLY_PREFIX, flags_protected, sender_protected
 from store import StoredMessage
 from util import days_between, from_iso, human_bytes, to_iso, truncate, utcnow
 
@@ -344,7 +344,9 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
         folder = config.folder_for(category)
     for item in items:
         if item.protected:
-            skip["protected"] += 1
+            mine = sender_protected(item.from_addr, policy.protect_domains,
+                                    policy.protect_addresses)
+            skip["protected_sender" if mine else "protected"] += 1
             continue
         if group.protected:
             skip["important_in_group"] += 1

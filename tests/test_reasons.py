@@ -16,6 +16,8 @@ class ReasonsTest(unittest.TestCase):
     def test_deferred_and_protected_sender_text(self):
         self.assertEqual(explain("deferred", 3), "3 kept for a later batch: only the largest "
                          "senders were chosen this time")
+        self.assertEqual(explain("protected_sender", 1),
+                         "1 kept because you protected this sender")
 
     def test_unknown_code_raises(self):
         with self.assertRaises(KeyError):

@@ -293,11 +293,13 @@ class CliTest(unittest.TestCase):
         self.assertEqual(self.cli("scan")[0], 0)
         code, out, err = self.cli("report")
         self.assertEqual(code, 0, err)
-        self.assertIn("1 kept because they look important", out)
+        # The bank sender is on protect_domains in this config (G8: own kept code).
+        self.assertIn("1 kept because you protected this sender", out)
+        self.assertNotIn("look important", out)
         self.assertNotIn("kept by policy", out)
         code, out, err = self.cli("report", "--json")
         self.assertEqual(code, 0, err)
-        self.assertEqual(json.loads(out)["totals"]["stays"].get("protected"), 1)
+        self.assertEqual(json.loads(out)["totals"]["stays"].get("protected_sender"), 1)
 
     def test_plan_text_explains_what_stays(self):
         state = FakeIMAPState()
