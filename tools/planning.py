@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from mailparse import choose_unsubscribe
 from reasons import KEPT_CODES
-from safety import flags_protected
+from safety import FREEMAIL_DOMAIN, REPLY_PREFIX, flags_protected
 from store import StoredMessage
 from util import days_between, from_iso, human_bytes, to_iso, truncate, utcnow
 
@@ -236,6 +236,14 @@ def is_bulk(message: StoredMessage) -> bool:
     return bool(message.list_unsub or message.list_id)
 
 
+def _personal_post(message: StoredMessage) -> bool:
+    """A reply, or a person posting to a group from free mail: keeps the normal minimum."""
+    if REPLY_PREFIX.match(message.subject or ""):
+        return True
+    domain = (message.from_addr or "").strip().rpartition("@")[2]
+    return bool(message.list_id and FREEMAIL_DOMAIN.match(domain))
+
+
 def normalize_list_id(value: str) -> str:
     """The text inside the last <...> if present, else the whole value."""
     value = value or ""
@@ -363,7 +371,7 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
             skip["unknown_date"] += 1
             continue
         minimum = policy.min_age_days
-        if is_bulk(item) and category in BULK_CATEGORIES:
+        if is_bulk(item) and category in BULK_CATEGORIES and not _personal_post(item):
             minimum = min(minimum, policy.min_age_days_bulk)
         if age < minimum:
             skip["too_recent"] += 1

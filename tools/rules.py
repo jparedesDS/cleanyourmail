@@ -4,8 +4,13 @@ from __future__ import annotations
 from xml.sax.saxutils import escape, quoteattr
 
 from planning import KEEP_CATEGORIES, Plan
+from safety import FREEMAIL_DOMAIN
 from util import unique
 
+
+def _free_mail(sender: str) -> bool:
+    """A From filter for a free-mail address would catch a person, not a brand."""
+    return bool(FREEMAIL_DOMAIN.match(sender.strip().rpartition("@")[2]))
 
 
 def _protected_senders(plan: Plan) -> set[str]:
@@ -25,7 +30,7 @@ def _eligible(plan: Plan, config) -> list:
         if group.protected or group.category in KEEP_CATEGORIES | {"spam"}:
             continue
         senders = [sender for sender in group.senders[:25]
-                   if sender.strip().lower() not in blocked]
+                   if sender.strip().lower() not in blocked and not _free_mail(sender)]
         if not senders:
             continue
         folder = config.folder_for(group.category)

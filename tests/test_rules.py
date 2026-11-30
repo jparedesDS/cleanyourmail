@@ -130,6 +130,20 @@ class ProtectedSenderRulesTest(unittest.TestCase):
         self.assertIn("deals@other.example", xml)
         self.assertIn("deals@other.example", text)
 
+    def test_free_mail_senders_never_get_a_filter(self):
+        plan = build_plan([
+            message(1, "newsletter", "friend@gmail.com", "Re: cena del sábado"),
+            message(2, "newsletter", "Pal@Outlook.es", "Fotos del viaje"),
+            message(3, "newsletter", "news@example.com"),
+        ], self.config)
+        xml = gmail_filters(plan, self.config)
+        text = sieve(plan, self.config)
+        for sender in ("friend@gmail.com", "outlook.es"):
+            self.assertNotIn(sender, xml.lower())
+            self.assertNotIn(sender, text.lower())
+        self.assertIn("news@example.com", xml)
+        self.assertEqual(filter_candidates(plan, self.config), 1)
+
     def test_round_trip_keeps_protected_senders(self):
         from planning import plan_from_dict
         loaded = plan_from_dict(self.plan.to_dict())

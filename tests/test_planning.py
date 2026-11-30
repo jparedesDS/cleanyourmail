@@ -63,6 +63,19 @@ class PlanningTest(unittest.TestCase):
         plan = build_plan([plain], config(min_age_days_bulk=3))
         self.assertFalse([a for a in plan.actions if a["type"] == "move"])
 
+    def test_bulk_minimum_does_not_apply_to_replies_or_free_mail_group_posts(self):
+        four_days = to_iso(utcnow() - dt.timedelta(days=4))
+        reply = message(1, "newsletter", date=four_days, subject="Re: cena del sábado",
+                        list_unsub="<https://groups.example/u>", list_id="<family.groups.example>")
+        post = message(2, "newsletter", from_addr="friend@gmail.com", date=four_days,
+                       subject="Fotos del viaje", list_unsub="<https://groups.example/u>",
+                       list_id="<family.groups.example>")
+        ad = message(3, "promotion", from_addr="deals@gmail.com", date=four_days,
+                     list_unsub="<https://shop.example/u>")
+        plan = build_plan([reply, post, ad], config(min_age_days_bulk=3))
+        moved = {u for a in plan.actions if a["type"] == "move" for u in a["uids"]}
+        self.assertEqual(moved, {3})
+
     def test_too_recent_bulk_still_reported(self):
         one_day = to_iso(utcnow() - dt.timedelta(days=1))
         ad = message(1, "promotion", date=one_day, list_unsub="<https://shop.example/u>")
