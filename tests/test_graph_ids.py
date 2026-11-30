@@ -129,6 +129,28 @@ class IdMapTest(unittest.TestCase):
         self.assertEqual(ids.uid("BBB="), 42)
         ids.close()
 
+    def test_uses_wal_and_normal_sync(self):
+        ids = IdMap(self.path)
+        try:
+            mode = ids.connection.execute("PRAGMA journal_mode").fetchone()[0]
+            sync = ids.connection.execute("PRAGMA synchronous").fetchone()[0]
+        finally:
+            ids.close()
+        self.assertEqual(mode.lower(), "wal")
+        self.assertEqual(sync, 1)  # NORMAL
+
+    @unittest.skipIf(os.name == "nt", "POSIX permissions only")
+    def test_side_files_are_private_on_posix(self):
+        ids = IdMap(self.path)
+        try:
+            ids.uid("AAA=")
+            for suffix in ("-wal", "-shm"):
+                side = self.path.with_name(self.path.name + suffix)
+                if side.exists():
+                    self.assertEqual(stat.S_IMODE(side.stat().st_mode), 0o600)
+        finally:
+            ids.close()
+
     @unittest.skipIf(os.name == "nt", "POSIX permissions only")
     def test_file_is_private_on_posix(self):
         IdMap(self.path).close()

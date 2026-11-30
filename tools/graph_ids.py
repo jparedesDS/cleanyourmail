@@ -42,13 +42,18 @@ class IdMap:
         ensure_dir(self.path.parent)
         self.connection = sqlite3.connect(str(self.path), timeout=30)
         self.connection.execute("PRAGMA busy_timeout = 30000")
+        # WAL with synchronous=NORMAL keeps one commit per write but skips the fsync on each.
+        self.connection.execute("PRAGMA journal_mode = WAL")
+        self.connection.execute("PRAGMA synchronous = NORMAL")
+        ensure_private_file(self.path)  # before the -wal/-shm files appear: they copy its mode
         self.connection.executescript(SCHEMA)
         self.connection.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('epoch', ?)",
                                 (secrets.randbelow(EPOCH_LIMIT) + 1,))
         self.connection.commit()
         self.epoch = int(self.connection.execute(
             "SELECT value FROM meta WHERE key = 'epoch'").fetchone()[0])
-        ensure_private_file(self.path)
+        for suffix in ("-wal", "-shm"):
+            ensure_private_file(self.path.with_name(self.path.name + suffix))
 
     def uid(self, immutable_id: str) -> int:
         query = "SELECT uid FROM ids WHERE immutable_id = ?"
