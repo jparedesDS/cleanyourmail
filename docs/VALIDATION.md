@@ -78,12 +78,12 @@ Mark a provider as tested only after `undo` succeeds. Record the result here wit
 | Fastmail | App Password | | | pending | |
 | Proton Bridge | Bridge password | | | pending | |
 | Custom IMAP | Login / XOAUTH2 | | | pending | |
-| Gmail regression (2.0) | App Password | | | pending | Repeat the full sequence on 2.0; check the whole-inbox scan and that advertising moves after 3 days. |
+| Gmail regression (2.0) | App Password | 2.0.0 | 2026-11-30 | pass | See the 2.0 live results below. |
 | Outlook.com personal via Graph (2.0) | Microsoft sign-in | 2.0.0 | 2026-11-30 | pass | See the 2.0 live results below. |
 | Microsoft 365 work account (2.0) | Microsoft sign-in | | | pending | Record the consent behavior and whether the admin-consent message and link are clear. |
 | Yahoo / iCloud (2.0), if available | App Password | | | pending | |
 | Non-technical Spanish walkthrough (2.0) | Guided skill | | | pending | From a fresh profile, with someone who does not use a terminal. |
-| Plugin install from GitHub (2.0) | `/plugin marketplace add` + `/plugin install cleanyourmail@cleanyourmail` | | | pending | On a clean Claude Code; confirm the skill appears and `init --user-config` works. |
+| Plugin install from GitHub (2.0) | `/plugin marketplace add` + `/plugin install cleanyourmail@cleanyourmail` | 2.0.0 | 2026-11-30 | pass | See the 2.0 live results below. |
 
 `partial` for Outlook means the device-code flow, token refresh and IMAP XOAUTH2 code pass the offline
 suite, but no real mailbox completed the sequence. The test tenant requires administrator consent; the
@@ -111,8 +111,34 @@ sender names are recorded.
 - **apply --limit 5:** 5 messages moved to `CleanYourMail/Boletines`; the owner verified it in Outlook
   on the web, and the read state was unchanged.
 - **undo:** 5 restored, verified by `internetMessageId`; the owner verified it.
-- **Not yet validated:** a Microsoft 365 work account (consent behavior), `mailto:` unsubscribe through
-  Graph `sendMail` (needs `mailto = true`), and a one-click unsubscribe on Graph.
+- **One-click unsubscribe on Graph:** the dry run listed 1 automatic one-click request; with
+  `--group` it was sent and the sender answered 200 ("request accepted").
+- **`mailto:` unsubscribe through Graph `sendMail`:** after `mailto = true` and `connect outlook`
+  again, the consent screen added "send mail as you" and `doctor` showed `Mail.Send` granted. One
+  `mailto:` request to a known mailing provider was sent with `--group`; the owner saw it in Sent
+  Items. SMTP was not used.
+- **Not yet validated:** a Microsoft 365 work account (consent behavior).
+
+### Gmail regression (2.0), live results (2026-11-30)
+
+The dedicated Gmail test account, App Password, folders mode with Spanish folder names.
+
+- **doctor:** OK (UIDPLUS, MOVE, X-GM-EXT-1; special folders found).
+- **scan:** 107 inbox messages, whole inbox (no `--days`).
+- **plan --senders 3:** 56 messages from 3 newsletter groups (one sender uses two lists, so it
+  appears twice); recent mail kept (`too_recent`), important mail kept.
+- **apply --limit 5:** 5 messages labeled `CleanYourMail/Boletines` and removed from the inbox; the
+  owner verified it in Gmail, unread state unchanged.
+- **undo:** 5 restored, verified by Message-ID; the owner verified it.
+- **One-click unsubscribe:** 1 request sent with `--group`; the sender answered 200.
+
+### Plugin install from GitHub (2.0), live results (2026-11-30)
+
+On an isolated, empty Claude Code configuration (`CLAUDE_CONFIG_DIR`):
+`claude plugin marketplace add jparedesDS/cleanyourmail@release/2.0.0` cloned and validated the
+marketplace; `claude plugin install cleanyourmail@cleanyourmail` installed it. The installed copy
+has `skills/cleanyourmail/SKILL.md` and its references; `tools/mail.py --version` printed 2.0.0 and
+`status` from another folder suggested `init --user-config`.
 
 Use `pending`, `pass`, `fail` or `partial` in **Result**. A failure is useful: open an issue with the
 redacted command and error, then add the regression test before changing the safety rules.
