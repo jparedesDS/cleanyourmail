@@ -204,8 +204,8 @@ rules apply, enforced by the Graph client itself:
   the bearer token cannot be sent to another host.
 - **Special folders by well-known name only** (`inbox`, `junkemail`, `archive`, `deleteditems`,
   `sentitems`). A missing one means refuse; a display name is never guessed.
-- **No headers, no move.** A message with neither From nor Message-ID is kept as personal
-  (`no_headers`). This applies to IMAP too.
+- **No sender, no move.** A message with no From address is kept as personal (`no_headers`),
+  whatever else it has (Message-ID, List-Id). This applies to IMAP too.
 - **Answered.** Replied or forwarded mail is detected through the `0x1081` extended property. If
   that is unavailable, the fallback is a conversation present in Sent Items.
 - **Unsubscribe.** A `mailto:` request goes through Graph `sendMail`, only with `Mail.Send`; never SMTP.

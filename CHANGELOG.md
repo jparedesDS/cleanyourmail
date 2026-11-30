@@ -33,7 +33,7 @@ All notable changes to CleanYourMail are documented here. The format is based on
   Graph) and the `Mail.Send` permission was granted. `rules --format sieve` is
   refused on a Graph account. If a work tenant denies consent, commands print a message to forward
   to your IT team.
-- A message with neither From nor Message-ID is kept as personal (`no_headers`), on IMAP too.
+- A message with no From address is kept as personal (`no_headers`), on IMAP too.
 
 ### Changed
 

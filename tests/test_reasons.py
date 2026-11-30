@@ -21,7 +21,7 @@ class ReasonsTest(unittest.TestCase):
 
     def test_no_headers_text(self):
         self.assertIn("no_headers", KEPT_CODES)
-        self.assertIn("has no headers, so CleanYourMail cannot tell what it is",
+        self.assertIn("has no sender headers, so CleanYourMail cannot tell what it is",
                       explain("no_headers", 1))
 
     def test_unknown_code_raises(self):

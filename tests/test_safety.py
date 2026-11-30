@@ -441,11 +441,17 @@ class SafetyTest(unittest.TestCase):
             self.assertTrue(result.protected)
             self.assertEqual(result.protected_reason, "no_headers")
 
-    def test_mail_with_only_a_sender_or_only_a_message_id_is_classified(self):
-        result = classify(ParsedHeaders(message_id="x@test", subject="Prize winner"),
-                          mailbox="Junk")
-        self.assertEqual(result.category, "spam")
-        self.assertNotEqual(result.protected_reason, "no_headers")
+    def test_mail_without_a_sender_is_kept_even_with_message_id_or_list_id(self):
+        for parsed in (ParsedHeaders(message_id="x@test", subject="Prize winner"),
+                       ParsedHeaders(message_id="x@test", list_id="<list.example.com>",
+                                     list_unsub="<https://example.com/u>", subject="News")):
+            for mailbox in ("INBOX", "Junk"):
+                result = classify(parsed, mailbox=mailbox)
+                self.assertEqual(result.category, "personal")
+                self.assertTrue(result.protected)
+                self.assertEqual(result.protected_reason, "no_headers")
+
+    def test_mail_with_a_sender_is_classified(self):
         result = classify(headers("news@example.com", "Weekly news"))
         self.assertNotEqual(result.protected_reason, "no_headers")
 
