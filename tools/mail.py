@@ -231,7 +231,45 @@ def _describe_actions(actions: list[dict]) -> tuple[int, int, dict[str, int]]:
     return len(unsubs), sum(len(item.get("uids") or []) for item in moves), dict(by_dest)
 
 
-def _print_action_plan(actions: list[dict], redact: bool = False) -> None:
+def _move_rows(plan: Plan, actions: list[dict], redact: bool = False) -> list[dict]:
+    """One row per group of the move actions: sender (or group key), category, count, folder."""
+    groups = {group.key: group for group in plan.groups}
+    rows: dict[str, dict] = {}
+    for action in actions:
+        if action.get("type") != "move":
+            continue
+        key = action.get("group") or action.get("id") or ""
+        group = groups.get(key)
+        senders = list(group.senders) if group else []
+        row = rows.setdefault(key, {
+            "group": "***" if redact else key,
+            "sender": "***" if redact else (senders[0] if senders else key),
+            "senders": ["***"] if redact and senders else senders,
+            "category": action.get("category") or (group.category if group else ""),
+            "messages": 0,
+            "dest": action.get("dest") or "",
+        })
+        row["messages"] += len(action.get("uids") or [])
+    return list(rows.values())
+
+
+def _folder_label(dest: str) -> str:
+    return {JUNK: "Junk", ARCHIVE: "Archive"}.get(dest, dest)
+
+
+def _print_move_rows(rows: list[dict]) -> None:
+    if not rows:
+        return
+    table_rows = []
+    for row in rows:
+        sender = row["sender"]
+        if len(row["senders"]) > 1:
+            sender += f" (+{len(row['senders']) - 1})"
+        table_rows.append([sender, row["category"], row["messages"], _folder_label(row["dest"])])
+    say(table(["Sender", "Category", "Msgs", "Folder"], table_rows, max_width=60))
+
+
+def _print_action_plan(plan: Plan, actions: list[dict], redact: bool = False) -> None:
     unsub_count, message_count, by_dest = _describe_actions(actions)
     say(f"Actions .... {unsub_count} unsubscribe, {message_count} messages to file")
     for action in actions:
@@ -244,6 +282,10 @@ def _print_action_plan(actions: list[dict], redact: bool = False) -> None:
         say(f"  move   {count:>5} messages -> {dest}")
     if not actions:
         say("  nothing to do")
+    rows = _move_rows(plan, actions, redact=redact)
+    if rows:
+        say("")
+        _print_move_rows(rows)
 
 
 # --- init / validate / doctor --------------------------------------------
@@ -1072,7 +1114,8 @@ def cmd_plan(args) -> int:
         payload = plan.to_dict()
         if args.redact:
             payload = _redact_plan_payload(payload)
-        emit_json({"path": str(path), "plan": payload})
+        emit_json({"path": str(path), "plan": payload,
+                   "rows": _move_rows(plan, plan.actions, redact=args.redact)})
         return EXIT_OK
 
     unsub_count, message_count, by_dest = _describe_actions(plan.actions)
@@ -1106,6 +1149,11 @@ def cmd_plan(args) -> int:
         ])
     say(table(["Key", "Category", "Domain", "Msgs", "Act", "Unread", "Recommended", "Unsub"], rows))
     say("")
+    move_rows = _move_rows(plan, plan.actions, redact=args.redact)
+    if move_rows:
+        say("What moves")
+        _print_move_rows(move_rows)
+        say("")
     if plan.stats.get("protected"):
         say("Protected groups are shown but excluded from every action.")
     say("Nothing has changed yet. Review the plan, then run:")
@@ -1558,9 +1606,10 @@ def cmd_apply(args) -> int:
             payload_actions = ([_redact_action(action) for action in actions]
                                if args.redact else actions)
             emit_json({"dry_run": True, "actions": payload_actions,
+                       "rows": _move_rows(plan, actions, redact=args.redact),
                        "confirmation_required": not args.dry_run})
         else:
-            _print_action_plan(actions, redact=args.redact)
+            _print_action_plan(plan, actions, redact=args.redact)
             say("")
             if args.dry_run:
                 say("Dry run. Nothing was changed.")

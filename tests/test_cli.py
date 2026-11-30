@@ -430,6 +430,31 @@ class CliTest(unittest.TestCase):
         self.assertIn("1 unsubscribe", out)
         self.assertEqual(perform.call_count, 1)
 
+    def test_apply_dry_run_and_plan_show_a_row_per_sender(self):
+        self.assertEqual(self.cli("scan")[0], 0)
+        code, out, err = self.cli("plan", "--json")
+        self.assertEqual(code, 0, err)
+        rows = json.loads(out)["rows"]
+        self.assertEqual(rows, [{
+            "group": rows[0]["group"], "sender": "news@example.com",
+            "senders": ["news@example.com"], "category": "newsletter", "messages": 1,
+            "dest": "CleanYourMail/Newsletters"}])
+        code, out, err = self.cli("plan")
+        self.assertIn("news@example.com", out)
+        self.assertIn("CleanYourMail/Newsletters", out)
+        plan_file = next((self.temp / "state").glob("*/plan.json"))
+        code, out, err = self.cli("apply", str(plan_file), "--dry-run", "--json")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["rows"], rows)
+        code, out, err = self.cli("apply", str(plan_file), "--dry-run")
+        self.assertEqual(code, 0, err)
+        line = next(line for line in out.splitlines() if "news@example.com" in line)
+        self.assertIn("newsletter", line)
+        self.assertIn("CleanYourMail/Newsletters", line)
+        code, out, err = self.cli("apply", str(plan_file), "--dry-run", "--redact", "--json")
+        self.assertNotIn("news@example.com", out)
+        self.assertEqual(json.loads(out)["rows"][0]["sender"], "***")
+
     def test_plan_senders_must_be_positive(self):
         for value in ("0", "-1", "x"):
             with self.subTest(value=value):
