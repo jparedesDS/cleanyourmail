@@ -1124,8 +1124,9 @@ def cmd_plan(args) -> int:
         if unknown:
             raise ConfigError(f"Unknown category: {', '.join(sorted(unknown))}")
         # A target with a recent outcome is not offered again for 30 days: sent (the send
-        # would skip it), declined (the person said no), skipped (the send refused it) or
-        # failed. Otherwise a plan that sends nothing could be offered again and again.
+        # would skip it), declined (the person said no), skipped (the send refused it),
+        # failed, or manual (the person was given the link). Otherwise a plan that sends
+        # nothing could be offered again and again.
         plan = build_plan(messages, config, mode=args.mode,
                           only_categories=categories or None, senders=args.senders,
                           gmail=gmail,
@@ -1240,7 +1241,7 @@ def _unsub_sources(store: Store) -> dict[str, set[str]]:
 
 # Unsubscribe history outcomes that keep `plan` from offering a target again for 30 days.
 # The send-time "already requested" check looks at "sent" only.
-PLAN_SETTLED_UNSUBS = ("sent", "declined", "skipped", "failed")
+PLAN_SETTLED_UNSUBS = ("sent", "declined", "skipped", "failed", "manual")
 
 
 def _recently_requested(store: Store, domain: str, target: str,

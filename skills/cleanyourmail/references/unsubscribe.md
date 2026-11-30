@@ -33,6 +33,12 @@ puede deshacer / this cannot be undone".
 
 `unsubscribe.max_requests` (25) and `unsubscribe.delay_seconds` (2) cap each run.
 
+A sender that was sent, declined, refused (`skipped`), `failed` or given as a `manual` link is not
+offered by `plan` again for 30 days. If you change the unsubscribe settings, refused senders are
+offered again after 30 days, or, before the next `plan`, send them now with
+`python <mail.py> unsubscribe --yes --group <key>` (every safety check runs again; a new plan no
+longer holds them).
+
 ## What can happen
 
 | Result | What it means | What to tell the person |

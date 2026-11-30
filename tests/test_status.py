@@ -208,12 +208,12 @@ class StatusImapTest(unittest.TestCase):
         return json.loads(out)["plan"]
 
     def test_unsent_unsubscribe_is_not_offered_again(self):
-        # Re-review ruling: a target the send refused (skipped) or that failed is not
-        # re-offered either, so `unsubscribe --yes` that sends nothing cannot loop.
+        # Re-review ruling: a target the send refused (skipped), that failed, or that was
+        # given to the person as a manual link is not re-offered either, so `unsubscribe --yes` that sends nothing cannot loop.
         from store import Store
         from unsub import UnsubResult
 
-        for outcome in ("refused", "failed"):
+        for outcome in ("refused", "failed", "manual"):
             with self.subTest(outcome=outcome):
                 self.tearDown()
                 self.setUp()
@@ -221,7 +221,8 @@ class StatusImapTest(unittest.TestCase):
                 first = self._plan_one()
                 self.assertEqual([(a["type"], a["domain"]) for a in first["actions"]],
                                  [("unsubscribe", "daily.example")])
-                failed = UnsubResult("failed", "one-click", "https://daily.example/u", code=500)
+                result = UnsubResult("failed" if outcome == "failed" else "manual", "one-click",
+                                     "https://daily.example/u", code=500)
                 if outcome == "refused":
                     cache = Store(Path(__import__("config").load_config(str(self.config))
                                        .state_path()) / "cache.sqlite3")
@@ -231,15 +232,55 @@ class StatusImapTest(unittest.TestCase):
                         cache.connection.commit()
                     finally:
                         cache.close()
-                with patch("mail.perform", return_value=failed) as perform:
+                with patch("mail.perform", return_value=result) as perform:
                     code, out, err = self.cli("unsubscribe", "--yes")
-                self.assertEqual(code == 0, outcome == "refused", err + out)
-                self.assertEqual(perform.called, outcome == "failed")
+                self.assertEqual(code == 0, outcome != "failed", err + out)
+                self.assertEqual(perform.called, outcome != "refused")
                 self.assertEqual(self.status()["next_step"], "next_batch")
                 second = self._plan_one()
                 self.assertNotIn("daily.example", [a.get("domain") for a in second["actions"]])
                 self.assertTrue(any(a["type"] == "move" for a in second["actions"]))
                 self.assertEqual(self.status()["next_step"], "review_plan")
+
+    def test_group_resends_a_config_refusal_before_the_next_plan_only(self):
+        # The sentence in references/unsubscribe.md: after a settings change, `unsubscribe
+        # --yes --group <key>` sends a refused sender from the same plan, with every
+        # send-time check; a new plan no longer holds it, so nothing is sent from that one.
+        from store import Store
+        from unsub import UnsubResult
+
+        self._daily_sender_first()
+        first = self._plan_one()
+        key = first["actions"][0]["group"]
+        text = self.config.read_text(encoding="utf-8")
+        self.config.write_text(text.replace("one_click = true", "one_click = false"),
+                               encoding="utf-8")
+        sent = UnsubResult("sent", "one-click", "https://daily.example/u", code=200)
+        with patch("mail.perform", return_value=sent) as perform:
+            code, out, err = self.cli("unsubscribe", "--yes")
+        self.assertEqual(code, 0, err + out)
+        self.assertFalse(perform.called)
+        self.assertIn("one-click unsubscribe is disabled by config", out)
+        self.config.write_text(text, encoding="utf-8")
+        cache = Store(Path(__import__("config").load_config(str(self.config)).state_path())
+                      / "cache.sqlite3")
+        try:  # send-time checks still run under --group: a taint refuses it
+            cache.remember_unsubscribe_source(
+                "daily@daily.example", "<https://daily.example/u>", "spam", False)
+            cache.connection.commit()
+            with patch("mail.perform", return_value=sent) as perform:
+                code, out, err = self.cli("unsubscribe", "--yes", "--group", key)
+            self.assertFalse(perform.called)
+            cache.connection.execute("DELETE FROM unsub_sources WHERE category = 'spam'")
+            cache.connection.commit()
+        finally:
+            cache.close()
+        with patch("mail.perform", return_value=sent) as perform:
+            code, out, err = self.cli("unsubscribe", "--yes", "--group", key)
+        self.assertEqual(code, 0, err + out)
+        self.assertEqual(perform.call_count, 1)
+        second = self._plan_one()
+        self.assertNotIn(key, [a.get("group") for a in second["actions"]])
 
     def test_declined_unsubscribe_is_not_offered_again(self):
         # Controller ruling on the I1 loop: a declined sender's unsubscribe is not re-offered,
