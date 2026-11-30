@@ -7,7 +7,9 @@ immutable IDs are mapped to stable local integer UIDs by IdMap.
 from __future__ import annotations
 
 import datetime as dt
+import http.client
 import json
+import math
 import re
 import time
 import urllib.error
@@ -25,12 +27,16 @@ LIST_SELECT = "id,parentFolderId,receivedDateTime"
 FLAG_SELECT = "id,parentFolderId,isRead,flag,conversationId"
 MESSAGE_ID_SELECT = "id,parentFolderId,internetMessageId"
 SENT_SELECT = "conversationId"
+SENT_TOP = "1000"
 # PR_LAST_VERB_EXECUTED: 102 reply, 103 reply all, 104 forward.
 LAST_VERB_EXPAND = "singleValueExtendedProperties($filter=id eq 'Integer 0x1081')"
 ANSWERED_VERBS = {"102", "103", "104"}
 PREFER = 'IdType="ImmutableId"'
 PAGE_TOP = "100"
-BATCH_LIMIT = 20
+# uids() lists with the full HEADER_SELECT so a scan needs no per-message requests.
+LIST_TOP = "50"
+# Outlook allows 4 concurrent requests per mailbox and throttles $batch sub-requests one by one.
+BATCH_SIZE = 4
 FOLDER_DEPTH = 4
 RETRY_STATUSES = {429, 503, 504}
 MAX_RETRIES = 3
@@ -120,6 +126,8 @@ def _wait(retry_after) -> float:
         seconds = float(str(retry_after).strip())
     except (TypeError, ValueError):
         seconds = DEFAULT_WAIT
+    if not math.isfinite(seconds):
+        seconds = DEFAULT_WAIT
     return min(max(seconds, 0), MAX_WAIT)
 
 
@@ -134,10 +142,15 @@ def _check_request(method: str, path: str) -> None:
     split = urlsplit(path)
     if split.scheme or split.netloc or not split.path.startswith("/"):
         raise SafetyError("Refusing a Graph request outside the Graph base URL.")
-    segments = [unquote(part).lower() for part in split.path.split("/") if part]
+    # Compare segments without an OData key suffix: attachments('id') is attachments.
+    segments = [unquote(part).split("(", 1)[0].lower() for part in split.path.split("/") if part]
+    params = parse_qsl(split.query, keep_blank_values=True)
     if method == "GET":
         if any(part in FORBIDDEN_SEGMENTS for part in segments):
             raise SafetyError("Refusing a Graph request for message content (headers only).")
+        if "messages" in segments and not any(key == "$select" for key, _ in params):
+            # Without $select Graph returns the body; every message read names its fields.
+            raise SafetyError("Refusing a Graph message read without $select (headers only).")
     elif method == "POST":
         if not split.path.endswith(POST_SUFFIXES):
             raise SafetyError("Refusing a Graph POST that is not a move, folder creation, "
@@ -146,7 +159,7 @@ def _check_request(method: str, path: str) -> None:
             raise SafetyError("Refusing a Graph POST to a forbidden path.")
     else:
         raise SafetyError(f"Refusing Graph method {method}: only GET and POST are allowed.")
-    for key, value in parse_qsl(split.query, keep_blank_values=True):
+    for key, value in params:
         if key not in QUERY_KEYS:
             raise SafetyError(f"Refusing Graph query parameter {key!r}.")
         if key == "$select" and not set(value.split(",")) <= _SELECT_FIELDS:
@@ -156,6 +169,8 @@ def _check_request(method: str, path: str) -> None:
 
 
 class GraphClient:
+    """Graph mail client. It takes ownership of `ids`: close() closes the IdMap."""
+
     transport = "graph"
 
     def __init__(self, account: Account, token: str, ids: IdMap, base: str = GRAPH_BASE,
@@ -180,6 +195,9 @@ class GraphClient:
         self._selected: str | None = None
         self._expand_ok = True
         self._sent_conversations: set[str] | None = None
+        # Full header items read by uids() for the selected folder, served once by
+        # iter_fetch_headers. Cleared on every select().
+        self._listed: dict[int, dict] = {}
 
     # --- transport --------------------------------------------------------
 
@@ -211,7 +229,7 @@ class GraphClient:
                         payload = json.loads(exc.read() or b"{}")
                     except (ValueError, OSError):
                         payload = {}
-            except (urllib.error.URLError, OSError) as exc:
+            except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
                 reason = getattr(exc, "reason", exc)
                 raise MailError(f"Cannot reach Microsoft Graph: {reason}") from None
             if status in RETRY_STATUSES:
@@ -242,9 +260,9 @@ class GraphClient:
                           + (f" {code}" if code else ""), status, code)
 
     def _batch(self, requests: list[tuple[str, str, dict | None]]) -> list[tuple[int, dict]]:
-        """Run up to 20 requests in one $batch; retry only the throttled ones."""
-        if not 1 <= len(requests) <= BATCH_LIMIT:
-            raise ValueError("a $batch holds 1 to 20 requests")
+        """Run up to BATCH_SIZE requests in one $batch; retry only the throttled ones."""
+        if not 1 <= len(requests) <= BATCH_SIZE:
+            raise ValueError(f"a $batch holds 1 to {BATCH_SIZE} requests")
         subs = {}
         for index, (method, url, body) in enumerate(requests):
             method = method.upper()
@@ -315,20 +333,23 @@ class GraphClient:
     def close(self) -> None:
         self._connected = False
         self._selected = None
+        self._listed = {}
         self.ids.close()
 
     # --- folders ----------------------------------------------------------
 
     def _well_known(self) -> dict[str, str]:
         """Folder id -> IMAP special-use flag, found by Graph's well-known names only."""
-        replies = self._batch([("GET", f"/me/mailFolders/{alias}", None)
-                               for alias, _flag in WELL_KNOWN])
         found = {}
-        for (alias, flag), (status, body) in zip(WELL_KNOWN, replies):
-            if status == 200 and body.get("id"):
+        for alias, flag in WELL_KNOWN:
+            try:
+                body = self._request("GET", f"/me/mailFolders/{alias}")
+            except GraphError as exc:
+                if exc.status == 404:
+                    continue  # missing means missing; never guessed by display name
+                raise
+            if body.get("id"):
                 found[str(body["id"])] = flag
-            elif status != 404:
-                raise self._error("GET", f"/me/mailFolders/{alias}", status, body)
         return found
 
     def folders(self, refresh: bool = False) -> list[Folder]:
@@ -404,7 +425,8 @@ class GraphClient:
     def select(self, mailbox: str, readonly: bool = False) -> int:
         folder = self._folder_json(mailbox)
         self._selected = str(folder["id"])
-        return int(folder.get("totalItemCount") or 0)
+        self._listed = {}
+        return self.uidvalidity()
 
     def uidvalidity(self) -> int:
         if self._selected is None:
@@ -423,19 +445,35 @@ class GraphClient:
 
     # --- search and fetch -------------------------------------------------
 
-    def _list_uids(self, params: dict[str, str]) -> list[int]:
+    def _list_items(self, params: dict[str, str]) -> dict[int, dict]:
+        """uid -> item for the selected folder. Paging is by $skip, so a message that
+        arrives or moves during the listing can be missed this run; duplicates collapse."""
         folder_id = self._require_selected()
-        params = {"$select": LIST_SELECT, "$top": PAGE_TOP, **params}
         path = f"/me/mailFolders/{_segment(folder_id)}/messages?" + _query(params)
-        found = {self.ids.uid(str(item["id"])) for item in self._pages(path)
-                 if item.get("id") and item.get("parentFolderId", folder_id) == folder_id}
-        return sorted(found)
+        return {self.ids.uid(str(item["id"])): item for item in self._pages(path)
+                if item.get("id") and item.get("parentFolderId") == folder_id}
+
+    def _list_uids(self, params: dict[str, str]) -> list[int]:
+        return sorted(self._list_items({"$select": LIST_SELECT, "$top": PAGE_TOP, **params}))
 
     def uids(self, since=None) -> list[int]:
-        params = {}
+        """List the selected folder with full header items, kept for iter_fetch_headers."""
+        params = {"$select": HEADER_SELECT, "$top": LIST_TOP}
         if since is not None:
             params["$filter"] = f"receivedDateTime ge {_iso(since)}"
-        return self._list_uids(params)
+        items = None
+        if self._expand_ok:
+            try:
+                items = self._list_items({**params, "$expand": LAST_VERB_EXPAND})
+            except GraphError as exc:
+                if exc.status != 400:
+                    raise
+                # The extended reply marker is refused here; use Sent Items instead.
+                self._expand_ok = False
+        if items is None:
+            items = self._list_items(params)
+        self._listed = items
+        return sorted(items)
 
     def _message_path(self, immutable_id: str, select: str, expand: bool) -> str:
         params = {"$select": select}
@@ -448,12 +486,12 @@ class GraphClient:
         folder_id = self._require_selected()
         known = [(uid, self.ids.immutable_id(uid)) for uid in uids]
         known = [(uid, immutable_id) for uid, immutable_id in known if immutable_id]
-        for start in range(0, len(known), BATCH_LIMIT):
-            chunk = known[start:start + BATCH_LIMIT]
+        for start in range(0, len(known), BATCH_SIZE):
+            chunk = known[start:start + BATCH_SIZE]
             expand = with_flags and self._expand_ok
             replies = self._batch([("GET", self._message_path(i, select, expand), None)
                                    for _, i in chunk])
-            if expand and any(status == 400 for status, _ in replies):
+            if expand and all(status == 400 for status, _ in replies):
                 # The extended reply marker is refused here; use Sent Items instead.
                 self._expand_ok = False
                 replies = self._batch([("GET", self._message_path(i, select, False), None)
@@ -468,7 +506,7 @@ class GraphClient:
     def _answered_conversations(self) -> set[str]:
         if self._sent_conversations is None:
             path = "/me/mailFolders/sentitems/messages?" + _query(
-                {"$select": SENT_SELECT, "$top": PAGE_TOP})
+                {"$select": SENT_SELECT, "$top": SENT_TOP})
             try:
                 self._sent_conversations = {str(item["conversationId"])
                                             for item in self._pages(path)
@@ -501,10 +539,34 @@ class GraphClient:
         return list(self.iter_fetch_headers(uids, batch_size=batch_size))
 
     def iter_fetch_headers(self, uids: list[int], batch_size: int = 200):
-        # Graph batches hold 20 requests; batch_size is accepted for MailClient parity.
-        for uid, item in self._iter_items(list(uids), HEADER_SELECT, with_flags=True):
-            yield Fetched(uid, self._flags(item), _internaldate(item.get("receivedDateTime")),
-                          0, header_block(item))
+        """Serve items listed by uids() once; fetch the rest in $batch groups of BATCH_SIZE.
+
+        batch_size is accepted for MailClient parity only.
+        """
+        pending: list[int] = []
+
+        def flush():
+            items = self._iter_items(pending, HEADER_SELECT, with_flags=True)
+            fetched = [self._fetched(uid, item) for uid, item in items]
+            pending.clear()
+            return fetched
+
+        for uid in uids:
+            item = self._listed.pop(uid, None)
+            if item is None:
+                pending.append(uid)
+                if len(pending) == BATCH_SIZE:
+                    yield from flush()
+                continue
+            if pending:
+                yield from flush()
+            yield self._fetched(uid, item)
+        if pending:
+            yield from flush()
+
+    def _fetched(self, uid: int, item: dict) -> Fetched:
+        return Fetched(uid, self._flags(item), _internaldate(item.get("receivedDateTime")),
+                       0, header_block(item))
 
     def fetch_flags(self, uids: list[int]) -> dict[int, list[str]]:
         return {uid: self._flags(item)

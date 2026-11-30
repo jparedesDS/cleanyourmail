@@ -164,8 +164,10 @@ class GraphClientTest(GraphTestCase):
         self.assertEqual(self.client.resolve_special("\\Junk", ("Junk Email", "Junk")).name,
                          "Correo no deseado")
         self.assertEqual(self.client.server_name("Proyectos/2026"), "Proyectos/2026")
-        self.assertEqual(self.client.select("INBOX"), 0)
-        self.assertEqual(self.client.select("inbox"), 0)
+        validity = self.client.select("INBOX")
+        self.assertGreater(validity, 0)
+        self.assertEqual(validity, self.client.uidvalidity())
+        self.assertEqual(self.client.select("inbox"), validity)
         inbox_gets = [p for m, p in self.state.requests if p == "/me/mailFolders/inbox"]
         self.assertGreaterEqual(len(inbox_gets), 2)
 
@@ -196,9 +198,9 @@ class GraphClientTest(GraphTestCase):
     def test_select_and_status(self):
         self.state.add_message(headers=newsletter(1), is_read=True)
         self.state.add_message(headers=newsletter(2))
-        self.assertEqual(self.client.select("INBOX"), 2)
-        validity = self.client.uidvalidity()
+        validity = self.client.select("INBOX")
         self.assertGreater(validity, 0)
+        self.assertEqual(validity, self.client.uidvalidity())
         self.assertEqual(self.client.status("INBOX"), {"messages": 2, "unseen": 1})
         self.client.select("Correo no deseado")
         self.assertNotEqual(self.client.uidvalidity(), validity)
@@ -217,22 +219,56 @@ class GraphClientTest(GraphTestCase):
         self.assertEqual(uids, sorted(uids))
         lists = [p for m, p in self.state.requests if p.startswith("/me/mailFolders/")
                  and "/messages" in p]
-        self.assertEqual(len(lists), 2)
+        self.assertEqual(len(lists), 4)
         query = dict(parse_qsl(urlsplit(lists[0]).query))
-        self.assertEqual(query["$top"], "100")
-        self.assertEqual(query["$select"], "id,parentFolderId,receivedDateTime")
+        self.assertEqual(query["$top"], "50")
+        self.assertEqual(query["$select"], HEADER_SELECT)
+        self.assertIn("Integer 0x1081", query["$expand"])
         self.assertEqual(query["$filter"], "receivedDateTime ge 2026-01-03T02:00:00Z")
         self.assertEqual(len(self.client.uids()), 250)
 
-    def test_fetch_batches_of_20(self):
+    def test_scan_of_120_does_no_batch(self):
+        for n in range(120):
+            self.state.add_message(headers=newsletter(n), last_verb=102 if n == 7 else None)
+        self.client.folders()
+        self.client.select("INBOX", readonly=True)
+        self.client.uidvalidity()
+        uids = self.client.uids()
+        fetched = list(self.client.iter_fetch_headers(uids, batch_size=200))
+        self.assertEqual([f.uid for f in fetched], uids)
+        self.assertEqual(sum("\\Answered" in f.flags for f in fetched), 1)
+        self.assertEqual(parse_headers(fetched[0].headers).message_id, "m0@example.com")
+        self.assertFalse(any(p == "/$batch" for _, p in self.state.requests))
+        self.assertFalse(any(p.startswith("/me/messages/") for _, p in self.state.requests))
+
+    def test_uncached_fetch_batches_of_4_in_order(self):
+        for n in range(10):
+            self.state.add_message(headers=newsletter(n))
+        self.client.select("INBOX")
+        uids = self.client.uids()
+        # Two listed items are served from the listing; re-reading drops the rest.
+        listed = dict(self.client._listed)
+        self.client.select("INBOX")
+        self.client._listed = {uids[0]: listed[uids[0]], uids[5]: listed[uids[5]]}
+        fetched = list(self.client.iter_fetch_headers(uids, batch_size=200))
+        self.assertEqual([f.uid for f in fetched], uids)
+        batches = [p for m, p in self.state.requests if m == "POST" and p == "/$batch"]
+        # uids[1:5] is one batch of 4; uids[6:10] is another.
+        self.assertEqual(len(batches), 2)
+        self.assertEqual(graph.BATCH_SIZE, 4)
+        with self.assertRaises(ValueError):
+            self.client._batch([("GET", "/me/mailFolders/inbox", None)] * 5)
+
+    def test_fetch_after_reselect_batches_of_4(self):
         for n in range(45):
             self.state.add_message(headers=newsletter(n))
         self.client.select("INBOX")
         uids = self.client.uids()
+        self.client.select("INBOX")  # a new selection drops the listing
         fetched = list(self.client.iter_fetch_headers(uids, batch_size=200))
         self.assertEqual([f.uid for f in fetched], uids)
         batches = [p for m, p in self.state.requests if m == "POST" and p == "/$batch"]
-        self.assertEqual(len(batches), 3)
+        self.assertEqual(len(batches), 12)
 
     def test_flags_seen_flagged_answered(self):
         read = self.state.add_message(headers=newsletter(1), is_read=True)
@@ -324,6 +360,7 @@ class GraphClientTest(GraphTestCase):
             self.state.add_message(headers=newsletter(n))
         self.client.select("INBOX")
         uids = self.client.uids()
+        self.client.select("INBOX")
         self.state.throttle_next(2, 429, retry_after=3)
         fetched = self.client.fetch_headers(uids)
         self.assertEqual([f.uid for f in fetched], uids)
@@ -345,6 +382,7 @@ class GraphClientTest(GraphTestCase):
         self.state.add_message(headers=newsletter(1))
         self.client.select("INBOX")
         uids = self.client.uids()
+        self.client.select("INBOX")
         self.state.throttle_next(10, 429, retry_after=1)
         with self.assertRaises(ThrottledError):
             self.client.fetch_headers(uids)
@@ -400,6 +438,26 @@ class GraphClientTest(GraphTestCase):
             self.client._batch([("GET", "/me/messages/x?$expand=attachments", None)])
         self.assertFalse(any(m not in {"GET", "POST"} for m, _ in self.state.requests))
         self.assertFalse(any("x" in p.split("/") for _, p in self.state.requests))
+
+    def test_message_reads_need_select_and_key_syntax_is_caught(self):
+        bypasses = ("/me/messages/x", "/me/mailFolders/inbox/messages",
+                    "/me/mailFolders/inbox/messages?$top=5", "/me/messages('x')",
+                    "/me/messages/x/attachments('a1')?$select=id",
+                    "/me/messages/x/attachments%28%27a1%27%29?$select=id",
+                    "/me/messages('x')/$value?$select=id")
+        for path in bypasses:
+            with self.assertRaises(SafetyError, msg=path):
+                self.client._request("GET", path)
+            with self.assertRaises(SafetyError, msg=path):
+                self.client._batch([("GET", path, None)])
+        self.assertEqual(self.state.requests, [("GET", "/me")])
+        # The same key syntax with a header $select is fine.
+        graph._check_request("GET", "/me/messages('x')?$select=id,subject")
+
+    def test_nan_retry_after_waits_the_default(self):
+        self.assertEqual(graph._wait("nan"), graph.DEFAULT_WAIT)
+        self.assertEqual(graph._wait("inf"), graph.DEFAULT_WAIT)
+        self.assertEqual(graph._wait("-3"), 0)
 
     def test_next_link_must_stay_on_base(self):
         with self.assertRaises(SafetyError):
