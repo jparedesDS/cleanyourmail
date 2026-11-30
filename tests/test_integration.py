@@ -542,6 +542,23 @@ class IntegrationTest(unittest.TestCase):
         after = json.loads(plan_file.read_text(encoding="utf-8"))
         self.assertFalse([a for a in after["actions"] if a["type"] == "unsubscribe"])
 
+    def test_printed_unsubscribe_hint_reviews_first_without_a_limit(self):
+        # Final review M4: --limit marks the plan decided, so the hint never carries it.
+        self._newsletter_only()
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        code, out, err = run_cli("plan", *self.extra_args)
+        self.assertEqual(code, 0, err + out)
+        plan_file = next((self.dir / "state").glob("*/plan.json"))
+        self.assertIn(f"python tools/mail.py unsubscribe {plan_file}\n", out)
+        self.assertNotIn("--limit", out)
+        plan = json.loads(plan_file.read_text(encoding="utf-8"))
+        plan["actions"] = [a for a in plan["actions"] if a["type"] == "unsubscribe"]
+        self.assertTrue(plan["actions"])
+        plan_file.write_text(json.dumps(plan), encoding="utf-8")
+        code, out, err = run_cli("apply", str(plan_file), *self.extra_args)
+        self.assertIn("only has unsubscribe actions", out)
+        self.assertNotIn("--limit", out)
+
     def _newsletter_only(self):
         for box in self.state.boxes.values():
             box.messages.clear()

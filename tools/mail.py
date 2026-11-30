@@ -1186,7 +1186,8 @@ def cmd_plan(args) -> int:
     say("Nothing has changed yet. Review the plan, then run:")
     say(f"  python tools/mail.py apply {path} --yes --action move")
     if any(action.get("type") == "unsubscribe" for action in plan.actions):
-        say(f"  python tools/mail.py unsubscribe {path} --yes --limit 10")
+        say(f"  python tools/mail.py unsubscribe {path}")
+        say("  (it only shows the requests; add --yes to send them, which cannot be undone)")
     return EXIT_OK
 
 
@@ -1644,7 +1645,8 @@ def cmd_apply(args) -> int:
         elif not args.action and any(item.get("type") == "unsubscribe"
                                      for item in plan.actions):
             say("This plan only has unsubscribe actions. Run:")
-            say(f"  python tools/mail.py unsubscribe {plan_path} --yes --limit 10")
+            say(f"  python tools/mail.py unsubscribe {plan_path}")
+            say("  (it only shows the requests; add --yes to send them, which cannot be undone)")
         else:
             say("Nothing to do for this plan and filter.")
         return EXIT_OK
