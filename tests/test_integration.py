@@ -642,7 +642,7 @@ class IntegrationTest(unittest.TestCase):
         try:
             connection.execute(
                 "UPDATE messages SET category = 'transactional' "
-                "WHERE from_addr = 'news@example.com'")
+                "WHERE from_addr = 'deals@shop.example'")
             connection.commit()
         finally:
             connection.close()

@@ -151,7 +151,8 @@ records them for audit only.
 - URLs must be public HTTPS (HTTP only if explicitly allowed), with no credentials, no local/
   private/link-local addresses, no non-standard ports (443, or 80 when HTTP is allowed).
 - No redirects, no cookies, no proxies, 32 KB response cap, explicit timeout.
-- Spam is excluded from unsubscribe actions.
+- Spam is excluded from unsubscribe actions. So is a sender whose domain also sends protected,
+  transactional or personal mail; its mail can still be filed.
 - At send time the plan's target and sender must match a `List-Unsubscribe` header that a scan
   read from that sender, and every sender of that header is checked against the protected senders
   and domains again. Scans keep these headers (never from spam) in the `unsub_sources` table of

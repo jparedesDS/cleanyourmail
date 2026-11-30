@@ -459,6 +459,31 @@ class PlanningTest(unittest.TestCase):
         self.assertIsNone(plan.groups[0].unsub)
         self.assertFalse(any(a["type"] == "unsubscribe" for a in plan.actions))
 
+    def test_no_unsubscribe_from_a_domain_with_protected_mail(self):
+        # Send time skips it ("sender/domain is protected"); the plan must not offer it.
+        promo = message(1, "promotion", "deals@shop.example",
+                        list_unsub="<https://shop.example/u>",
+                        list_unsub_post="List-Unsubscribe=One-Click")
+        order = message(2, "transactional", "orders@shop.example", protected=True,
+                        protected_reason="order notice")
+        plan = build_plan([promo, order], config())
+        group = next(g for g in plan.groups if g.category == "promotion")
+        self.assertIsNone(group.unsub)
+        self.assertEqual(group.recommended, "file")
+        self.assertFalse(any(a["type"] == "unsubscribe" for a in plan.actions))
+        moved = {u for a in plan.actions if a["type"] == "move" for u in a["uids"]}
+        self.assertEqual(moved, {1})
+        alone = build_plan([promo], config())
+        self.assertTrue(any(a["type"] == "unsubscribe" for a in alone.actions))
+
+    def test_senders_limit_does_not_pick_a_blocked_unsubscribe_only_group(self):
+        promo = message(1, "promotion", "deals@shop.example", date=RECENT,
+                        list_unsub="<https://shop.example/u>",
+                        list_unsub_post="List-Unsubscribe=One-Click")
+        order = message(2, "personal", "owner@shop.example")
+        plan = build_plan([promo, order], config(), senders=5)
+        self.assertEqual(plan.actions, [])
+
     def test_only_categories(self):
         messages = [message(1, "newsletter"), message(2, "promotion")]
         plan = build_plan(messages, config(), only_categories={"promotion"})

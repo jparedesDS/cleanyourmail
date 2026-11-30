@@ -139,6 +139,10 @@ def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
         if message.from_addr and (message.protected or message.category in KEEP_CATEGORIES)
     }
 
+    # Unsubscribing is skipped at send time for a domain with protected mail; never offer it.
+    protected_domains = {address.rsplit("@", 1)[-1] for address in protected_senders
+                         if "@" in address} - {""}
+
     for message in messages:
         category = message.category
         if only_categories and category not in only_categories:
@@ -149,7 +153,8 @@ def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
     for (category, subscription), items in buckets.items():
         counts = Counter(_sender_domain(item) for item in items)
         domain = min(counts, key=lambda d: (-counts[d], d))
-        group = _build_group(category, domain, subscription, items, config, mode, now, gmail)
+        group = _build_group(category, domain, subscription, items, config, mode, now, gmail,
+                             protected_domains)
         if group:
             groups.append(group)
             if group.protected:  # also its senders without protected mail of their own
@@ -285,7 +290,8 @@ def subscription_key(message: StoredMessage) -> str:
 
 
 def _build_group(category: str, domain: str, subscription: str, items: list[StoredMessage],
-                 config, mode: str, now, gmail: bool = False) -> Group | None:
+                 config, mode: str, now, gmail: bool = False,
+                 protected_domains: set[str] | frozenset[str] = frozenset()) -> Group | None:
     if not items:
         return None
     policy = config.policy
@@ -325,7 +331,8 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
             group.unsub = {key: value for key, value in chosen.items() if key != "raw"}
 
     never = {d.lower() for d in (policy.never_unsubscribe_domains or [])}
-    allowed_domain = not any(_sender_domain(item) in never for item in items)
+    allowed_domain = not any(_sender_domain(item) in never or
+                             _sender_domain(item) in protected_domains for item in items)
     if chosen and not allowed_domain:
         chosen = None
         group.unsub = None
