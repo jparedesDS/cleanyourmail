@@ -5,6 +5,8 @@ is configurable; the defaults are deliberately boring.
 
 ## Default taxonomy
 
+`init` writes this (`init --lang es` writes the Spanish names):
+
 ```toml
 [folders]
 root = "CleanYourMail"
@@ -15,10 +17,12 @@ newsletter = "Newsletters"
 promotion = "Promotions"
 social = "Social"
 notification = "Notifications"
-transactional = "Receipts"
-cold = "Cold"
-spam = "Spam"
+cold = "Outreach"
 ```
+
+A config without a `[taxonomy]` table (most 1.x configs) keeps the old built-in names, including
+`Cold` for outreach and `Receipts` for transactional mail. Keys you leave out of `[taxonomy]` fall
+back to those built-in names too.
 
 | Category | Folder/label | Planner behavior |
 |---|---|---|
