@@ -37,14 +37,47 @@
 [網站](https://cleanyourmail.org/) · [SKILL.md](skills/cleanyourmail/SKILL.md) ·
 [PROMPT.md](PROMPT.md) · [安全性](docs/SAFETY.md)
 
-## 從這裡開始
+## 我的信箱能用嗎？
 
-| 你的情況 | 開始方式 |
-|---|---|
-| 有信箱和程式設計代理 | 使用下方的代理快速開始。 |
-| 只有終端機，沒有代理 | 使用下方的 CLI 快速開始。 |
-| 想先看看效果 | [網站](https://cleanyourmail.org/)。 |
-| 需要安全規則 | [docs/SAFETY.md](docs/SAFETY.md)。 |
+| 你的信箱 | 能用嗎？ | 你需要什麼 |
+|---|---|---|
+| Gmail, Yahoo, iCloud, Fastmail | **可以用** | 一組應用程式密碼，在帳戶設定中建立。代理會告訴你在哪裡。 |
+| Outlook.com, Hotmail, Live | **多一步**：Microsoft 登入（隨 CleanYourMail 2.0 推出） | 在瀏覽器中用 Microsoft 登入。不需要應用程式密碼。 |
+| Microsoft 365（工作或學校） | **多一步**：Microsoft 登入（隨 CleanYourMail 2.0 推出），前提是你的組織允許 | 可能需要你的 IT 團隊先核准。 |
+| Proton Mail | **多一步**：Proton Mail Bridge | 在你的電腦上執行 Bridge（Proton 付費方案）。 |
+| 其他信箱 | **手動指南** | 一份手動清理的[逐步指南](skills/cleanyourmail/references/manual/generic.md)。你自己的郵件伺服器也可能可用：代理會先檢查。 |
+
+## 三種開始方式
+
+**1. Claude Code（最簡單）。** 在 Claude Code 中執行這兩個指令：
+
+```
+/plugin marketplace add jparedesDS/cleanyourmail
+/plugin install cleanyourmail@cleanyourmail
+```
+
+Claude Code 2.1.275 或更新版本也接受一個指令：
+`/plugin install cleanyourmail --marketplace jparedesDS/cleanyourmail`。然後只要說「清理我的收件匣」
+（或執行 `/cleanyourmail:cleanyourmail`）。skill 會一次問一個問題來引導你，缺少 Python 3.11+ 時也會幫你
+安裝。
+
+**2. 其他任何代理。** 在你的電腦上開啟 Codex、Cursor、Gemini CLI 或其他程式設計代理，貼上
+[`PROMPT.md`](PROMPT.md)，只改你的電子郵件地址。代理會在需要時下載 CleanYourMail，讀取
+[`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md) 並照做：移動任何郵件之前先給你看計畫
+（`plan.json`），先移動，讓你檢查，之後才退訂。請保存它給你的復原指令。它必須在你的電腦上執行，不能在
+網頁聊天或手機 App 裡執行。
+
+**3. 桌面 App。** 比起聊天更喜歡按鈕？
+[下載 CleanYourMail App](https://github.com/jparedesDS/cleanyourmail-app)。App 會另外更新，所以可能還
+沒有 CleanYourMail 2.0 的全部功能。
+
+## 安全嗎？
+
+| 不刪除任何郵件 | 每次移動都可以復原 | 在你的電腦上執行 |
+|---|---|---|
+| 郵件會被移動到 `CleanYourMail/...` 資料夾、Junk，或移出收件匣（封存）。從不使用 Trash，也從不永久刪除任何內容。 | 每次移動都有記錄，一個指令就能放回原處。兩個限制：退訂無法復原；垃圾郵件只能在服務商清空 Junk 之前放回。 | 沒有伺服器，沒有帳戶，沒有遙測。只讀郵件標頭，從不讀本文或附件。密碼留在你的電腦上，從不進入聊天。 |
+
+完整安全模型：[docs/SAFETY.md](docs/SAFETY.md)。
 
 ## 為什麼選擇 CleanYourMail
 
@@ -83,21 +116,6 @@
 - 不保證退訂請求一定能阻止寄件者。
 - 不會把 Gmail 標籤變成真正的資料夾。
 - 不繞過公司/學校政策、IMAP 限制或 Proton Bridge 要求。
-
-## 代理快速開始
-
-1. 複製儲存庫，並在代理中開啟該資料夾。
-2. 貼上 [`PROMPT.md`](PROMPT.md)，填入服務商和電子郵件地址。
-3. 在允許 `apply` 前審閱 `plan.json`。
-4. 保存 undo 指令。
-
-```bash
-git clone https://github.com/jparedesDS/cleanyourmail.git
-cd cleanyourmail
-```
-
-代理會讀取 [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md)，顯示計畫，先移動，驗證結果，然後才送出退訂請求。它不會跳過
-審閱。
 
 ## CLI 快速開始
 
@@ -167,7 +185,8 @@ python tools/mail.py undo --run <run> --yes
 | 服務商 | 驗證 | 說明 |
 |---|---|---|
 | Gmail / Google Workspace | 應用程式密碼（需 2FA） | 啟用 IMAP。標籤、封存、Junk、All Mail。 |
-| Outlook.com / Microsoft 365 | Microsoft 登入（`connect outlook`） | Outlook.com 個人帳戶可以登入，但 Microsoft 的 IMAP 伺服器會拒絕工作階段（`User is authenticated but not connected`，自 2026 年 10 月起有回報），因此目前無法清理；CleanYourMail 2.0（開發中）將改用 Microsoft Graph。Microsoft 365 工作帳戶在租用戶允許 IMAP 且管理員同意時可能可用；登入會儲存 refresh token 並自動更新。租用戶可能停用 SMTP AUTH。 |
+| Outlook.com / Hotmail (2.0) | Microsoft 登入（`connect outlook`） | 隨 CleanYourMail 2.0 推出：透過 Microsoft Graph（僅標頭）而非 IMAP 清理 Microsoft 個人帳戶。 |
+| Microsoft 365 (2.0) | Microsoft 登入（`connect outlook`） | 隨 CleanYourMail 2.0 推出：Microsoft 登入需要本專案的應用程式 ID，目前尚未發布。之後，工作或學校帳戶在租用戶允許 IMAP 且管理員同意時可能可用；登入會儲存 refresh token 並自動更新。租用戶可能停用 SMTP AUTH。 |
 | Yahoo | 應用程式密碼 | Account Security → Generate app password。 |
 | iCloud | App 專用密碼 | 需要 Apple 2FA。 |
 | Fastmail | 應用程式密碼 | 有範圍的 IMAP/SMTP 密碼；Sieve 匯出。 |

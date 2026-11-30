@@ -39,14 +39,48 @@ déplacement, que vous pouvez annuler.
 [Site](https://cleanyourmail.org/) · [SKILL.md](skills/cleanyourmail/SKILL.md) ·
 [PROMPT.md](PROMPT.md) · [Sécurité](docs/SAFETY.md)
 
-## Commencez ici
+## Ça marche avec ma messagerie ?
 
-| Vous avez | Commencez par |
-|---|---|
-| Une boîte et un agent | Le démarrage rapide avec agent, ci-dessous. |
-| Un terminal et aucun agent | Le démarrage rapide avec la CLI, ci-dessous. |
-| Envie de voir d’abord | [Le site](https://cleanyourmail.org/). |
-| Besoin des règles de sécurité | [docs/SAFETY.md](docs/SAFETY.md). |
+| Votre messagerie | Ça marche ? | Ce qu’il vous faut |
+|---|---|---|
+| Gmail, Yahoo, iCloud, Fastmail | **Fonctionne** | Un mot de passe d’application, créé dans les paramètres de votre compte. L’agent vous montre où. |
+| Outlook.com, Hotmail, Live | **Une étape de plus :** connexion Microsoft (arrive avec CleanYourMail 2.0) | Vous vous connectez avec Microsoft dans votre navigateur. Pas de mot de passe d’application. |
+| Microsoft 365 (travail ou école) | **Une étape de plus :** connexion Microsoft (arrive avec CleanYourMail 2.0), si votre organisation l’autorise | Votre service informatique devra peut-être l’approuver d’abord. |
+| Proton Mail | **Une étape de plus :** Proton Mail Bridge | Bridge lancé sur votre ordinateur (offres Proton payantes). |
+| Autre chose | **Guide manuel** | Un [guide pas à pas](skills/cleanyourmail/references/manual/generic.md) pour nettoyer à la main. Votre propre serveur de messagerie peut aussi fonctionner : l’agent vérifie d’abord. |
+
+## Trois façons de commencer
+
+**1. Claude Code (le plus simple).** Lancez ces deux commandes dans Claude Code :
+
+```
+/plugin marketplace add jparedesDS/cleanyourmail
+/plugin install cleanyourmail@cleanyourmail
+```
+
+Claude Code 2.1.275 ou plus récent accepte aussi une seule commande :
+`/plugin install cleanyourmail --marketplace jparedesDS/cleanyourmail`. Dites ensuite simplement
+« Nettoie ma boîte mail » (ou lancez `/cleanyourmail:cleanyourmail`). La skill vous guide une question
+à la fois et vous aide à installer Python 3.11+ s’il manque.
+
+**2. N’importe quel autre agent.** Ouvrez Codex, Cursor, Gemini CLI ou un autre agent de code sur votre
+ordinateur, collez [`PROMPT.md`](PROMPT.md) et changez seulement votre adresse e-mail. L’agent
+télécharge CleanYourMail si besoin, lit [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md)
+et le suit : il vous montre le plan (`plan.json`) avant tout déplacement, déplace d’abord, vous laisse
+vérifier, et seulement ensuite envoie les désabonnements. Gardez la commande d’annulation qu’il vous
+donne. Il doit tourner sur votre ordinateur, pas dans un chat web ni dans l’app mobile.
+
+**3. L’application de bureau.** Vous préférez des boutons à un chat ?
+[Téléchargez l’app CleanYourMail](https://github.com/jparedesDS/cleanyourmail-app). L’app est mise à
+jour séparément, elle n’a donc peut-être pas encore toutes les nouveautés de CleanYourMail 2.0.
+
+## Est-ce sûr ?
+
+| Rien n’est supprimé | Chaque déplacement peut être annulé | Tourne sur votre ordinateur |
+|---|---|---|
+| Le courrier est déplacé vers des dossiers `CleanYourMail/...`, vers Junk ou hors de la boîte de réception (archive). La Trash n’est jamais utilisée et rien n’est jamais supprimé définitivement. | Chaque déplacement est enregistré, et une commande le remet en place. Deux limites : un désabonnement ne peut pas être annulé, et le spam ne peut être remis en place que jusqu’à ce que le fournisseur vide Junk. | Pas de serveur, pas de compte, pas de télémétrie. Il lit uniquement les en-têtes, jamais le corps des messages ni les pièces jointes. Les mots de passe restent sur votre ordinateur et ne passent jamais par le chat. |
+
+Modèle de sécurité complet : [docs/SAFETY.md](docs/SAFETY.md).
 
 ## Pourquoi CleanYourMail
 
@@ -95,21 +129,6 @@ déplacement, que vous pouvez annuler.
 - Il ne garantit pas qu’une demande de désabonnement arrête un expéditeur.
 - Il ne transforme pas les libellés Gmail en dossiers réels.
 - Il ne contourne pas une politique d’entreprise/école, les restrictions IMAP ou Proton Bridge.
-
-## Démarrage rapide avec un agent
-
-1. Clonez le dépôt et ouvrez le dossier dans votre agent.
-2. Collez [`PROMPT.md`](PROMPT.md) et renseignez votre fournisseur et votre adresse.
-3. Relisez `plan.json` avant d’autoriser `apply`.
-4. Gardez la commande d’undo.
-
-```bash
-git clone https://github.com/jparedesDS/cleanyourmail.git
-cd cleanyourmail
-```
-
-L’agent lit [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md), vous montre le plan, déplace d’abord, vérifie le résultat, puis
-envoie les demandes de désabonnement. Il ne saute pas la relecture.
 
 ## Démarrage rapide avec la CLI
 
@@ -181,7 +200,8 @@ Modèle de menace complet : [docs/SAFETY.md](docs/SAFETY.md).
 | Fournisseur | Authentification | Notes |
 |---|---|---|
 | Gmail / Google Workspace | App Password (2FA requise) | Activez IMAP. Libellés ; archive ; Junk ; All Mail. |
-| Outlook.com / Microsoft 365 | Connexion Microsoft (`connect outlook`) | Les comptes Outlook.com personnels se connectent, mais les serveurs IMAP de Microsoft refusent la session (`User is authenticated but not connected`, signalé depuis octobre 2026) : le nettoyage ne fonctionne donc pas pour eux aujourd’hui ; CleanYourMail 2.0 (en cours) les fait passer à Microsoft Graph. Les comptes professionnels Microsoft 365 peuvent fonctionner si le tenant autorise IMAP et qu’un administrateur donne son consentement ; la connexion stocke un refresh token et le renouvelle automatiquement. Le tenant peut désactiver SMTP AUTH. |
+| Outlook.com / Hotmail (2.0) | Connexion Microsoft (`connect outlook`) | Arrive avec CleanYourMail 2.0, qui nettoie les comptes Microsoft personnels via Microsoft Graph (en-têtes uniquement) au lieu d’IMAP. |
+| Microsoft 365 (2.0) | Connexion Microsoft (`connect outlook`) | Arrive avec CleanYourMail 2.0 : la connexion Microsoft a besoin de l’ID d’application du projet, qui n’est pas encore publié. Ensuite, les comptes professionnels ou scolaires peuvent fonctionner si le tenant autorise IMAP et qu’un administrateur donne son consentement ; la connexion stocke un refresh token et le renouvelle automatiquement. Le tenant peut désactiver SMTP AUTH. |
 | Yahoo | Mot de passe d’application | Account Security → Generate app password. |
 | iCloud | Mot de passe spécifique | Apple exige la 2FA. |
 | Fastmail | Mot de passe d’application | Mot de passe IMAP/SMTP limité ; export Sieve. |

@@ -283,6 +283,7 @@ class SkillTest(unittest.TestCase):
                 "tiers": ("Works", "One extra step", "Manual guide"),
                 "cards": ("Nothing is deleted", "Every move can be undone", "Runs on your computer"),
                 "next": "## What it does",
+                "junk": "until the provider empties Junk",
             },
             "README.es.md": {
                 "heading": "## ¿Funciona con mi correo?",
@@ -290,8 +291,72 @@ class SkillTest(unittest.TestCase):
                 "cards": ("No se borra nada", "Cada movimiento se puede deshacer",
                           "Se ejecuta en tu ordenador"),
                 "next": "## Qué hace",
+                "junk": "hasta que el proveedor vacíe",
+            },
+            "README.pt-BR.md": {
+                "heading": "## Funciona com o meu e-mail?",
+                "tiers": ("Funciona", "Um passo a mais", "Guia manual"),
+                "cards": ("Nada é apagado", "Cada movimentação pode ser desfeita",
+                          "Roda no seu computador"),
+                "next": "## O que ele faz",
+                "junk": "até o provedor esvaziar o Junk",
+            },
+            "README.fr.md": {
+                "heading": "## Ça marche avec ma messagerie ?",
+                "tiers": ("Fonctionne", "Une étape de plus", "Guide manuel"),
+                "cards": ("Rien n’est supprimé", "Chaque déplacement peut être annulé",
+                          "Tourne sur votre ordinateur"),
+                "next": "## Ce qu’il fait",
+                "junk": "jusqu’à ce que le fournisseur vide Junk",
+            },
+            "README.de.md": {
+                "heading": "## Funktioniert es mit meinem E-Mail-Konto?",
+                "tiers": ("Funktioniert", "Ein Schritt mehr", "Manuelle Anleitung"),
+                "cards": ("Nichts wird gelöscht", "Jede Verschiebung lässt sich rückgängig machen",
+                          "Läuft auf deinem Computer"),
+                "next": "## Was es macht",
+                "junk": "bis der Anbieter Junk leert",
+            },
+            "README.it.md": {
+                "heading": "## Funziona con la mia email?",
+                "tiers": ("Funziona", "Un passaggio in più", "Guida manuale"),
+                "cards": ("Non si elimina nulla", "Ogni spostamento si può annullare",
+                          "Gira sul tuo computer"),
+                "next": "## Cosa fa",
+                "junk": "finché il provider non svuota Junk",
+            },
+            "README.ja.md": {
+                "heading": "## 自分のメールで使えますか？",
+                "tiers": ("使えます", "ひと手間必要", "手動ガイド"),
+                "cards": ("何も削除しません", "すべての移動は元に戻せます",
+                          "あなたのコンピューターで動きます"),
+                "next": "## できること",
+                "junk": "プロバイダーが Junk を空にするまで",
+            },
+            "README.zh-CN.md": {
+                "heading": "## 我的邮箱能用吗？",
+                "tiers": ("可以用", "多一步", "手动指南"),
+                "cards": ("不删除任何邮件", "每次移动都可以撤销", "在你的电脑上运行"),
+                "next": "## 它能做什么",
+                "junk": "在服务商清空 Junk 之前",
+            },
+            "README.zh-TW.md": {
+                "heading": "## 我的信箱能用嗎？",
+                "tiers": ("可以用", "多一步", "手動指南"),
+                "cards": ("不刪除任何郵件", "每次移動都可以復原", "在你的電腦上執行"),
+                "next": "## 它能做什麼",
+                "junk": "在服務商清空 Junk 之前",
+            },
+            "README.ko.md": {
+                "heading": "## 내 메일에서 작동하나요?",
+                "tiers": ("작동합니다", "한 단계 더", "수동 가이드"),
+                "cards": ("아무것도 삭제하지 않습니다", "모든 이동은 되돌릴 수 있습니다",
+                          "내 컴퓨터에서 실행됩니다"),
+                "next": "## 하는 일",
+                "junk": "제공업체가 Junk를 비우기 전까지",
             },
         }
+        self.assertEqual(set(expected), set(READMES))
         for relative, parts in expected.items():
             text = (ROOT / relative).read_text(encoding="utf-8")
             with self.subTest(path=relative):
@@ -305,8 +370,8 @@ class SkillTest(unittest.TestCase):
                                "/plugin marketplace add jparedesDS/cleanyourmail",
                                "/plugin install cleanyourmail@cleanyourmail",
                                "https://github.com/jparedesDS/cleanyourmail-app",
-                               "until the provider empties Junk" if relative == "README.md"
-                               else "hasta que el proveedor vacíe"):
+                               "`plan.json`", "`/cleanyourmail:cleanyourmail`",
+                               "`CleanYourMail/...`", parts["junk"]):
                     self.assertIn(phrase, start)
                 self.assertIn("skills/cleanyourmail/references/manual/", start)
                 # Microsoft sign-in needs the project's app ID: Outlook and Microsoft 365

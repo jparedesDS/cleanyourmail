@@ -39,14 +39,48 @@ rückgängig machen kannst.
 [Website](https://cleanyourmail.org/) · [SKILL.md](skills/cleanyourmail/SKILL.md) ·
 [PROMPT.md](PROMPT.md) · [Sicherheit](docs/SAFETY.md)
 
-## Starte hier
+## Funktioniert es mit meinem E-Mail-Konto?
 
-| Du hast | Starte mit |
-|---|---|
-| Ein Postfach und einen Agenten | Dem Agenten-Schnellstart unten. |
-| Ein Terminal und keinen Agenten | Dem CLI-Schnellstart unten. |
-| Willst es zuerst sehen | [Die Website](https://cleanyourmail.org/). |
-| Brauchst die Sicherheitsregeln | [docs/SAFETY.md](docs/SAFETY.md). |
+| Dein E-Mail-Konto | Funktioniert es? | Was du brauchst |
+|---|---|---|
+| Gmail, Yahoo, iCloud, Fastmail | **Funktioniert** | Ein App-Passwort, erstellt in deinen Kontoeinstellungen. Der Agent zeigt dir, wo. |
+| Outlook.com, Hotmail, Live | **Ein Schritt mehr:** Microsoft-Anmeldung (kommt mit CleanYourMail 2.0) | Du meldest dich in deinem Browser bei Microsoft an. Kein App-Passwort. |
+| Microsoft 365 (Arbeit oder Schule) | **Ein Schritt mehr:** Microsoft-Anmeldung (kommt mit CleanYourMail 2.0), wenn deine Organisation es erlaubt | Deine IT muss es eventuell zuerst freigeben. |
+| Proton Mail | **Ein Schritt mehr:** Proton Mail Bridge | Bridge läuft auf deinem Computer (kostenpflichtige Proton-Tarife). |
+| Alles andere | **Manuelle Anleitung** | Eine [Schritt-für-Schritt-Anleitung](skills/cleanyourmail/references/manual/generic.md) zum Aufräumen von Hand. Dein eigener Mailserver kann auch funktionieren: Der Agent prüft das zuerst. |
+
+## Drei Wege zum Start
+
+**1. Claude Code (am einfachsten).** Führe diese zwei Befehle in Claude Code aus:
+
+```
+/plugin marketplace add jparedesDS/cleanyourmail
+/plugin install cleanyourmail@cleanyourmail
+```
+
+Claude Code 2.1.275 oder neuer akzeptiert auch einen einzigen Befehl:
+`/plugin install cleanyourmail --marketplace jparedesDS/cleanyourmail`. Sag dann einfach „Räum meinen
+Posteingang auf“ (oder führe `/cleanyourmail:cleanyourmail` aus). Die Skill führt dich Frage für Frage
+und hilft dir, Python 3.11+ zu installieren, falls es fehlt.
+
+**2. Jeder andere Agent.** Öffne Codex, Cursor, Gemini CLI oder einen anderen Coding-Agenten auf deinem
+Computer, füge [`PROMPT.md`](PROMPT.md) ein und ändere nur deine E-Mail-Adresse. Der Agent lädt
+CleanYourMail bei Bedarf herunter, liest [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md)
+und folgt ihr: Er zeigt dir den Plan (`plan.json`), bevor sich etwas bewegt, verschiebt zuerst, lässt
+dich prüfen und meldet erst danach ab. Bewahre den Befehl zum Rückgängigmachen auf, den er dir gibt.
+Er muss auf deinem Computer laufen, nicht in einem Web-Chat oder in der Handy-App.
+
+**3. Die Desktop-App.** Lieber Buttons als Chat?
+[Lade die CleanYourMail-App herunter](https://github.com/jparedesDS/cleanyourmail-app). Die App wird
+separat aktualisiert und hat daher eventuell noch nicht alle Funktionen von CleanYourMail 2.0.
+
+## Ist es sicher?
+
+| Nichts wird gelöscht | Jede Verschiebung lässt sich rückgängig machen | Läuft auf deinem Computer |
+|---|---|---|
+| Mail wird in `CleanYourMail/...`-Ordner, nach Junk oder aus dem Posteingang heraus (Archiv) verschoben. Trash wird nie benutzt, und nichts wird jemals dauerhaft gelöscht. | Jede Verschiebung wird protokolliert, und ein Befehl macht sie rückgängig. Zwei Grenzen: Abmeldungen lassen sich nicht rückgängig machen, und Spam lässt sich nur zurückholen, bis der Anbieter Junk leert. | Kein Server, kein Konto, keine Telemetrie. Es liest nur Header, nie Nachrichtentexte oder Anhänge. Passwörter bleiben auf deinem Computer und landen nie im Chat. |
+
+Vollständiges Sicherheitsmodell: [docs/SAFETY.md](docs/SAFETY.md).
 
 ## Warum CleanYourMail
 
@@ -95,21 +129,6 @@ rückgängig machen kannst.
 - Es garantiert nicht, dass eine Abmeldung einen Absender stoppt.
 - Es macht aus Gmail-Labels keine echten Ordner.
 - Es umgeht keine Firmen-/Schulpolitik, IMAP-Einschränkungen oder Proton-Bridge-Anforderungen.
-
-## Schnellstart mit einem Agenten
-
-1. Klone das Repository und öffne den Ordner in deinem Agenten.
-2. Füge [`PROMPT.md`](PROMPT.md) ein und trage Anbieter und Adresse ein.
-3. Prüfe `plan.json`, bevor du `apply` erlaubst.
-4. Behalte den Undo-Befehl.
-
-```bash
-git clone https://github.com/jparedesDS/cleanyourmail.git
-cd cleanyourmail
-```
-
-Der Agent liest [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md), zeigt den Plan, verschiebt zuerst, prüft das Ergebnis und sendet
-erst danach Abmeldungen. Die Prüfung wird nicht übersprungen.
 
 ## Schnellstart mit der CLI
 
@@ -181,7 +200,8 @@ Vollständiges Bedrohungsmodell: [docs/SAFETY.md](docs/SAFETY.md).
 | Anbieter | Authentifizierung | Hinweise |
 |---|---|---|
 | Gmail / Google Workspace | App-Passwort (2FA nötig) | IMAP aktivieren. Labels; Archiv; Junk; All Mail. |
-| Outlook.com / Microsoft 365 | Microsoft-Anmeldung (`connect outlook`) | Private Outlook.com-Konten melden sich an, aber die IMAP-Server von Microsoft lehnen die Sitzung ab (`User is authenticated but not connected`, seit Oktober 2026 gemeldet); die Bereinigung funktioniert dafür derzeit nicht. CleanYourMail 2.0 (in Arbeit) stellt sie auf Microsoft Graph um. Microsoft-365-Geschäftskonten können funktionieren, wenn der Tenant IMAP erlaubt und ein Administrator zustimmt; die Anmeldung speichert ein Refresh-Token und erneuert es automatisch. Der Tenant kann SMTP AUTH deaktivieren. |
+| Outlook.com / Hotmail (2.0) | Microsoft-Anmeldung (`connect outlook`) | Kommt mit CleanYourMail 2.0, das private Microsoft-Konten über Microsoft Graph (nur Header) statt über IMAP bereinigt. |
+| Microsoft 365 (2.0) | Microsoft-Anmeldung (`connect outlook`) | Kommt mit CleanYourMail 2.0: Die Microsoft-Anmeldung braucht die App-ID des Projekts, die noch nicht veröffentlicht ist. Danach können Arbeits- oder Schulkonten funktionieren, wenn der Tenant IMAP erlaubt und ein Administrator zustimmt; die Anmeldung speichert ein Refresh-Token und erneuert es automatisch. Der Tenant kann SMTP AUTH deaktivieren. |
 | Yahoo | App-Passwort | Account Security → Generate app password. |
 | iCloud | App-spezifisches Passwort | Apple 2FA nötig. |
 | Fastmail | App-Passwort | Begrenztes IMAP/SMTP-Passwort; Sieve-Export. |

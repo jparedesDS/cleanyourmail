@@ -37,14 +37,47 @@
 [웹사이트](https://cleanyourmail.org/) · [SKILL.md](skills/cleanyourmail/SKILL.md) ·
 [PROMPT.md](PROMPT.md) · [보안](docs/SAFETY.md)
 
-## 여기서 시작하세요
+## 내 메일에서 작동하나요?
 
-| 상황 | 시작 방법 |
-|---|---|
-| 메일함과 코딩 에이전트가 있음 | 아래의 에이전트 빠른 시작을 사용하세요. |
-| 터미널만 있고 에이전트는 없음 | 아래의 CLI 빠른 시작을 사용하세요. |
-| 먼저 보고 싶음 | [웹사이트](https://cleanyourmail.org/). |
-| 보안 규칙이 필요함 | [docs/SAFETY.md](docs/SAFETY.md). |
+| 내 메일 | 작동하나요? | 필요한 것 |
+|---|---|---|
+| Gmail, Yahoo, iCloud, Fastmail | **작동합니다** | 계정 설정에서 만드는 앱 비밀번호. 위치는 에이전트가 알려 줍니다. |
+| Outlook.com, Hotmail, Live | **한 단계 더:** Microsoft 로그인(CleanYourMail 2.0과 함께 제공) | 브라우저에서 Microsoft로 로그인합니다. 앱 비밀번호는 필요 없습니다. |
+| Microsoft 365(직장 또는 학교) | **한 단계 더:** Microsoft 로그인(CleanYourMail 2.0과 함께 제공), 조직이 허용하는 경우 | IT 팀이 먼저 승인해야 할 수 있습니다. |
+| Proton Mail | **한 단계 더:** Proton Mail Bridge | 내 컴퓨터에서 Bridge 실행(Proton 유료 요금제). |
+| 그 밖의 메일 | **수동 가이드** | 직접 정리하는 [단계별 가이드](skills/cleanyourmail/references/manual/generic.md). 자체 메일 서버도 작동할 수 있습니다. 에이전트가 먼저 확인합니다. |
+
+## 시작하는 세 가지 방법
+
+**1. Claude Code(가장 쉬움).** Claude Code 안에서 다음 두 명령을 실행하세요:
+
+```
+/plugin marketplace add jparedesDS/cleanyourmail
+/plugin install cleanyourmail@cleanyourmail
+```
+
+Claude Code 2.1.275 이상은 명령 하나도 받습니다:
+`/plugin install cleanyourmail --marketplace jparedesDS/cleanyourmail`. 그다음 "내 메일함을 정리해 줘"라고
+말하면 됩니다(또는 `/cleanyourmail:cleanyourmail` 실행). 스킬이 한 번에 한 질문씩 안내하고, Python 3.11+가
+없으면 설치를 도와줍니다.
+
+**2. 다른 에이전트.** 내 컴퓨터에서 Codex, Cursor, Gemini CLI 또는 다른 코딩 에이전트를 열고
+[`PROMPT.md`](PROMPT.md)를 붙여넣은 뒤 이메일 주소만 바꾸세요. 에이전트는 필요하면 CleanYourMail을
+내려받고 [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md)를 읽고 따릅니다. 무엇이든 옮기기
+전에 계획(`plan.json`)을 보여 주고, 먼저 이동하고, 확인하게 한 다음에야 수신 거부합니다. 알려 주는 되돌리기
+명령은 보관하세요. 웹 채팅이나 휴대폰 앱이 아니라 내 컴퓨터에서 실행해야 합니다.
+
+**3. 데스크톱 앱.** 채팅보다 버튼이 좋다면
+[CleanYourMail 앱을 내려받으세요](https://github.com/jparedesDS/cleanyourmail-app). 앱은 따로 업데이트되므로
+CleanYourMail 2.0의 모든 기능이 아직 없을 수 있습니다.
+
+## 안전한가요?
+
+| 아무것도 삭제하지 않습니다 | 모든 이동은 되돌릴 수 있습니다 | 내 컴퓨터에서 실행됩니다 |
+|---|---|---|
+| 메일은 `CleanYourMail/...` 폴더, Junk 또는 받은편지함 밖(보관)으로 이동합니다. Trash는 사용하지 않으며 어떤 것도 영구 삭제하지 않습니다. | 모든 이동이 기록되고 명령 하나로 되돌립니다. 두 가지 한계: 수신 거부는 되돌릴 수 없고, 스팸은 제공업체가 Junk를 비우기 전까지만 되돌릴 수 있습니다. | 서버 없음, 계정 없음, 텔레메트리 없음. 헤더만 읽고 본문이나 첨부 파일은 읽지 않습니다. 비밀번호는 내 컴퓨터에 남고 채팅에 들어가지 않습니다. |
+
+전체 보안 모델: [docs/SAFETY.md](docs/SAFETY.md).
 
 ## CleanYourMail을 선택하는 이유
 
@@ -87,21 +120,6 @@
 - 수신 거부 요청이 발신자를 멈춘다고 보장하지 않습니다.
 - Gmail 라벨을 실제 폴더로 만들지 않습니다.
 - 회사/학교 정책, IMAP 제한, Proton Bridge 요구 사항을 우회하지 않습니다.
-
-## 에이전트 빠른 시작
-
-1. 저장소를 클론하고 에이전트에서 폴더를 엽니다.
-2. [`PROMPT.md`](PROMPT.md)를 붙여넣고 제공업체와 이메일 주소를 입력합니다.
-3. `apply`를 허용하기 전에 `plan.json`을 검토합니다.
-4. undo 명령을 보관합니다.
-
-```bash
-git clone https://github.com/jparedesDS/cleanyourmail.git
-cd cleanyourmail
-```
-
-에이전트는 [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md)를 읽고, 계획을 보여주고, 먼저 이동하고, 결과를 검증한 뒤에만 수신
-거부 요청을 보냅니다. 검토를 건너뛰지 않습니다.
 
 ## CLI 빠른 시작
 
@@ -171,7 +189,8 @@ python tools/mail.py undo --run <run> --yes
 | 제공업체 | 인증 | 참고 |
 |---|---|---|
 | Gmail / Google Workspace | 앱 비밀번호(2FA 필요) | IMAP 활성화. 라벨, 보관, Junk, All Mail. |
-| Outlook.com / Microsoft 365 | Microsoft 로그인(`connect outlook`) | Outlook.com 개인 계정은 로그인되지만 Microsoft의 IMAP 서버가 세션을 거부하므로(`User is authenticated but not connected`, 2026년 10월부터 보고됨) 현재는 정리할 수 없습니다. CleanYourMail 2.0(개발 중)은 Microsoft Graph로 전환합니다. Microsoft 365 직장 계정은 테넌트가 IMAP을 허용하고 관리자가 동의하면 작동할 수 있습니다. 로그인은 refresh token을 저장하고 자동으로 갱신합니다. 테넌트가 SMTP AUTH를 막을 수 있습니다. |
+| Outlook.com / Hotmail (2.0) | Microsoft 로그인(`connect outlook`) | CleanYourMail 2.0과 함께 제공: 개인 Microsoft 계정을 IMAP 대신 Microsoft Graph(헤더만)로 정리합니다. |
+| Microsoft 365 (2.0) | Microsoft 로그인(`connect outlook`) | CleanYourMail 2.0과 함께 제공: Microsoft 로그인에는 프로젝트의 앱 ID가 필요하지만 아직 공개되지 않았습니다. 그 후 직장 또는 학교 계정은 테넌트가 IMAP을 허용하고 관리자가 동의하면 작동할 수 있습니다. 로그인은 refresh token을 저장하고 자동으로 갱신합니다. 테넌트가 SMTP AUTH를 막을 수 있습니다. |
 | Yahoo | 앱 비밀번호 | Account Security → Generate app password. |
 | iCloud | 앱 전용 비밀번호 | Apple 2FA 필요. |
 | Fastmail | 앱 비밀번호 | 범위가 제한된 IMAP/SMTP 비밀번호, Sieve 내보내기. |

@@ -37,14 +37,49 @@
 [ウェブサイト](https://cleanyourmail.org/) · [SKILL.md](skills/cleanyourmail/SKILL.md) ·
 [PROMPT.md](PROMPT.md) · [安全性](docs/SAFETY.md)
 
-## ここから始める
+## 自分のメールで使えますか？
 
-| あなたの環境 | 開始方法 |
-|---|---|
-| メールボックスとコーディングエージェント | 下の「エージェントでのクイックスタート」へ。 |
-| ターミナルだけでエージェントなし | 下の「CLI でのクイックスタート」へ。 |
-| まず見てみたい | [ウェブサイト](https://cleanyourmail.org/)。 |
-| 安全ルールが必要 | [docs/SAFETY.md](docs/SAFETY.md)。 |
+| あなたのメール | 使える？ | 必要なもの |
+|---|---|---|
+| Gmail, Yahoo, iCloud, Fastmail | **使えます** | アカウント設定で作るアプリパスワード。場所はエージェントが案内します。 |
+| Outlook.com, Hotmail, Live | **ひと手間必要**：Microsoft サインイン（CleanYourMail 2.0 で対応予定） | ブラウザーで Microsoft にサインインします。アプリパスワードは不要です。 |
+| Microsoft 365（職場・学校） | **ひと手間必要**：Microsoft サインイン（CleanYourMail 2.0 で対応予定）、組織が許可している場合 | 先に IT 部門の承認が必要な場合があります。 |
+| Proton Mail | **ひと手間必要**：Proton Mail Bridge | お使いのコンピューターで Bridge を起動しておきます（Proton の有料プラン）。 |
+| その他 | **手動ガイド** | 手作業で整理するための[ステップごとのガイド](skills/cleanyourmail/references/manual/generic.md)。独自のメールサーバーでも使える場合があります。エージェントが先に確認します。 |
+
+## 始め方は 3 通り
+
+**1. Claude Code（いちばん簡単）。** Claude Code の中で次の 2 つのコマンドを実行します：
+
+```
+/plugin marketplace add jparedesDS/cleanyourmail
+/plugin install cleanyourmail@cleanyourmail
+```
+
+Claude Code 2.1.275 以降では 1 つのコマンドでも構いません：
+`/plugin install cleanyourmail --marketplace jparedesDS/cleanyourmail`。あとは「受信箱を整理して」と
+言うだけです（または `/cleanyourmail:cleanyourmail` を実行）。スキルが 1 問ずつ案内し、Python 3.11+
+がなければインストールを手伝います。
+
+**2. ほかのエージェント。** お使いのコンピューターで Codex、Cursor、Gemini CLI などのコーディング
+エージェントを開き、[`PROMPT.md`](PROMPT.md) を貼り付けて、メールアドレスだけを書き換えます。
+エージェントは必要なら CleanYourMail をダウンロードし、
+[`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md) を読んでそれに従います。何かを
+移動する前に計画（`plan.json`）を見せ、まず移動し、あなたに確認してもらってから、配信停止を行います。
+渡された取り消しコマンドは保管してください。Web チャットやスマホアプリではなく、あなたの
+コンピューター上で動かす必要があります。
+
+**3. デスクトップアプリ。** チャットよりボタンがいいなら
+[CleanYourMail アプリをダウンロード](https://github.com/jparedesDS/cleanyourmail-app)してください。
+アプリは別に更新されるため、CleanYourMail 2.0 の機能がまだすべて入っていない場合があります。
+
+## 安全ですか？
+
+| 何も削除しません | すべての移動は元に戻せます | あなたのコンピューターで動きます |
+|---|---|---|
+| メールは `CleanYourMail/...` フォルダ、Junk、または受信箱の外（アーカイブ）へ移動されます。Trash は使わず、完全削除も一切しません。 | すべての移動は記録され、1 つのコマンドで元に戻せます。制限は 2 つ：配信停止は元に戻せません。スパムはプロバイダーが Junk を空にするまでしか戻せません。 | サーバーなし、アカウントなし、テレメトリなし。ヘッダーだけを読み、本文や添付ファイルは読みません。パスワードはあなたのコンピューターに残り、チャットには入りません。 |
+
+安全モデルの全体：[docs/SAFETY.md](docs/SAFETY.md)。
 
 ## CleanYourMail を選ぶ理由
 
@@ -90,21 +125,6 @@
 - 配信停止リクエストが送信者を止めることを保証しません。
 - Gmail のラベルを実際のフォルダにはしません。
 - 会社/学校のポリシー、IMAP 制限、Proton Bridge の要件を回避しません。
-
-## エージェントでのクイックスタート
-
-1. リポジトリをクローンし、フォルダをエージェントで開きます。
-2. [`PROMPT.md`](PROMPT.md) を貼り付け、プロバイダーとメールアドレスを入力します。
-3. `apply` を許可する前に `plan.json` を確認します。
-4. undo コマンドを保存します。
-
-```bash
-git clone https://github.com/jparedesDS/cleanyourmail.git
-cd cleanyourmail
-```
-
-エージェントは [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md) を読み、計画を表示し、先に移動し、結果を検証してから
-配信停止を送ります。レビューを飛ばすことはありません。
 
 ## CLI でのクイックスタート
 
@@ -175,7 +195,8 @@ python tools/mail.py undo --run <run> --yes
 | プロバイダー | 認証 | メモ |
 |---|---|---|
 | Gmail / Google Workspace | アプリパスワード（2FA 必須） | IMAP を有効化。ラベル、アーカイブ、Junk、All Mail。 |
-| Outlook.com / Microsoft 365 | Microsoft サインイン（`connect outlook`） | Outlook.com の個人アカウントはサインインできますが、Microsoft の IMAP サーバーがセッションを拒否するため（`User is authenticated but not connected`、2026年10月から報告）、現在はクリーンアップできません。CleanYourMail 2.0（開発中）では Microsoft Graph に移行します。Microsoft 365 の職場アカウントは、テナントが IMAP を許可し管理者が同意すれば動作する場合があります。サインインは refresh token を保存し、自動で更新します。テナントが SMTP AUTH を無効化する場合があります。 |
+| Outlook.com / Hotmail (2.0) | Microsoft サインイン（`connect outlook`） | CleanYourMail 2.0 で対応予定。個人の Microsoft アカウントを IMAP ではなく Microsoft Graph（ヘッダーのみ）で整理します。 |
+| Microsoft 365 (2.0) | Microsoft サインイン（`connect outlook`） | CleanYourMail 2.0 で対応予定。Microsoft サインインにはプロジェクトのアプリ ID が必要ですが、まだ公開されていません。その後、職場・学校アカウントは、テナントが IMAP を許可し管理者が同意すれば動作する場合があります。サインインは refresh token を保存し、自動で更新します。テナントが SMTP AUTH を無効化する場合があります。 |
 | Yahoo | アプリパスワード | Account Security → Generate app password。 |
 | iCloud | アプリ専用パスワード | Apple の 2FA が必要。 |
 | Fastmail | アプリパスワード | スコープ付き IMAP/SMTP パスワード。Sieve エクスポート。 |

@@ -39,14 +39,48 @@ annullarlo.
 [Sito](https://cleanyourmail.org/) · [SKILL.md](skills/cleanyourmail/SKILL.md) ·
 [PROMPT.md](PROMPT.md) · [Sicurezza](docs/SAFETY.md)
 
-## Inizia qui
+## Funziona con la mia email?
 
-| Hai | Inizia da |
-|---|---|
-| Una casella e un agente | L’avvio rapido con agente, qui sotto. |
-| Un terminale e nessun agente | L’avvio rapido con la CLI, qui sotto. |
-| Vuoi vederlo prima | [Il sito](https://cleanyourmail.org/). |
-| Ti servono le regole di sicurezza | [docs/SAFETY.md](docs/SAFETY.md). |
+| La tua email | Funziona? | Cosa ti serve |
+|---|---|---|
+| Gmail, Yahoo, iCloud, Fastmail | **Funziona** | Una password per le app, creata nelle impostazioni del tuo account. L’agente ti mostra dove. |
+| Outlook.com, Hotmail, Live | **Un passaggio in più:** accesso Microsoft (arriva con CleanYourMail 2.0) | Accedi con Microsoft nel tuo browser. Nessuna password per le app. |
+| Microsoft 365 (lavoro o scuola) | **Un passaggio in più:** accesso Microsoft (arriva con CleanYourMail 2.0), se la tua organizzazione lo consente | Il tuo reparto IT potrebbe doverlo approvare prima. |
+| Proton Mail | **Un passaggio in più:** Proton Mail Bridge | Bridge in esecuzione sul tuo computer (piani Proton a pagamento). |
+| Qualsiasi altra | **Guida manuale** | Una [guida passo passo](skills/cleanyourmail/references/manual/generic.md) per pulire a mano. Anche il tuo server di posta potrebbe funzionare: l’agente lo verifica prima. |
+
+## Tre modi per iniziare
+
+**1. Claude Code (il più semplice).** Esegui questi due comandi dentro Claude Code:
+
+```
+/plugin marketplace add jparedesDS/cleanyourmail
+/plugin install cleanyourmail@cleanyourmail
+```
+
+Claude Code 2.1.275 o successivo accetta anche un solo comando:
+`/plugin install cleanyourmail --marketplace jparedesDS/cleanyourmail`. Poi basta dire "Pulisci la mia
+casella" (o eseguire `/cleanyourmail:cleanyourmail`). La skill ti guida una domanda alla volta e ti
+aiuta a installare Python 3.11+ se manca.
+
+**2. Qualsiasi altro agente.** Apri Codex, Cursor, Gemini CLI o un altro agente di programmazione sul
+tuo computer, incolla [`PROMPT.md`](PROMPT.md) e cambia solo il tuo indirizzo email. L’agente scarica
+CleanYourMail se serve, legge [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md) e lo
+segue: ti mostra il piano (`plan.json`) prima di spostare qualsiasi cosa, sposta per primo, ti lascia
+controllare e solo dopo invia le disiscrizioni. Conserva il comando di annullamento che ti dà. Deve
+girare sul tuo computer, non in una chat web né nell’app del telefono.
+
+**3. L’app desktop.** Preferisci i pulsanti alla chat?
+[Scarica l’app CleanYourMail](https://github.com/jparedesDS/cleanyourmail-app). L’app viene aggiornata
+separatamente, quindi potrebbe non avere ancora tutte le novità di CleanYourMail 2.0.
+
+## È sicuro?
+
+| Non si elimina nulla | Ogni spostamento si può annullare | Gira sul tuo computer |
+|---|---|---|
+| La posta viene spostata in cartelle `CleanYourMail/...`, in Junk o fuori dalla posta in arrivo (archivio). Trash non viene mai usata e nulla viene mai eliminato in modo permanente. | Ogni spostamento viene registrato e un comando lo rimette a posto. Due limiti: la disiscrizione non si può annullare, e lo spam si può recuperare solo finché il provider non svuota Junk. | Nessun server, nessun account, nessuna telemetria. Legge solo le intestazioni, mai il corpo dei messaggi né gli allegati. Le password restano sul tuo computer e non passano mai dalla chat. |
+
+Modello di sicurezza completo: [docs/SAFETY.md](docs/SAFETY.md).
 
 ## Perché CleanYourMail
 
@@ -93,21 +127,6 @@ annullarlo.
 - Non garantisce che una richiesta di disiscrizione fermi un mittente.
 - Non trasforma le etichette Gmail in cartelle reali.
 - Non aggira policy aziendali/scolastiche, restrizioni IMAP o requisiti di Proton Bridge.
-
-## Avvio rapido con un agente
-
-1. Clona il repository e apri la cartella nel tuo agente.
-2. Incolla [`PROMPT.md`](PROMPT.md) e inserisci provider e indirizzo.
-3. Rivedi `plan.json` prima di consentire `apply`.
-4. Conserva il comando di undo.
-
-```bash
-git clone https://github.com/jparedesDS/cleanyourmail.git
-cd cleanyourmail
-```
-
-L’agente legge [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md), mostra il piano, sposta prima, verifica il risultato e solo dopo
-invia le richieste di disiscrizione. Non salta la revisione.
 
 ## Avvio rapido con la CLI
 
@@ -178,7 +197,8 @@ Modello di minaccia completo: [docs/SAFETY.md](docs/SAFETY.md).
 | Provider | Autenticazione | Note |
 |---|---|---|
 | Gmail / Google Workspace | App Password (2FA richiesta) | Attiva IMAP. Etichette; archivio; Junk; All Mail. |
-| Outlook.com / Microsoft 365 | Accesso Microsoft (`connect outlook`) | Gli account Outlook.com personali accedono, ma i server IMAP di Microsoft rifiutano la sessione (`User is authenticated but not connected`, segnalato da ottobre 2026), quindi oggi non possono essere puliti; CleanYourMail 2.0 (in sviluppo) li sposta su Microsoft Graph. Gli account di lavoro Microsoft 365 possono funzionare se il tenant consente IMAP e un amministratore dà il consenso; l’accesso salva un refresh token e lo rinnova automaticamente. Il tenant può disabilitare SMTP AUTH. |
+| Outlook.com / Hotmail (2.0) | Accesso Microsoft (`connect outlook`) | Arriva con CleanYourMail 2.0, che pulisce gli account Microsoft personali tramite Microsoft Graph (solo intestazioni) invece di IMAP. |
+| Microsoft 365 (2.0) | Accesso Microsoft (`connect outlook`) | Arriva con CleanYourMail 2.0: l’accesso Microsoft richiede l’ID applicazione del progetto, che non è ancora pubblicato. Dopo, gli account di lavoro o scuola possono funzionare se il tenant consente IMAP e un amministratore dà il consenso; l’accesso salva un refresh token e lo rinnova automaticamente. Il tenant può disabilitare SMTP AUTH. |
 | Yahoo | Password per app | Account Security → Generate app password. |
 | iCloud | Password specifica per app | Apple richiede 2FA. |
 | Fastmail | Password per app | Password IMAP/SMTP con permessi; export Sieve. |

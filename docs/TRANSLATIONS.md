@@ -3,18 +3,21 @@
 The English [`README.md`](../README.md) is the source of truth. Translations should carry the same
 structure, commands, links and safety claims, not a different summary.
 
+"Current" means the translation matches the English start-here structure (the email triage
+table, the three ways to start and the three safety cards) and the CleanYourMail 2.0 provider rows.
+
 | Language | File | Status |
 |---|---|---|
 | English | [`README.md`](../README.md) | Source |
-| Spanish | [`README.es.md`](../README.es.md) | Complete |
-| Portuguese (Brazil) | [`README.pt-BR.md`](../README.pt-BR.md) | Complete |
-| French | [`README.fr.md`](../README.fr.md) | Complete |
-| German | [`README.de.md`](../README.de.md) | Complete |
-| Italian | [`README.it.md`](../README.it.md) | Complete |
-| Japanese | [`README.ja.md`](../README.ja.md) | Complete |
-| Chinese, Simplified | [`README.zh-CN.md`](../README.zh-CN.md) | Complete |
-| Chinese, Traditional | [`README.zh-TW.md`](../README.zh-TW.md) | Complete |
-| Korean | [`README.ko.md`](../README.ko.md) | Complete |
+| Spanish | [`README.es.md`](../README.es.md) | Current |
+| Portuguese (Brazil) | [`README.pt-BR.md`](../README.pt-BR.md) | Current |
+| French | [`README.fr.md`](../README.fr.md) | Current |
+| German | [`README.de.md`](../README.de.md) | Current |
+| Italian | [`README.it.md`](../README.it.md) | Current |
+| Japanese | [`README.ja.md`](../README.ja.md) | Current |
+| Chinese, Simplified | [`README.zh-CN.md`](../README.zh-CN.md) | Current |
+| Chinese, Traditional | [`README.zh-TW.md`](../README.zh-TW.md) | Current |
+| Korean | [`README.ko.md`](../README.ko.md) | Current |
 
 ## Rules
 
