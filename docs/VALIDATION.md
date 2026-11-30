@@ -72,7 +72,7 @@ Mark a provider as tested only after `undo` succeeds. Record the result here wit
 | Provider | Auth | Version | Date | Result | Notes |
 |---|---|---|---|---|---|
 | Gmail / Google Workspace | App Password | 1.2.0 | 2026-11-10 | pass | Folders and archive verified; undo restored both. One-click tested against a synthetic target; no real sender was unsubscribed. |
-| Outlook.com / Microsoft 365 | Microsoft sign-in (`connect outlook`) | 1.2.0 | 2026-11-10 | partial | Implementation and offline tests pass. Real IMAP is blocked: Microsoft 365 may need tenant admin consent; for Outlook.com personal, sign-in succeeds but Microsoft's IMAP servers refuse the session (`User is authenticated but not connected`, measured 2026-11-29, reported since October 2026, no confirmed fix). 2.0 moves personal accounts to Microsoft Graph (in progress; not yet validated on a real mailbox). |
+| Outlook.com / Microsoft 365 | Microsoft sign-in (`connect outlook`) | 1.2.0 | 2026-11-10 | partial | Implementation and offline tests pass. Real IMAP is blocked: Microsoft 365 may need tenant admin consent; for Outlook.com personal, sign-in succeeds but Microsoft's IMAP servers refuse the session (`User is authenticated but not connected`, measured 2026-11-29, reported since October 2026, no confirmed fix). 2.0 moves personal accounts to Microsoft Graph; that result is the pending "Outlook.com personal via Graph (2.0)" row below. |
 | Yahoo | App Password | | | pending | |
 | iCloud | App-specific password | | | pending | |
 | Fastmail | App Password | | | pending | |

@@ -18,7 +18,7 @@ inbox, and a safety audit of the whole pipeline. The release date is set when th
   `cleanyourmail`. Update any copy or symlink of the old path.
 - Errors print as `Error [code]: message` on stderr (with `--json`, also `{"error", "code"}` on
   stdout). Scripts that matched the old text must match the code.
-- `scan` reads the whole inbox by default (`scan.days = 0`) for configs without a value. A 1.x
+- `scan` reads the whole inbox by default (`scan.days = 0`), both as the CLI default and for new configs and configs without a value. A 1.x
   user's first scan after upgrading reads more headers, still headers only.
 - CleanYourMail never uses the Trash. Plans made with 1.3.0 that move mail to the Trash must be
   re-planned.
@@ -30,6 +30,31 @@ inbox, and a safety audit of the whole pipeline. The release date is set when th
 - Guided skill and Claude Code plugin: the repository is a plugin marketplace, installed with
   `/plugin marketplace add` and `/plugin install cleanyourmail@cleanyourmail`. `init --user-config`
   writes the config to the per-user folder, so nothing is written under the plugin root.
+- Guided skill: `skills/cleanyourmail/` walks the person through seven steps in plain words, with
+  `references/` (provider guides, glossary, phrases, unsubscribe and troubleshooting notes) and a
+  guided manual cleanup for every provider that has no automatic path.
+- Claude Code plugin marketplace: the repository is a marketplace and a plugin, both named
+  `cleanyourmail`. Install with `/plugin marketplace add jparedesDS/cleanyourmail` and
+  `/plugin install cleanyourmail@cleanyourmail`. The manifests carry no `version` yet, so every
+  commit counts as an update.
+- `init --user-config` writes the config to the per-user folder that the config search already
+  checks (it cannot be combined with `--path` or `--config`), so a plugin run from any directory
+  never writes under the plugin root.
+- `status` shows where the person is in the flow and the next command; its hints match the skill
+  (no `--limit` on `apply`, and `rules --from-journal`).
+- Stable error codes (`config_missing`, `config_invalid`, `secret_missing`, `auth_failed`,
+  `imap_disabled`, `signin_needed`, `consent_blocked`, `throttled`, `folder_missing`,
+  `uidvalidity_changed`, `plan_other_account`, `plan_invalid`, `locked`, `unsafe_target`,
+  `unknown`) so the guide can explain each in plain words. Exit codes: 0 ok, 1 failure, 2 config or
+  usage error, 3 confirmation needed.
+- `unsubscribe --skip` declines the unsubscribe step for a plan and sends nothing; the guide offers
+  unsubscribe once per batch.
+- `apply --dry-run` and `plan` show one row per sender for moves, with how many messages stay and
+  why (their JSON gains `rows`).
+- `report` and `plan` flag a subject that looks written to an AI; that sender gets no unsubscribe
+  action.
+- The journal records each move's destination kind (`dest_kind`), and `rules --from-journal` skips
+  senders that have protected mail.
 - `rules --from-journal` builds Gmail filter XML or Sieve rules from every moved run in the
   journal that was not undone, not only the latest plan. Journal move entries now record each
   message's sender (`from`); older journals keep working but contribute no senders.
@@ -58,7 +83,7 @@ inbox, and a safety audit of the whole pipeline. The release date is set when th
   Graph) and the `Mail.Send` permission was granted. `rules --format sieve` is
   refused on a Graph account. If a work tenant denies consent, commands print a message to forward
   to your IT team.
-- A message with no From address is kept as personal (`no_headers`), on IMAP too.
+- A message with no sender headers (no From address) is kept as personal (`no_headers`), on IMAP too.
 
 ### Changed
 
@@ -79,6 +104,12 @@ inbox, and a safety audit of the whole pipeline. The release date is set when th
   Personal Microsoft accounts are refused by Microsoft's own IMAP servers, which CleanYourMail cannot
   change. 2.0 moves them to Microsoft Graph.
 
+- Payment and delivery notices are protected: money you sent or received ("you sent $20 to...",
+  "has recibido 20 € de..."), subscription renewals, and "your package is on its way" style
+  notices. Payment phrases no longer protect discount and renewal ads.
+- A person writing from a free-mail address through a group (a `List-Id` without
+  `List-Unsubscribe`) is treated as personal, not as a newsletter.
+
 ### Fixed
 
 - Undo reads the new UID from the tagged `COPY` response (`COPYUID`), so it finds the moved copy on
@@ -97,16 +128,17 @@ inbox, and a safety audit of the whole pipeline. The release date is set when th
   `List-Unsubscribe` header they read, with the worst verdict seen for it, in a new
   `unsub_sources` table of the cache, so a sender whose advertising was all moved can still be
   unsubscribed. The target and sender must still come from a header a scan read, and spam or
-  protected mail of that domain still blocks the request.
+  protected mail of that domain still blocks the request. A moved sender is judged by the kept scan
+  verdict, not by the plan.
 - The `unsubscribe` dry run runs the same checks as `--yes` and shows each skip with its reason; its
   JSON gains `results`.
 - A plan no longer offers to unsubscribe from a sender whose domain also sends protected mail (the
   request was always skipped at send time). Its mail can still be filed.
-- `status` hints match the guided skill: no `--limit` on `apply`, and `rules --from-journal`.
-- `apply --dry-run` and `plan` show one row per sender for moves (sender, category, messages,
-  folder, and how many stay and why); their JSON gains `rows`.
-- `report` and `plan` flag a subject that looks written to an AI (`suspicious: true` and a warning
-  line). That sender gets no unsubscribe action; its mail is classified and filed as usual.
+
+### Docs
+
+- A start-here README (with translations) and one short prompt to begin, and the READMEs say
+  Microsoft 365 arrives with 2.0.
 
 ### Security
 

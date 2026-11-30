@@ -26,9 +26,8 @@ The version lives in `tools/cym_version.py`. `CHANGELOG.md` is the source of the
   2.0.0, and the Outlook row of `docs/VALIDATION.md` must be run with it.
 - [ ] `CHANGELOG.md`: the `## [2.0.0] - TBD` heading carries a placeholder date. Replace `TBD` with the
   release date when you tag.
-- [ ] Website: merge the web repo branch `release/2.0.0` and bump `softwareVersion` to 2.0.0 in
-  `index.html` and `es.html`.
-- [ ] Update `softwareVersion` in `cleanyourmail-web/index.html` and `es.html`.
+- [ ] Website: merge the web repo branch `release/2.0.0` (for 2.0.0), and update `softwareVersion` in
+  `cleanyourmail-web/index.html` and `es.html`.
 - [ ] If the JSON-LD block changed, recompute the CSP `sha256` hash in both pages and run the web tests:
   ```bash
   cd cleanyourmail-web
