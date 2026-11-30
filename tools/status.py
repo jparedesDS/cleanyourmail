@@ -46,17 +46,16 @@ HINTS = {
     "doctor": f"Check the connection: {CLI} doctor",
     "scan": f"Read the inbox headers: {CLI} scan",
     "plan": f"Make a small plan (nothing moves yet): {CLI} plan --senders 5",
-    "review_plan": f"Review what this plan would move: {CLI} apply --dry-run. Then move a "
-                   f"small batch: {CLI} apply --yes --action move --limit 50",
-    "apply_small": f"Move a small batch: {CLI} apply --yes --action move --limit 50",
+    "review_plan": f"Review the plan, then move it: {CLI} apply --yes --action move",
+    "apply_small": f"Move the plan the person approved: {CLI} apply --yes --action move",
     "verify_folder": "Open the folders the mail went to and check it, then read the inbox "
                      f"again: {CLI} scan. Every move can be undone: {CLI} undo --yes",
     "next_batch": f"Move the next batch: {CLI} plan --senders 5, review it, then "
                   f"{CLI} apply --yes --action move",
     "unsubscribe": f"Review the unsubscribe requests: {CLI} unsubscribe. Sending them "
                    f"(--yes) cannot be undone. To decline: {CLI} unsubscribe --skip",
-    "rules": f"Export filters for new mail: {CLI} rules --format gmail --out . "
-             "(or --format sieve)",
+    "rules": f"Export rules for new mail: {CLI} rules --from-journal --format gmail|sieve "
+             "--out <file>",
     "close_out": "Wrap up: say what moved, where, and how to undo it.",
     "done": "Nothing left to do in this plan. Scan again later.",
 }

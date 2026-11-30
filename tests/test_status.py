@@ -475,6 +475,15 @@ class NextStepTest(unittest.TestCase):
                                    undone_at="2026-11-01T12:30:00+00:00",
                                    last_scan="2026-11-01T12:40:00+00:00"), "plan")
 
+    def test_hints_match_the_skill(self):
+        self.assertEqual(status.HINTS["review_plan"],
+                         "Review the plan, then move it: "
+                         "python tools/mail.py apply --yes --action move")
+        self.assertIn("python tools/mail.py rules --from-journal --format gmail|sieve "
+                      "--out <file>", status.HINTS["rules"])
+        for name, hint in status.HINTS.items():
+            self.assertNotIn("--limit", hint, name)
+
     def test_steps_cover_the_skill_keys(self):
         self.assertEqual(status.STEPS, (
             "install_python", "init", "save_secret", "connect", "doctor", "scan", "plan",
