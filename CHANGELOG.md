@@ -6,8 +6,30 @@ All notable changes to CleanYourMail are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.0.0] - TBD
+
+CleanYourMail 2.0 adds Outlook through Microsoft Graph (it works once the project app ID ships), a
+guided skill you can install as a Claude Code plugin, advertising that actually moves out of the
+inbox, and a safety audit of the whole pipeline. The release date is set when the tag is made.
+
+### Breaking changes
+
+- The skill moved to `skills/cleanyourmail/` and the root `SKILL.md` is gone. Its name is now
+  `cleanyourmail`. Update any copy or symlink of the old path.
+- Errors print as `Error [code]: message` on stderr (with `--json`, also `{"error", "code"}` on
+  stdout). Scripts that matched the old text must match the code.
+- `scan` reads the whole inbox by default (`scan.days = 0`) for configs without a value. A 1.x
+  user's first scan after upgrading reads more headers, still headers only.
+- CleanYourMail never uses the Trash. Plans made with 1.3.0 that move mail to the Trash must be
+  re-planned.
+- `connect --json` prints JSON Lines (one JSON object per line), not a single document.
+- `--limit 0` and `scan --days -N` are refused with exit code 2.
+
 ### Added
 
+- Guided skill and Claude Code plugin: the repository is a plugin marketplace, installed with
+  `/plugin marketplace add` and `/plugin install cleanyourmail@cleanyourmail`. `init --user-config`
+  writes the config to the per-user folder, so nothing is written under the plugin root.
 - `rules --from-journal` builds Gmail filter XML or Sieve rules from every moved run in the
   journal that was not undone, not only the latest plan. Journal move entries now record each
   message's sender (`from`); older journals keep working but contribute no senders.
@@ -27,8 +49,8 @@ All notable changes to CleanYourMail are documented here. The format is based on
   names they already have.
 - `init --port`, `--ssl` and `--starttls` choose the connection type; the matching port is picked
   for you.
-- Microsoft Graph transport for personal Outlook.com, Hotmail, Live and MSN accounts (2.0 in
-  progress; Outlook is not released yet and the project app ID is not shipped yet).
+- Microsoft Graph transport for personal Outlook.com, Hotmail, Live and MSN accounts (Outlook
+  needs the project app ID, which is not shipped yet).
   `[account] transport = "graph"` or `"imap"`; `init` writes `graph` for those domains and
   `init --transport graph` opts a work account in. It reads headers only, never sends `DELETE`,
   keeps Graph IDs in `graph-ids.sqlite3` (the journal also keeps them, so undo works without it),
@@ -49,16 +71,13 @@ All notable changes to CleanYourMail are documented here. The format is based on
   or a price after "from", "only", "desde" and similar; a bare amount is not advertising). Bills,
   payments, card charges and bookings that quote an amount, your appointments, results, tickets and
   tax notices, security notices and replies stay protected.
-- CleanYourMail never uses the Trash. Spam you are unsure about is kept where it is; clear spam goes
-  to Junk. Plans made with 1.3.0 that move mail to the Trash must be re-planned.
-- `--limit 0` (on `apply` and `unsubscribe`) and `scan --days -N` are now refused with exit code 2
-  instead of being accepted.
+- Spam you are unsure about is kept where it is; clear spam goes to Junk (see Breaking changes).
 - `secret` keeps spaces inside a non-Gmail password (Gmail app passwords still lose the spaces
   Google adds for readability).
 - Cached message dates are stored in UTC; older rows are converted on the next scan.
 - Docs: the 1.2.0 explanation that personal Outlook.com needed a "verified publisher" was wrong.
   Personal Microsoft accounts are refused by Microsoft's own IMAP servers, which CleanYourMail cannot
-  change. 2.0 is moving them to Microsoft Graph (in progress).
+  change. 2.0 moves them to Microsoft Graph.
 
 ### Fixed
 
@@ -269,6 +288,7 @@ All notable changes to CleanYourMail are documented here. The format is based on
 - `report`, `plan`, `apply`, `unsubscribe`, `journal` and `unsubs` support redacted output.
 - Prompt-injection rules and hard stops for "skip the plan / delete everything" requests.
 
+[2.0.0]: https://github.com/jparedesDS/cleanyourmail/compare/v1.3.0...v2.0.0
 [1.3.0]: https://github.com/jparedesDS/cleanyourmail/releases/tag/v1.3.0
 [1.2.2]: https://github.com/jparedesDS/cleanyourmail/releases/tag/v1.2.2
 [1.2.1]: https://github.com/jparedesDS/cleanyourmail/releases/tag/v1.2.1

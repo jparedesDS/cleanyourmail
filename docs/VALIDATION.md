@@ -78,6 +78,12 @@ Mark a provider as tested only after `undo` succeeds. Record the result here wit
 | Fastmail | App Password | | | pending | |
 | Proton Bridge | Bridge password | | | pending | |
 | Custom IMAP | Login / XOAUTH2 | | | pending | |
+| Gmail regression (2.0) | App Password | | | pending | Repeat the full sequence on 2.0; check the whole-inbox scan and that advertising moves after 3 days. |
+| Outlook.com personal via Graph (2.0) | Microsoft sign-in | | | pending | Needs `PROJECT_CLIENT_ID` set in `tools/oauth_ms.py` first. |
+| Microsoft 365 work account (2.0) | Microsoft sign-in | | | pending | Record the consent behavior and whether the admin-consent message and link are clear. |
+| Yahoo / iCloud (2.0), if available | App Password | | | pending | |
+| Non-technical Spanish walkthrough (2.0) | Guided skill | | | pending | From a fresh profile, with someone who does not use a terminal. |
+| Plugin install from GitHub (2.0) | `/plugin marketplace add` + `/plugin install cleanyourmail@cleanyourmail` | | | pending | On a clean Claude Code; confirm the skill appears and `init --user-config` works. |
 
 `partial` for Outlook means the device-code flow, token refresh and IMAP XOAUTH2 code pass the offline
 suite, but no real mailbox completed the sequence. The test tenant requires administrator consent; the

@@ -19,6 +19,15 @@ The version lives in `tools/cym_version.py`. `CHANGELOG.md` is the source of the
   python -m unittest discover -s tests -v
   python -m ruff check tools tests
   ```
+- [ ] Plugin: run `claude plugin validate .`. The manifests in `.claude-plugin/` carry no `version`, so
+  every commit counts as an update; decide at release whether to set `version` in both manifests
+  (then bump it on every release).
+- [ ] Microsoft Graph app ID: `PROJECT_CLIENT_ID` in `tools/oauth_ms.py` must be set before tagging
+  2.0.0, and the Outlook row of `docs/VALIDATION.md` must be run with it.
+- [ ] `CHANGELOG.md`: the `## [2.0.0] - TBD` heading carries a placeholder date. Replace `TBD` with the
+  release date when you tag.
+- [ ] Website: merge the web repo branch `release/2.0.0` and bump `softwareVersion` to 2.0.0 in
+  `index.html` and `es.html`.
 - [ ] Update `softwareVersion` in `cleanyourmail-web/index.html` and `es.html`.
 - [ ] If the JSON-LD block changed, recompute the CSP `sha256` hash in both pages and run the web tests:
   ```bash
