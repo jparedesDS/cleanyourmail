@@ -71,8 +71,8 @@ Never do these in a PR, a test, a doc or a command:
   IDs, real email addresses, Message-IDs from a real mailbox, or screenshots of a real inbox.
   `password_env` is the default; inline passwords only produce a warning.
 - **No telemetry, analytics, ads or third-party services.** Apart from the separate
-  `scripts/feedback.py` helper, the only network calls are IMAP, SMTP for a mailto unsubscribe, and
-  the validated one-click HTTPS request. The helper posts to the CleanYourMail Cloudflare Worker only
+  `scripts/feedback.py` helper, the only network calls are IMAP, SMTP for a mailto unsubscribe, Microsoft Graph for
+  Outlook.com accounts (headers only, never `DELETE`), and the validated one-click HTTPS request. The helper posts to the CleanYourMail Cloudflare Worker only
   when a person runs it with `--yes`. The separate website repo is static HTML/CSS/JS with no
   analytics, no external fonts and no API calls except that explicit feedback POST.
 - **OAuth is limited to Microsoft device-code sign-in.** `tools/oauth_ms.py` may acquire and refresh a
