@@ -1098,6 +1098,7 @@ def _execute_unsubs(config: Config, store: Store, journal: Journal, run: str,
             say(f"  skip   {domain:<34} {truncate(note, 60)}")
 
     graph_client = None
+    graph_error: str | None = None
     try:
         for action in actions:
             if len(results) >= maximum:
@@ -1182,11 +1183,19 @@ def _execute_unsubs(config: Config, store: Store, journal: Journal, run: str,
                 chosen["body"] = "unsubscribe"
             else:
                 chosen["url"] = target
-            if (mode == "mailto" and not dry_run and graph_client is None
-                    and config.account.transport == "graph"):
-                graph_client, _ = _connect(config)  # opened only when a mailto is really sent
-            result = perform(config.account, secret, chosen, config.unsubscribe,
-                             dry_run=dry_run, graph=graph_client)
+            graph_needed = (mode == "mailto" and not dry_run and graph_client is None
+                            and config.account.transport == "graph")
+            if graph_needed and graph_error is None:
+                try:
+                    graph_client, _ = _connect(config)  # opened only when a mailto is really sent
+                except (MailError, ConfigError) as exc:
+                    graph_error = str(exc)  # this and later mailto items fail; the run goes on
+            if graph_needed and graph_client is None:
+                result = UnsubResult("failed", mode, target, manual_url="mailto:" + target,
+                                     note=f"Microsoft Graph is unavailable: {graph_error}")
+            else:
+                result = perform(config.account, secret, chosen, config.unsubscribe,
+                                 dry_run=dry_run, graph=graph_client)
             store.record_unsub(run=run, domain=domain, sender=sender, target=target,
                                mode=mode, status=result.status, code=result.code,
                                note=result.note)

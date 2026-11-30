@@ -223,6 +223,27 @@ class GraphCliTest(unittest.TestCase):
         self.assertEqual(message["body"]["contentType"], "Text")
         self.assertTrue(self.fake.sent[0]["saveToSentItems"])
 
+    def test_unsubscribe_graph_unreachable_marks_mailto_failed(self):
+        self.config.write_text(config_text(str(self.state_dir)).replace(
+            "mailto = false", "mailto = true"), encoding="utf-8")
+        for name in ("letters", "digest"):
+            for index in range(2):
+                self.fake.add_message(headers=[
+                    ("From", f"News <news@{name}.example>"), ("To", "tester@outlook.com"),
+                    ("Subject", f"Weekly {name} {index}"),
+                    ("Message-ID", f"<{name}-{index}@{name}.example>"),
+                    ("List-Unsubscribe", f"<mailto:unsub@{name}.example?subject=stop>"),
+                ], received=iso(10 + index))
+        self.scan_and_plan()
+        self.fake.deny_all_status = 500
+        code, out, err = self.cli("unsubscribe", str(self.temp / "plan.json"), "--yes", "--json")
+        results = json.loads(out)["results"]
+        self.assertEqual([item["status"] for item in results], ["failed", "failed"], err)
+        for item in results:
+            self.assertIn("Microsoft Graph", item["note"])
+        self.assertEqual(self.fake.sent, [])
+        self.assertEqual(code, 1)
+
     def test_undo_after_id_map_lost(self):
         news, _plan, code, out, err = self.moved_round()
         self.assertEqual(code, 0, err)
