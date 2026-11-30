@@ -7,6 +7,7 @@ import datetime as dt
 import json
 import os
 import re
+import sqlite3
 import sys
 from collections import Counter
 from pathlib import Path
@@ -83,8 +84,14 @@ def warn(text: str) -> None:
     print(_scrub(text), file=sys.stderr)
 
 
+# `connect --json` prints JSON Lines (the device code, then the result or the error), so each
+# object there is compact: one per line.
+_JSON_LINES = False
+
+
 def emit_json(payload) -> None:
-    print(_scrub(json.dumps(payload, ensure_ascii=False, indent=2)))
+    indent = None if _JSON_LINES else 2
+    print(_scrub(json.dumps(payload, ensure_ascii=False, indent=indent)))
 
 
 def table(headers: list[str], rows: list[list], max_width: int = 44) -> str:
@@ -515,6 +522,14 @@ def cmd_validate(args) -> int:
     return EXIT_OK
 
 
+def _mark_quietly(config: Config, name: str) -> None:
+    """Best effort: a busy cache must not turn a finished command into a failure."""
+    try:
+        status.mark(config, name)
+    except (OSError, sqlite3.Error):
+        pass
+
+
 def cmd_status(args) -> int:
     try:
         config = load_config(args.config)
@@ -641,7 +656,7 @@ def cmd_doctor(args) -> int:
         if client is not None:
             client.close()
 
-    status.mark(config, "doctor")
+    _mark_quietly(config, "doctor")
     if args.json:
         emit_json(payload)
     return EXIT_OK
@@ -1593,6 +1608,14 @@ def cmd_unsubscribe(args) -> int:
     plan_path = _plan_path(config, args.plan)
     plan = _load_plan(plan_path)
     _check_plan_account(plan, config)
+    if args.skip:
+        # Declining is a decision too: status moves on. No request, no journal entry.
+        status.mark(config, "unsubscribe", plan.generated)
+        if args.json:
+            emit_json({"skipped": True, "plan": str(plan_path)})
+        else:
+            say("Unsubscribe skipped for this plan. Nothing was sent.")
+        return EXIT_OK
     actions = [item for item in plan.actions if item.get("type") == "unsubscribe"]
     if args.target:
         actions = [item for item in actions
@@ -1664,6 +1687,7 @@ def cmd_unsubscribe(args) -> int:
                                       args.limit if args.limit is not None else None,
                                       quiet=args.json or args.redact)
             failed = sum(1 for item in results if item.get("status") == "failed")
+            status.mark(config, "unsubscribe", plan.generated)
             if args.json:
                 payload_results = ([_redact_journal_entry(item) for item in results]
                                    if args.redact else results)
@@ -2075,7 +2099,7 @@ def cmd_rules(args) -> int:
         if args.redact:
             say("Redacted rules are for display only; write them with --out to get usable rules.")
     if args.out or not args.redact:
-        status.mark(config, "rules")
+        _mark_quietly(config, "rules")
     if args.json:
         emit_json({
             "format": args.format,
@@ -2155,7 +2179,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_init)
 
     p = sub.add_parser("connect", parents=[common],
-                       help="Connect Outlook with Microsoft sign-in")
+                       help="Connect Outlook with Microsoft sign-in",
+                       description="Connect Outlook with Microsoft sign-in. With --json the "
+                                   "output is JSON Lines: one object per line, the device code "
+                                   "first, then the result or {\"error\", \"code\"}.")
     p.add_argument("provider", choices=["outlook"])
     p.add_argument("--client-id", default=None,
                    help="Microsoft application ID (or set CYM_MS_CLIENT_ID)")
@@ -2234,7 +2261,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--target", default=None)
     p.add_argument("--group", action="append")
     p.add_argument("--limit", type=_positive_int, default=None)
-    p.add_argument("--yes", action="store_true")
+    decide = p.add_mutually_exclusive_group()
+    decide.add_argument("--yes", action="store_true")
+    decide.add_argument("--skip", action="store_true",
+                        help="Decline the unsubscribe step for this plan (sends nothing)")
     p.add_argument("--redact", action="store_true", help="Mask addresses and targets in output")
     p.set_defaults(func=cmd_unsubscribe)
 
@@ -2280,8 +2310,9 @@ def main(argv: list[str] | None = None) -> int:
     _utf8_console()
     parser = build_parser()
     args = parser.parse_args(argv)
-    global _REDACT_OUTPUT
+    global _REDACT_OUTPUT, _JSON_LINES
     _REDACT_OUTPUT = bool(getattr(args, "redact", False))
+    _JSON_LINES = args.command == "connect"
     try:
         return args.func(args)
     except (ConfigError, LockedError, MailError, SafetyError) as exc:

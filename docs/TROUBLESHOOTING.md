@@ -317,7 +317,7 @@ disabled; use the manual page.
 
 ## Local state and locks
 
-### `Locked: Another run is in progress`
+### `Error [locked]: Another run is in progress`
 
 Another `apply`, `unsubscribe` or `undo` is running. Wait for it to finish. If it crashed, the lock
 file becomes stale after an hour; the next run clears it. You can also remove the stale `.lock` file

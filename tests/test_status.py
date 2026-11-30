@@ -163,12 +163,58 @@ class StatusImapTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         with patch.object(imap.MailClient, "__init__", side_effect=_refuse), \
                 patch.object(graph.GraphClient, "__init__", side_effect=_refuse), \
-                patch("config.resolve_secret", side_effect=_refuse), \
+                patch("mail.resolve_secret", side_effect=_refuse), \
                 patch("oauth_ms.access_token", side_effect=_refuse):
             code, out, err = self.cli("status")
             self.assertEqual(code, 0, err)
             self.assertIn("Next", out)
             self.assertEqual(self.status()["next_step"], "verify_folder")
+
+    def apply_all_and_rescan(self):
+        self.scan_and_plan()
+        code, _out, err = self.cli("apply", "--yes", "--action", "move")
+        self.assertEqual(code, 0, err)
+        # Timestamps are to the second: make the verifying scan clearly later than the run.
+        later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=5)
+        with patch("store.utcnow", return_value=later):
+            code, _out, err = self.cli("scan")
+        self.assertEqual(code, 0, err)
+
+    def test_unsubscribe_skip_moves_status_on(self):
+        self.apply_all_and_rescan()
+        self.assertEqual(self.status()["next_step"], "unsubscribe")
+        code, out, err = self.cli("unsubscribe", "--skip", "--json")
+        self.assertEqual(code, 0, err)
+        self.assertTrue(json.loads(out)["skipped"])
+        self.assertEqual(self.status()["next_step"], "rules")
+        code, _out, err = self.cli("rules", "--out", str(self.temp))
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.status()["next_step"], "close_out")
+
+    def test_unsubscribe_skip_with_yes_is_a_usage_error(self):
+        self.scan_and_plan()
+        with self.assertRaises(SystemExit) as raised:
+            self.cli("unsubscribe", "--skip", "--yes")
+        self.assertEqual(raised.exception.code, 2)
+
+    def test_unsubscribe_yes_marks_the_plan_decided(self):
+        from store import Store
+        from unsub import UnsubResult
+
+        self.apply_all_and_rescan()
+        sent = UnsubResult("sent", "one-click", "https://letters.example/u", code=200)
+        with patch("mail.perform", return_value=sent):
+            code, _out, err = self.cli("unsubscribe", "--yes")
+        self.assertEqual(code, 0, err)
+        payload = self.status()
+        cache = Store(Path(__import__("config").load_config(str(self.config)).state_path())
+                      / "cache.sqlite3")
+        try:
+            marks = json.loads(cache.get_meta(status.MILESTONES_KEY))
+        finally:
+            cache.close()
+        self.assertEqual(marks["unsubscribe"], payload["plan"]["created"])
+        self.assertEqual(payload["next_step"], "rules")
 
     def test_status_text_output(self):
         code, out, err = self.cli("status")
@@ -302,6 +348,34 @@ class StatusGraphTest(unittest.TestCase):
         oauth_ms.save_device(device, "client-123", email="tester@outlook.com")
         self.assertEqual(self.status()["secret"], "missing")
 
+    def test_connect_json_is_json_lines_on_consent_block(self):
+        device = oauth_ms.DeviceCode(
+            "device-code", "ABCD-EFGH", "https://microsoft.com/devicelogin", 900, 5, "")
+        refused = oauth_ms.OAuthError("Microsoft sign-in failed (invalid_grant): AADSTS65001 "
+                                      "admin approval required")
+        with patch("oauth_ms.start_device_flow", return_value=device), \
+                patch("oauth_ms.poll_for_token", side_effect=refused):
+            code, out, err = run_cli("connect", "outlook", "--json", "--config",
+                                     str(self.config))
+        self.assertEqual(code, 2)
+        lines = out.splitlines()
+        self.assertEqual(len(lines), 2, out)
+        objects = [json.loads(line) for line in lines]
+        self.assertEqual(objects[0]["user_code"], "ABCD-EFGH")
+        self.assertEqual(objects[1]["code"], "consent_blocked")
+        self.assertIn("Error [consent_blocked]", err)
+
+    def test_status_bad_device_expiry_is_missing(self):
+        oauth_ms.save_store({"version": 1, "device_code": "d", "client_id": "client-123",
+                             "transport": "graph", "expires_at": "soon"},
+                            oauth_ms.device_path())
+        self.assertEqual(self.status()["secret"], "missing")
+
+    def test_status_token_for_another_client_is_missing(self):
+        oauth_ms.save_token("other-client", oauth_ms.Token("a", "r", 3600),
+                            email="tester@outlook.com", transport="graph")
+        self.assertEqual(self.status()["secret"], "missing")
+
     def test_status_graph_with_token_says_doctor(self):
         oauth_ms.save_token("client-123", oauth_ms.Token("a", "r", 3600),
                             email="tester@outlook.com", transport="graph")
@@ -319,7 +393,8 @@ def _state(**overrides) -> dict:
         "config": "c.toml", "transport": "imap", "account": "me@example.com",
         "secret": "ok", "oauth": False, "last_scan": "2026-11-01T10:00:00+00:00",
         "messages_cached": 10, "plan": None, "last_run": None, "undo_available": False,
-        "doctor_ok": None, "rules_exported": None, "undone_at": None,
+        "doctor_ok": None, "rules_exported": None, "unsubscribe_decided": None,
+        "undone_at": None,
         "progress": {"remaining_moves": 0, "deferred": 0, "unsubs_sent": False},
     }
     base.update(overrides)
@@ -355,8 +430,17 @@ class NextStepTest(unittest.TestCase):
         rescanned = "2026-11-01T13:00:00+00:00"
         left = {"remaining_moves": 15, "deferred": 0, "unsubs_sent": False}
         self.assertEqual(self.step(plan=PLAN, progress=left, last_run=RUN,
-                                   last_scan=rescanned), "next_batch")
-        deferred = {"remaining_moves": 0, "deferred": 4, "unsubs_sent": False}
+                                   last_scan=rescanned), "unsubscribe")
+        # The batch's unsubscribes come before the next batch; once decided, move on.
+        self.assertEqual(self.step(plan=PLAN, progress=left, last_run=RUN, last_scan=rescanned,
+                                   unsubscribe_decided=PLAN["created"]), "next_batch")
+        self.assertEqual(self.step(plan=PLAN, progress=dict(left, unsubs_sent=True),
+                                   last_run=RUN, last_scan=rescanned), "next_batch")
+        # A decision for another plan does not count.
+        self.assertEqual(self.step(plan=PLAN, progress=left, last_run=RUN, last_scan=rescanned,
+                                   unsubscribe_decided="2026-10-01T11:00:00+00:00"),
+                         "unsubscribe")
+        deferred = {"remaining_moves": 0, "deferred": 4, "unsubs_sent": True}
         self.assertEqual(self.step(plan=PLAN, progress=deferred, last_run=RUN,
                                    last_scan=rescanned), "next_batch")
         # A run older than the plan belongs to an earlier plan.
@@ -372,6 +456,9 @@ class NextStepTest(unittest.TestCase):
         sent = dict(done_moves, unsubs_sent=True)
         self.assertEqual(self.step(plan=PLAN, progress=sent, last_run=RUN,
                                    last_scan=rescanned), "rules")
+        self.assertEqual(self.step(plan=PLAN, progress=done_moves, last_run=RUN,
+                                   last_scan=rescanned, unsubscribe_decided=PLAN["created"]),
+                         "rules")
         self.assertEqual(self.step(plan=PLAN, progress=sent, last_run=RUN,
                                    last_scan=rescanned,
                                    rules_exported="2026-11-01T14:00:00+00:00"), "close_out")

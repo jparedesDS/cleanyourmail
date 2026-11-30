@@ -4,8 +4,11 @@
 password_command or refreshing a token), the cache, the plan file and the journal.
 `next_step` is a pure function of that state.
 
-Two milestones cannot be read from mail state: a passing `doctor` and a `rules` export. They are
-kept as timestamps in one cache meta key, MILESTONES_KEY.
+Three milestones cannot be read from mail state, so they live in one cache meta key,
+MILESTONES_KEY (a JSON object): "doctor" and "rules" hold the time `doctor` last passed and `rules`
+last exported; "unsubscribe" holds the `created` time of the plan whose unsubscribe step was
+decided (`unsubscribe --skip`, or `unsubscribe --yes`). Plans are told apart by that timestamp, to
+the second.
 """
 from __future__ import annotations
 
@@ -43,15 +46,15 @@ HINTS = {
     "doctor": f"Check the connection: {CLI} doctor",
     "scan": f"Read the inbox headers: {CLI} scan",
     "plan": f"Make a small plan (nothing moves yet): {CLI} plan --senders 5",
-    "review_plan": f"Review the plan; nothing has moved yet: {CLI} report. Then move a small "
-                   f"batch: {CLI} apply --yes --action move --limit 50",
+    "review_plan": f"Review what this plan would move: {CLI} apply --dry-run. Then move a "
+                   f"small batch: {CLI} apply --yes --action move --limit 50",
     "apply_small": f"Move a small batch: {CLI} apply --yes --action move --limit 50",
     "verify_folder": "Open the folders the mail went to and check it, then read the inbox "
                      f"again: {CLI} scan. Every move can be undone: {CLI} undo --yes",
     "next_batch": f"Move the next batch: {CLI} plan --senders 5, review it, then "
                   f"{CLI} apply --yes --action move",
     "unsubscribe": f"Review the unsubscribe requests: {CLI} unsubscribe. Sending them "
-                   "(--yes) cannot be undone.",
+                   f"(--yes) cannot be undone. To decline: {CLI} unsubscribe --skip",
     "rules": f"Export filters for new mail: {CLI} rules --format gmail --out . "
              "(or --format sieve)",
     "close_out": "Wrap up: say what moved, where, and how to undo it.",
@@ -76,12 +79,12 @@ def _marks(store: Store) -> dict:
     return marks if isinstance(marks, dict) else {}
 
 
-def mark(config, name: str) -> None:
-    """Record that `doctor` passed or `rules` were exported, now."""
+def mark(config, name: str, value: str | None = None) -> None:
+    """Record a milestone: `value`, or the current time."""
     store = Store(config.state_path() / CACHE_NAME)
     try:
         marks = _marks(store)
-        marks[name] = to_iso(utcnow())
+        marks[name] = value if value is not None else to_iso(utcnow())
         store.set_meta(MILESTONES_KEY, json.dumps(marks, sort_keys=True))
     finally:
         store.close()
@@ -101,16 +104,23 @@ def secret_state(account) -> str:
             token = oauth_ms.stored_token(transport=account.transport)
         except oauth_ms.OAuthError:
             token = None
-        if token and token.get("refresh_token") and _same_account(token.get("email"),
-                                                                  account.email):
+        configured = account.oauth_client_id.strip()
+        stored_client = str((token or {}).get("client_id") or "").strip()
+        if (token and token.get("refresh_token")
+                and _same_account(token.get("email"), account.email)
+                and not (configured and stored_client and configured != stored_client)):
             return "ok"
         try:
             pending = oauth_ms.load_device()
         except oauth_ms.OAuthError:
             pending = None
+        try:
+            expires_at = int((pending or {}).get("expires_at") or 0)
+        except (TypeError, ValueError):
+            expires_at = 0
         if (pending and str(pending.get("transport") or "imap") == account.transport
                 and _same_account(pending.get("email"), account.email)
-                and int(pending.get("expires_at") or 0) > time.time()):
+                and expires_at > time.time()):
             return "device_pending"
         return "missing"
     if account.password_env:
@@ -181,7 +191,7 @@ def gather(config, plan_path: Path | None) -> dict:
         "config": None, "transport": None, "account": None, "secret": "missing",
         "oauth": False, "last_scan": None, "messages_cached": 0, "plan": None,
         "last_run": None, "undo_available": False, "doctor_ok": None,
-        "rules_exported": None, "undone_at": None,
+        "rules_exported": None, "unsubscribe_decided": None, "undone_at": None,
         "progress": {"remaining_moves": 0, "deferred": 0, "unsubs_sent": False},
     }
     if config is None:
@@ -202,6 +212,7 @@ def gather(config, plan_path: Path | None) -> dict:
             store.close()
         state["doctor_ok"] = marks.get("doctor")
         state["rules_exported"] = marks.get("rules")
+        state["unsubscribe_decided"] = marks.get("unsubscribe")
 
     journal = Journal(state_dir) if (state_dir / JOURNAL_NAME).exists() else None
     entries = journal.entries() if journal else []
@@ -266,14 +277,19 @@ def next_step(state: dict) -> tuple[str, str]:
     if run_after_plan and undone:
         return _step("plan")  # that plan was undone; plan again from the fresh scan
     pending = progress.get("remaining_moves", 0) > 0
+    # Unsubscribes are offered per batch: a re-plan after a batch drops the earlier senders.
+    unsubscribe_open = bool(plan.get("unsubscribes")) and not (
+        progress.get("unsubs_sent") or state.get("unsubscribe_decided") == plan.get("created"))
     if run_after_plan:
         if _not_before(run.get("when"), last_scan):
             return _step("verify_folder")
+        if unsubscribe_open:
+            return _step("unsubscribe")
         if pending or progress.get("deferred", 0) > 0:
             return _step("next_batch")
     elif pending:
         return _step("review_plan")
-    if plan.get("unsubscribes") and not progress.get("unsubs_sent"):
+    if unsubscribe_open:
         return _step("unsubscribe")
     if state.get("transport") == "graph":
         return "close_out", CLOSE_OUT_GRAPH  # Sieve is refused on Graph; rules are set by hand
