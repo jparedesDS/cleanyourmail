@@ -36,7 +36,7 @@ La plupart des nettoyeurs de boîte de réception demandent votre mot de passe, 
 effacent les preuves. CleanYourMail s’exécute en local, lit uniquement les en-têtes et journalise chaque
 déplacement, que vous pouvez annuler.
 
-[Site](https://cleanyourmail.org/) · [SKILL.md](SKILL.md) ·
+[Site](https://cleanyourmail.org/) · [SKILL.md](skills/cleanyourmail/SKILL.md) ·
 [PROMPT.md](PROMPT.md) · [Sécurité](docs/SAFETY.md)
 
 ## Commencez ici
@@ -56,7 +56,7 @@ déplacement, que vous pouvez annuler.
   `--yes`.
 - **Réversible par défaut.** Chaque déplacement est journalisé avec COPYUID et Message-ID. Une commande
   le restaure.
-- **Natif pour agents, pas seulement pour agents.** La CLI est le produit. `SKILL.md` et `PROMPT.md`
+- **Natif pour agents, pas seulement pour agents.** La CLI est le produit. `skills/cleanyourmail/SKILL.md` et `PROMPT.md`
   apprennent à n’importe quel agent à l’utiliser en sécurité.
 
 [Comparer aux nettoyeurs hébergés →](https://cleanyourmail.org/#why)
@@ -108,7 +108,7 @@ git clone https://github.com/jparedesDS/cleanyourmail.git
 cd cleanyourmail
 ```
 
-L’agent lit [`SKILL.md`](SKILL.md), vous montre le plan, déplace d’abord, vérifie le résultat, puis
+L’agent lit [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md), vous montre le plan, déplace d’abord, vérifie le résultat, puis
 envoie les demandes de désabonnement. Il ne saute pas la relecture.
 
 ## Démarrage rapide avec la CLI
@@ -289,7 +289,7 @@ flux CLI et le document de la skill.
 
 ## Documentation
 
-- [SKILL.md](SKILL.md) — procédure de l’agent et règles de sécurité.
+- [SKILL.md](skills/cleanyourmail/SKILL.md) — procédure de l’agent et règles de sécurité.
 - [PROMPT.md](PROMPT.md) / [PROMPT.es.md](PROMPT.es.md) — prompts courts pour agents sans skills.
 - [docs/SAFETY.md](docs/SAFETY.md) — courrier protégé, undo, politique de suppression, prompt injection.
 - [docs/PROVIDERS.md](docs/PROVIDERS.md) — Gmail, Microsoft, Yahoo, iCloud, Fastmail, Proton, custom.

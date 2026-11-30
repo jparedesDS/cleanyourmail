@@ -295,11 +295,10 @@ class StatusImapTest(unittest.TestCase):
         self.assertEqual(json.loads(out)["code"], "plan_invalid")
 
     def test_every_code_is_documented(self):
-        if not TROUBLESHOOTING.exists():
-            self.skipTest("troubleshooting.md is written in Task 3")
         text = TROUBLESHOOTING.read_text(encoding="utf-8")
         for code in errors.CODES:
-            self.assertIn(code, text)
+            with self.subTest(code=code):
+                self.assertIn(f"## `{code}`", text)
 
 
 class StatusGraphTest(unittest.TestCase):

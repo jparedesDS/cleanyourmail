@@ -1,7 +1,7 @@
 # Contributing
 
 Thanks for helping make CleanYourMail safer. This project is a skill and a small CLI, not a hosted
-service. The product is the procedure in `SKILL.md` plus the guardrails in `tools/`.
+service. The product is the procedure in `skills/cleanyourmail/SKILL.md` plus the guardrails in `tools/`.
 
 Before changing code, read [AGENTS.md](AGENTS.md). The safety invariants are not negotiable.
 
@@ -43,7 +43,7 @@ Good first contributions:
 
 Ask before changing:
 
-- `SKILL.md` safety rules;
+- `skills/cleanyourmail/SKILL.md` safety rules;
 - the protected-mail policy in `tools/safety.py`;
 - the deletion policy in `tools/imap.py`;
 - the unsubscribe guard in `tools/unsub.py`;

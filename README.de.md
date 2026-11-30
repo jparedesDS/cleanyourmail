@@ -36,7 +36,7 @@ Die meisten Inbox-Cleaner fragen nach deinem Passwort, lesen deine Mails und lö
 CleanYourMail läuft lokal, liest nur Header und protokolliert jede Verschiebung, sodass du sie
 rückgängig machen kannst.
 
-[Website](https://cleanyourmail.org/) · [SKILL.md](SKILL.md) ·
+[Website](https://cleanyourmail.org/) · [SKILL.md](skills/cleanyourmail/SKILL.md) ·
 [PROMPT.md](PROMPT.md) · [Sicherheit](docs/SAFETY.md)
 
 ## Starte hier
@@ -56,7 +56,7 @@ rückgängig machen kannst.
   ausgeführt wird.
 - **Standardmäßig umkehrbar.** Jede Verschiebung wird mit COPYUID und Message-ID protokolliert. Ein
   Befehl macht sie rückgängig.
-- **Agent-native, nicht nur für Agenten.** Die CLI ist das Produkt. `SKILL.md` und `PROMPT.md` bringen
+- **Agent-native, nicht nur für Agenten.** Die CLI ist das Produkt. `skills/cleanyourmail/SKILL.md` und `PROMPT.md` bringen
   jedem Coding-Agenten bei, sie sicher zu benutzen.
 
 [Vergleich mit gehosteten Inbox-Cleanern →](https://cleanyourmail.org/#why)
@@ -108,7 +108,7 @@ git clone https://github.com/jparedesDS/cleanyourmail.git
 cd cleanyourmail
 ```
 
-Der Agent liest [`SKILL.md`](SKILL.md), zeigt den Plan, verschiebt zuerst, prüft das Ergebnis und sendet
+Der Agent liest [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md), zeigt den Plan, verschiebt zuerst, prüft das Ergebnis und sendet
 erst danach Abmeldungen. Die Prüfung wird nicht übersprungen.
 
 ## Schnellstart mit der CLI
@@ -287,7 +287,7 @@ Gmail-Archiv/Undo, Verweigerungen ohne MOVE und ohne UIDPLUS, CLI-Flows und das 
 
 ## Dokumentation
 
-- [SKILL.md](SKILL.md) — Agentenprozedur und Sicherheitsregeln.
+- [SKILL.md](skills/cleanyourmail/SKILL.md) — Agentenprozedur und Sicherheitsregeln.
 - [PROMPT.md](PROMPT.md) / [PROMPT.es.md](PROMPT.es.md) — kurze Prompts für Agenten ohne Skills.
 - [docs/SAFETY.md](docs/SAFETY.md) — geschützte Mail, Undo, Löschpolitik, Prompt Injection.
 - [docs/PROVIDERS.md](docs/PROVIDERS.md) — Gmail, Microsoft, Yahoo, iCloud, Fastmail, Proton, custom.

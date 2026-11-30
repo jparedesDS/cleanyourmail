@@ -66,7 +66,7 @@ never fetched.
 
 ## Can I use it without a coding agent?
 
-Yes. The CLI is the product. `SKILL.md` and `PROMPT.md` teach an agent to use it safely, but every
+Yes. The CLI is the product. `skills/cleanyourmail/SKILL.md` and `PROMPT.md` teach an agent to use it safely, but every
 command works directly from a terminal. Start with `README.md` or `README.es.md`.
 
 ## What should I do before applying a plan?

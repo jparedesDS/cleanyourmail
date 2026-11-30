@@ -36,7 +36,7 @@ La mayoría de los limpiadores piden tu contraseña, leen tu correo y borran la 
 CleanYourMail se ejecuta en local, lee solo cabeceras y registra cada movimiento para que puedas
 deshacerlo.
 
-[Web](https://cleanyourmail.org/es.html) · [SKILL.md](SKILL.md) ·
+[Web](https://cleanyourmail.org/es.html) · [SKILL.md](skills/cleanyourmail/SKILL.md) ·
 [PROMPT.es.md](PROMPT.es.md) · [Seguridad](docs/SAFETY.md)
 
 ## Empieza aquí
@@ -56,7 +56,7 @@ deshacerlo.
   `scripts/feedback.py`, que solo envía una carga revisada cuando se ejecuta con `--yes`.
 - **Reversible por defecto.** Cada movimiento se registra con COPYUID y Message-ID. Un comando lo
   restaura.
-- **Nativo para agentes, no solo para agentes.** La CLI es el producto. `SKILL.md` y `PROMPT.es.md`
+- **Nativo para agentes, no solo para agentes.** La CLI es el producto. `skills/cleanyourmail/SKILL.md` y `PROMPT.es.md`
   enseñan a cualquier agente a usarla con seguridad.
 
 [Comparar con limpiadores alojados →](https://cleanyourmail.org/es.html#why)
@@ -107,7 +107,7 @@ git clone https://github.com/jparedesDS/cleanyourmail.git
 cd cleanyourmail
 ```
 
-El agente lee [`SKILL.md`](SKILL.md), te enseña el plan, mueve primero, verifica el resultado y solo
+El agente lee [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md), te enseña el plan, mueve primero, verifica el resultado y solo
 después envía las solicitudes de baja. No se saltará la revisión.
 
 ## Inicio rápido con la CLI
@@ -285,7 +285,7 @@ rechazos sin MOVE y sin UIDPLUS, flujos de CLI y el documento de la skill.
 
 ## Documentación
 
-- [SKILL.md](SKILL.md) — procedimiento del agente y reglas de seguridad.
+- [SKILL.md](skills/cleanyourmail/SKILL.md) — procedimiento del agente y reglas de seguridad.
 - [PROMPT.md](PROMPT.md) / [PROMPT.es.md](PROMPT.es.md) — prompts cortos para agentes sin skills.
 - [docs/SAFETY.md](docs/SAFETY.md) — correo protegido, undo, política de borrado, prompt injection.
 - [docs/PROVIDERS.md](docs/PROVIDERS.md) — Gmail, Microsoft, Yahoo, iCloud, Fastmail, Proton, custom.

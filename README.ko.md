@@ -34,7 +34,7 @@
 대부분의 받은편지함 정리 도구는 비밀번호를 요구하고, 메일을 읽고, 증거를 삭제합니다. CleanYourMail은
 로컬에서 실행되고 헤더만 읽으며 모든 이동을 기록하므로 되돌릴 수 있습니다.
 
-[웹사이트](https://cleanyourmail.org/) · [SKILL.md](SKILL.md) ·
+[웹사이트](https://cleanyourmail.org/) · [SKILL.md](skills/cleanyourmail/SKILL.md) ·
 [PROMPT.md](PROMPT.md) · [보안](docs/SAFETY.md)
 
 ## 여기서 시작하세요
@@ -52,7 +52,7 @@
   타사 API가 없습니다. 유일한 예외는 선택형 피드백 도우미 `scripts/feedback.py`이며, `--yes`로
   실행할 때만 검토된 페이로드를 전송합니다.
 - **기본이 되돌리기.** 모든 이동은 COPYUID와 Message-ID로 기록됩니다. 명령 하나로 복원할 수 있습니다.
-- **에이전트 전용이 아닌 에이전트 네이티브.** CLI가 제품입니다. `SKILL.md`와 `PROMPT.md`는 어떤
+- **에이전트 전용이 아닌 에이전트 네이티브.** CLI가 제품입니다. `skills/cleanyourmail/SKILL.md`와 `PROMPT.md`는 어떤
   코딩 에이전트든 안전하게 사용하도록 가르칩니다.
 
 [호스팅형 정리 도구와 비교 →](https://cleanyourmail.org/#why)
@@ -100,7 +100,7 @@ git clone https://github.com/jparedesDS/cleanyourmail.git
 cd cleanyourmail
 ```
 
-에이전트는 [`SKILL.md`](SKILL.md)를 읽고, 계획을 보여주고, 먼저 이동하고, 결과를 검증한 뒤에만 수신
+에이전트는 [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md)를 읽고, 계획을 보여주고, 먼저 이동하고, 결과를 검증한 뒤에만 수신
 거부 요청을 보냅니다. 검토를 건너뛰지 않습니다.
 
 ## CLI 빠른 시작
@@ -272,7 +272,7 @@ CLI 흐름, 스킬 문서를 다룹니다.
 
 ## 문서
 
-- [SKILL.md](SKILL.md) — 에이전트 절차와 보안 규칙.
+- [SKILL.md](skills/cleanyourmail/SKILL.md) — 에이전트 절차와 보안 규칙.
 - [PROMPT.md](PROMPT.md) / [PROMPT.es.md](PROMPT.es.md) — 스킬을 지원하지 않는 에이전트용 짧은 프롬프트.
 - [docs/SAFETY.md](docs/SAFETY.md) — 보호 메일, undo, 삭제 정책, 프롬프트 인젝션.
 - [docs/PROVIDERS.md](docs/PROVIDERS.md) — Gmail, Microsoft, Yahoo, iCloud, Fastmail, Proton, custom.

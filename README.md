@@ -35,7 +35,7 @@ deleting anything.
 Most inbox cleaners ask for your password, read your mail and delete the evidence. CleanYourMail
 runs locally, reads headers only and journals every move, so you can undo it.
 
-[Website](https://cleanyourmail.org/) · [SKILL.md](SKILL.md) ·
+[Website](https://cleanyourmail.org/) · [SKILL.md](skills/cleanyourmail/SKILL.md) ·
 [PROMPT.md](PROMPT.md) · [Safety](docs/SAFETY.md)
 
 ## Start here
@@ -55,7 +55,7 @@ runs locally, reads headers only and journals every move, so you can undo it.
   exception: it posts a reviewed payload only when run with `--yes`.
 - **Reversible by default.** Every move is journaled with COPYUID and Message-ID. One command
   restores it.
-- **Agent-native, not agent-only.** The CLI is the product. `SKILL.md` and `PROMPT.md` teach any
+- **Agent-native, not agent-only.** The CLI is the product. `skills/cleanyourmail/SKILL.md` and `PROMPT.md` teach any
   coding agent to use it safely.
 
 [Compare with hosted inbox cleaners →](https://cleanyourmail.org/#why)
@@ -104,7 +104,7 @@ git clone https://github.com/jparedesDS/cleanyourmail.git
 cd cleanyourmail
 ```
 
-The agent reads [`SKILL.md`](SKILL.md), shows you the plan, moves first, verifies the result, and only
+The agent reads [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md), shows you the plan, moves first, verifies the result, and only
 then sends unsubscribe requests. It will not skip the review.
 
 ## CLI quick start
@@ -279,7 +279,7 @@ no-UIDPLUS refusals, CLI flows and the skill document.
 
 ## Documentation
 
-- [SKILL.md](SKILL.md) — the agent procedure and safety rules.
+- [SKILL.md](skills/cleanyourmail/SKILL.md) — the agent procedure and safety rules.
 - [PROMPT.md](PROMPT.md) / [PROMPT.es.md](PROMPT.es.md) — short prompts for agents without skills.
 - [docs/SAFETY.md](docs/SAFETY.md) — protected mail, undo, deletion policy, prompt injection.
 - [docs/PROVIDERS.md](docs/PROVIDERS.md) — Gmail, Microsoft, Yahoo, iCloud, Fastmail, Proton, custom.

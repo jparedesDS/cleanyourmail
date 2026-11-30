@@ -34,7 +34,7 @@
 ほとんどの受信箱クリーナーはパスワードを求め、メールを読み、証拠を消します。CleanYourMail は
 ローカルで動き、ヘッダーだけを読み、すべての移動を記録するので、元に戻せます。
 
-[ウェブサイト](https://cleanyourmail.org/) · [SKILL.md](SKILL.md) ·
+[ウェブサイト](https://cleanyourmail.org/) · [SKILL.md](skills/cleanyourmail/SKILL.md) ·
 [PROMPT.md](PROMPT.md) · [安全性](docs/SAFETY.md)
 
 ## ここから始める
@@ -54,7 +54,7 @@
   ペイロードを送信します。
 - **デフォルトで元に戻せる。** すべての移動は COPYUID と Message-ID で記録されます。1 つの
   コマンドで復元できます。
-- **エージェント専用ではなく、エージェントネイティブ。** CLI が製品です。`SKILL.md` と
+- **エージェント専用ではなく、エージェントネイティブ。** CLI が製品です。`skills/cleanyourmail/SKILL.md` と
   `PROMPT.md` が、どのコーディングエージェントでも安全に使えるようにします。
 
 [ホスト型クリーナーとの比較 →](https://cleanyourmail.org/#why)
@@ -103,7 +103,7 @@ git clone https://github.com/jparedesDS/cleanyourmail.git
 cd cleanyourmail
 ```
 
-エージェントは [`SKILL.md`](SKILL.md) を読み、計画を表示し、先に移動し、結果を検証してから
+エージェントは [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md) を読み、計画を表示し、先に移動し、結果を検証してから
 配信停止を送ります。レビューを飛ばすことはありません。
 
 ## CLI でのクイックスタート
@@ -279,7 +279,7 @@ python -m unittest discover -s tests -v
 
 ## ドキュメント
 
-- [SKILL.md](SKILL.md) — エージェント手順と安全ルール。
+- [SKILL.md](skills/cleanyourmail/SKILL.md) — エージェント手順と安全ルール。
 - [PROMPT.md](PROMPT.md) / [PROMPT.es.md](PROMPT.es.md) — スキル非対応エージェント向けの短いプロンプト。
 - [docs/SAFETY.md](docs/SAFETY.md) — 保護メール、undo、削除ポリシー、プロンプトインジェクション。
 - [docs/PROVIDERS.md](docs/PROVIDERS.md) — Gmail、Microsoft、Yahoo、iCloud、Fastmail、Proton、custom。

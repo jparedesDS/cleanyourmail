@@ -36,7 +36,7 @@ La maggior parte dei pulitori di casella chiede la password, legge le email e ca
 CleanYourMail gira in locale, legge solo le intestazioni e registra ogni spostamento, così puoi
 annullarlo.
 
-[Sito](https://cleanyourmail.org/) · [SKILL.md](SKILL.md) ·
+[Sito](https://cleanyourmail.org/) · [SKILL.md](skills/cleanyourmail/SKILL.md) ·
 [PROMPT.md](PROMPT.md) · [Sicurezza](docs/SAFETY.md)
 
 ## Inizia qui
@@ -55,7 +55,7 @@ annullarlo.
   `scripts/feedback.py`, che invia un contenuto rivisto solo quando viene eseguito con `--yes`.
 - **Reversibile per impostazione predefinita.** Ogni spostamento viene registrato con COPYUID e
   Message-ID. Un comando lo ripristina.
-- **Agent-native, non solo per agenti.** La CLI è il prodotto. `SKILL.md` e `PROMPT.md` insegnano a
+- **Agent-native, non solo per agenti.** La CLI è il prodotto. `skills/cleanyourmail/SKILL.md` e `PROMPT.md` insegnano a
   qualsiasi agente a usarla in sicurezza.
 
 [Confronta con i pulitori ospitati →](https://cleanyourmail.org/#why)
@@ -106,7 +106,7 @@ git clone https://github.com/jparedesDS/cleanyourmail.git
 cd cleanyourmail
 ```
 
-L’agente legge [`SKILL.md`](SKILL.md), mostra il piano, sposta prima, verifica il risultato e solo dopo
+L’agente legge [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md), mostra il piano, sposta prima, verifica il risultato e solo dopo
 invia le richieste di disiscrizione. Non salta la revisione.
 
 ## Avvio rapido con la CLI
@@ -282,7 +282,7 @@ Gmail, rifiuti senza MOVE e senza UIDPLUS, flussi CLI e il documento della skill
 
 ## Documentazione
 
-- [SKILL.md](SKILL.md) — procedura dell’agente e regole di sicurezza.
+- [SKILL.md](skills/cleanyourmail/SKILL.md) — procedura dell’agente e regole di sicurezza.
 - [PROMPT.md](PROMPT.md) / [PROMPT.es.md](PROMPT.es.md) — prompt brevi per agenti senza skill.
 - [docs/SAFETY.md](docs/SAFETY.md) — posta protetta, undo, politica di eliminazione, prompt injection.
 - [docs/PROVIDERS.md](docs/PROVIDERS.md) — Gmail, Microsoft, Yahoo, iCloud, Fastmail, Proton, custom.

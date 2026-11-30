@@ -6,8 +6,30 @@ import unittest
 
 from helpers import ROOT, TempDir
 
-from config import load_config
+from config import TAXONOMY_BY_LANG, load_config
 from mail import build_parser
+
+SKILL_DIR = ROOT / "skills" / "cleanyourmail"
+SKILL = SKILL_DIR / "SKILL.md"
+REFERENCES = ["glossary.md", "phrases.md", "troubleshooting.md", "unsubscribe.md"]
+SKILL_FILES = [SKILL] + [SKILL_DIR / "references" / name for name in REFERENCES]
+SKILL_PATH = "skills/cleanyourmail/SKILL.md"
+
+# Facts from Plans 1 and 2 that the guided skill must still state (in SKILL.md or a reference).
+SURVIVING_FACTS = (
+    "never uses the Trash",
+    "`policy.min_age_days_bulk` (3 days)",
+    "`policy.min_age_days` (30 days)",
+    "`scan` without `--days` reads the whole inbox",
+    "plan --senders 5",
+    "Batches stop between senders, never inside one",
+    "Every kept message has a reason",
+    'transport = "graph"',
+    "connect outlook",
+    "mailto = true",
+    "`rules --format sieve` is refused",
+    "Unsubscribing cannot be undone",
+)
 
 READMES = [
     "README.md", "README.es.md", "README.pt-BR.md", "README.fr.md", "README.de.md",
@@ -15,7 +37,10 @@ READMES = [
 ]
 
 DOCS = READMES + [
-    "SKILL.md", "PROMPT.md", "PROMPT.es.md",
+    SKILL_PATH, "PROMPT.md", "PROMPT.es.md",
+    "skills/cleanyourmail/references/glossary.md", "skills/cleanyourmail/references/phrases.md",
+    "skills/cleanyourmail/references/troubleshooting.md",
+    "skills/cleanyourmail/references/unsubscribe.md",
     "AGENTS.md", "CLAUDE.md", "SECURITY.md", "LICENSE",
     "CHANGELOG.md", "RELEASING.md", "pyproject.toml", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md",
     ".github/workflows/tests.yml",
@@ -64,7 +89,7 @@ class SkillTest(unittest.TestCase):
                     self.assertNotIn(phrase, text)
 
     def test_docs_do_not_name_the_old_cold_folder(self):
-        for relative in READMES + ["SKILL.md", "docs/FOLDERS.md"]:
+        for relative in READMES + [SKILL_PATH, "docs/FOLDERS.md"]:
             text = (ROOT / relative).read_text(encoding="utf-8")
             with self.subTest(path=relative):
                 self.assertNotIn("CleanYourMail/Cold", text)
@@ -79,7 +104,7 @@ class SkillTest(unittest.TestCase):
                     re.findall(r"python tools/mail.py init --email \S+", text), english)
 
     def test_docs_state_the_advertising_age_rule(self):
-        for relative in READMES + ["SKILL.md"]:
+        for relative in READMES + [SKILL_PATH]:
             text = (ROOT / relative).read_text(encoding="utf-8")
             with self.subTest(path=relative):
                 self.assertIn("policy.min_age_days_bulk", text)
@@ -117,20 +142,97 @@ class SkillTest(unittest.TestCase):
                 self.assertTrue((ROOT / relative).is_file(), relative)
 
     def test_frontmatter(self):
-        text = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        text = SKILL.read_text(encoding="utf-8")
         self.assertTrue(text.startswith("---\n"))
         front = text.split("---", 2)[1]
-        self.assertIn("name: CleanYourMail", front)
         self.assertRegex(front, r"description: Use when ")
         self.assertIn("IMAP", front)
 
+    def test_frontmatter_agent_skills_rules(self):
+        text = SKILL.read_text(encoding="utf-8")
+        front = text.split("---", 2)[1]
+        fields = {}
+        for line in front.strip().splitlines():
+            key, _, value = line.partition(":")
+            fields[key.strip()] = value.strip()
+        self.assertLessEqual(set(fields), {"name", "description", "license", "compatibility",
+                                           "metadata"})
+        self.assertRegex(fields["name"], r"^[a-z0-9-]{1,64}$")
+        self.assertEqual(fields["name"], SKILL_DIR.name)
+        self.assertTrue(fields["description"])
+        self.assertLessEqual(len(fields["description"]), 1024)
+
+    def test_skill_md_short(self):
+        lines = SKILL.read_text(encoding="utf-8").splitlines()
+        self.assertLessEqual(len(lines), 250)
+
+    def test_exactly_one_skill_md(self):
+        found = []
+        for folder, dirs, files in os.walk(ROOT):
+            dirs[:] = [name for name in dirs if not name.startswith(".")
+                       and name not in {"node_modules", "__pycache__"}]
+            found += [os.path.join(folder, name) for name in files if name == "SKILL.md"]
+        self.assertEqual([os.path.normcase(path) for path in found],
+                         [os.path.normcase(str(SKILL))])
+
+    def test_skill_tool_path_line(self):
+        text = SKILL.read_text(encoding="utf-8")
+        self.assertIn("${CLAUDE_PLUGIN_ROOT}/tools/mail.py", text)
+        self.assertIn("init --user-config", text)
+        # Every command example uses the <mail.py> placeholder.
+        self.assertNotIn("python tools/mail.py ", text)
+
+    def test_skill_mentions_status_first(self):
+        text = SKILL.read_text(encoding="utf-8")
+        self.assertIn("<mail.py> status", text)
+        self.assertLess(text.index("<mail.py> status"), text.index("### 1."))
+        self.assertIn("after any error", text)
+
+    def test_plan1_plan2_facts_survive(self):
+        text = "\n".join(path.read_text(encoding="utf-8") for path in SKILL_FILES)
+        for fact in SURVIVING_FACTS:
+            with self.subTest(fact=fact):
+                self.assertIn(fact, text)
+
+    def test_skill_safety_wording(self):
+        # Never promise more than the code guarantees.
+        for path in SKILL_FILES:
+            text = path.read_text(encoding="utf-8").lower()
+            with self.subTest(path=path.name):
+                self.assertNotIn("everything can be undone", text)
+                self.assertNotIn("todo se puede deshacer", text)
+        text = SKILL.read_text(encoding="utf-8")
+        self.assertIn("Every move can be undone", text)
+        self.assertIn("until the provider empties Junk", text)
+        self.assertIn("esto no se puede deshacer", text)
+
+    def test_glossary_has_both_languages_and_taxonomy_names(self):
+        text = (SKILL_DIR / "references" / "glossary.md").read_text(encoding="utf-8")
+        for phrase in ("English", "Español", "Junk", "Correo no deseado (Spam)", "mover",
+                       "darse de baja"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, text)
+        for lang, names in TAXONOMY_BY_LANG.items():
+            for name in names.values():
+                with self.subTest(lang=lang, name=name):
+                    self.assertIn(f"CleanYourMail/{name}", text)
+
+    def test_phrases_cover_every_step_in_both_languages(self):
+        text = (SKILL_DIR / "references" / "phrases.md").read_text(encoding="utf-8")
+        for step in range(1, 8):
+            with self.subTest(step=step):
+                self.assertIn(f"\n## {step}.", text)
+                section = text.split(f"\n## {step}.", 1)[1].split("\n## ", 1)[0]
+                self.assertIn("EN:", section)
+                self.assertIn("ES:", section)
+
     def test_skill_safety_sections(self):
-        text = (ROOT / "SKILL.md").read_text(encoding="utf-8").lower()
+        text = SKILL.read_text(encoding="utf-8").lower()
         for phrase in (
             "non-negotiable rules",
-            "first response",
-            "phase 0",
-            "phase 6",
+            "where it runs",
+            "### 1.",
+            "### 7.",
             "stop conditions",
             "manual undo",
             "what this skill will not do",
@@ -141,6 +243,9 @@ class SkillTest(unittest.TestCase):
             "gmail",
             "uidvalidity",
             "undo",
+            "python --version",
+            "winget install python.python.3.12",
+            "brew install python@3.12",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, text)
@@ -180,14 +285,23 @@ class SkillTest(unittest.TestCase):
 
     def test_skill_commands_exist(self):
         parser = build_parser()
-        subcommands = set()
+        subparsers = {}
         for action in parser._actions:
             if action.__class__.__name__ == "_SubParsersAction":
-                subcommands.update(action.choices)
-        text = (ROOT / "SKILL.md").read_text(encoding="utf-8")
-        used = set(re.findall(r"python tools/mail\.py ([a-z]+)", text))
+                subparsers.update(action.choices)
+        command = re.compile(r"(?:<mail\.py>|python tools/mail\.py) ([a-z]+)([^`\n]*)")
+        used = set()
+        for path in SKILL_FILES:
+            text = path.read_text(encoding="utf-8")
+            for name, rest in command.findall(text):
+                used.add(name)
+                with self.subTest(path=path.name, command=name + rest):
+                    self.assertIn(name, subparsers)
+                    options = set(subparsers[name]._option_string_actions)
+                    for flag in re.findall(r"(?<![\w-])(--[a-z][a-z-]*)", rest):
+                        self.assertIn(flag, options)
         self.assertTrue(used)
-        self.assertTrue(used <= subcommands, used - subcommands)
+        self.assertIn("status", used)
 
     def test_example_config_loads(self):
         old = os.environ.get("CYM_STATE_DIR")

@@ -21,7 +21,7 @@ and spam; organize what remains into folders or labels; and unsubscribe from lis
 My email provider is **<PROVIDER>** and my address is **<EMAIL>**. I want **<folders / archive>** and
 I want messages older than **<30>** days to be eligible.
 
-Read `SKILL.md` from this repo and follow it exactly. If you cannot read it, stop and ask me to paste
+Read `skills/cleanyourmail/SKILL.md` from this repo and follow it exactly. If you cannot read it, stop and ask me to paste
 it; do not improvise. Show me the plan before changing anything.
 
 The non-negotiables:
@@ -45,6 +45,6 @@ The non-negotiables:
 - **Give me the undo command** at the end: `python tools/mail.py undo --run <run> --yes`.
 - **Speak to me in my language.** If I write in Spanish, answer in Spanish.
 
-Start by asking me the questions in the "First response" section of `SKILL.md`, then run
+Start with step 1 of the conversation in `skills/cleanyourmail/SKILL.md`, then run
 `python tools/mail.py init`, `validate` and `doctor`. Do not continue if authentication fails, IMAP is
 disabled, the account is managed, or the provider needs something you cannot do safely.

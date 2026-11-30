@@ -36,7 +36,7 @@ A maioria dos limpadores de caixa de entrada pede sua senha, lê seus e-mails e 
 O CleanYourMail roda localmente, lê apenas cabeçalhos e registra cada movimento para que você possa
 desfazer.
 
-[Site](https://cleanyourmail.org/) · [SKILL.md](SKILL.md) ·
+[Site](https://cleanyourmail.org/) · [SKILL.md](skills/cleanyourmail/SKILL.md) ·
 [PROMPT.md](PROMPT.md) · [Segurança](docs/SAFETY.md)
 
 ## Comece aqui
@@ -55,7 +55,7 @@ desfazer.
   `scripts/feedback.py`, que só envia um conteúdo revisado quando executado com `--yes`.
 - **Reversível por padrão.** Cada movimento é registrado com COPYUID e Message-ID. Um comando
   restaura.
-- **Nativo para agentes, não só para agentes.** A CLI é o produto. `SKILL.md` e `PROMPT.md` ensinam
+- **Nativo para agentes, não só para agentes.** A CLI é o produto. `skills/cleanyourmail/SKILL.md` e `PROMPT.md` ensinam
   qualquer agente a usá-la com segurança.
 
 [Comparar com limpadores hospedados →](https://cleanyourmail.org/#why)
@@ -106,7 +106,7 @@ git clone https://github.com/jparedesDS/cleanyourmail.git
 cd cleanyourmail
 ```
 
-O agente lê [`SKILL.md`](SKILL.md), mostra o plano, move primeiro, verifica o resultado e só então
+O agente lê [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md), mostra o plano, move primeiro, verifica o resultado e só então
 envia os pedidos de descadastro. Ele não pula a revisão.
 
 ## Início rápido com a CLI
@@ -283,7 +283,7 @@ Gmail, recusas sem MOVE e sem UIDPLUS, fluxos de CLI e o documento da skill.
 
 ## Documentação
 
-- [SKILL.md](SKILL.md) — procedimento do agente e regras de segurança.
+- [SKILL.md](skills/cleanyourmail/SKILL.md) — procedimento do agente e regras de segurança.
 - [PROMPT.md](PROMPT.md) / [PROMPT.es.md](PROMPT.es.md) — prompts curtos para agentes sem skills.
 - [docs/SAFETY.md](docs/SAFETY.md) — e-mail protegido, undo, política de exclusão, prompt injection.
 - [docs/PROVIDERS.md](docs/PROVIDERS.md) — Gmail, Microsoft, Yahoo, iCloud, Fastmail, Proton, custom.

@@ -21,7 +21,7 @@ y spam; organizar lo que quede en carpetas o etiquetas; y darme de baja de lista
 proveedor es **<PROVEEDOR>** y mi dirección es **<EMAIL>**. Quiero **<carpetas / archivar>** y que los
 mensajes con más de **<30>** días puedan moverse.
 
-Lee `SKILL.md` de este repo y síguelo exactamente. Si no puedes leerlo, detente y pídeme que lo pegue;
+Lee `skills/cleanyourmail/SKILL.md` de este repo y síguelo exactamente. Si no puedes leerlo, detente y pídeme que lo pegue;
 no improvises. Muéstrame el plan antes de cambiar nada.
 
 Lo innegociable:
@@ -47,7 +47,7 @@ Lo innegociable:
 - **Dame el comando de undo** al final: `python tools/mail.py undo --run <run> --yes`.
 - **Háblame en mi idioma.** Si escribo en español, responde en español.
 
-Empieza haciendo las preguntas de la sección "First response" de `SKILL.md`, y luego ejecuta
+Empieza por el paso 1 de la conversación de `skills/cleanyourmail/SKILL.md`, y luego ejecuta
 `python tools/mail.py init`, `validate` y `doctor`. No continúes si falla la autenticación, si IMAP
 está desactivado, si la cuenta es gestionada o si el proveedor necesita algo que no puedes hacer con
 seguridad.

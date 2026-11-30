@@ -33,7 +33,7 @@
 大多数收件箱清理工具会索要密码、读取邮件并删除证据。CleanYourMail 在本地运行，只读邮件头，并
 记录每一次移动，所以你可以撤销。
 
-[网站](https://cleanyourmail.org/) · [SKILL.md](SKILL.md) ·
+[网站](https://cleanyourmail.org/) · [SKILL.md](skills/cleanyourmail/SKILL.md) ·
 [PROMPT.md](PROMPT.md) · [安全](docs/SAFETY.md)
 
 ## 从这里开始
@@ -49,7 +49,7 @@
 
 - **从设计上保护隐私。** CLI 在本地运行，只读邮件头，保存元数据，没有遥测，也没有第三方 API。唯一的例外是可选的反馈辅助脚本 `scripts/feedback.py`：只有在使用 `--yes` 运行时，它才会发送经过审核的内容。
 - **默认可撤销。** 每次移动都用 COPYUID 和 Message-ID 记录，一条命令即可恢复。
-- **为智能体而生，但不只属于智能体。** CLI 就是产品。`SKILL.md` 和 `PROMPT.md` 让任何编程智能体
+- **为智能体而生，但不只属于智能体。** CLI 就是产品。`skills/cleanyourmail/SKILL.md` 和 `PROMPT.md` 让任何编程智能体
   都能安全使用。
 
 [与托管式清理工具对比 →](https://cleanyourmail.org/#why)
@@ -95,7 +95,7 @@ git clone https://github.com/jparedesDS/cleanyourmail.git
 cd cleanyourmail
 ```
 
-智能体会读取 [`SKILL.md`](SKILL.md)，展示计划，先移动，验证结果，然后才发送退订请求。它不会跳过
+智能体会读取 [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md)，展示计划，先移动，验证结果，然后才发送退订请求。它不会跳过
 审阅。
 
 ## CLI 快速开始
@@ -263,7 +263,7 @@ python -m unittest discover -s tests -v
 
 ## 文档
 
-- [SKILL.md](SKILL.md) — 智能体流程和安全规则。
+- [SKILL.md](skills/cleanyourmail/SKILL.md) — 智能体流程和安全规则。
 - [PROMPT.md](PROMPT.md) / [PROMPT.es.md](PROMPT.es.md) — 面向不支持技能智能体的短提示。
 - [docs/SAFETY.md](docs/SAFETY.md) — 保护邮件、undo、删除政策、提示注入。
 - [docs/PROVIDERS.md](docs/PROVIDERS.md) — Gmail、Microsoft、Yahoo、iCloud、Fastmail、Proton、自定义。

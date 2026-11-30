@@ -148,4 +148,4 @@ Also see [`docs/BRAND.md`](../../docs/BRAND.md) for the one-page repository bran
    - Replace `assets/favicon.svg` with `brand/final/favicon.svg`.
    - Package `brand/final/app-icon.svg` (and `app-icon-mono.svg`) into `.icns` (macOS) and `.ico` (Windows) desktop bundles.
 3. **Keep unchanged:**
-   - Keep the exact product name `CleanYourMail`, English tagline `"Your inbox, minus the noise."`, Spanish tagline `"Tu bandeja, sin el ruido."`, dark green/lime/teal color tokens, and all safety guardrails in `SKILL.md` and `tools/`.
+   - Keep the exact product name `CleanYourMail`, English tagline `"Your inbox, minus the noise."`, Spanish tagline `"Tu bandeja, sin el ruido."`, dark green/lime/teal color tokens, and all safety guardrails in `skills/cleanyourmail/SKILL.md` and `tools/`.

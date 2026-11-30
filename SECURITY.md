@@ -79,7 +79,7 @@ tokens redacted, and the version (`python tools/mail.py --version`).
 
 ## Scope
 
-In scope: `tools/`, `SKILL.md`, `PROMPT.md`, `PROMPT.es.md`, `docs/`, `examples/` and the install
+In scope: `tools/`, `skills/cleanyourmail/SKILL.md`, `PROMPT.md`, `PROMPT.es.md`, `docs/`, `examples/` and the install
 instructions.
 
 Out of scope: a mailbox that was already damaged, a provider that ignores IMAP standards, a managed
