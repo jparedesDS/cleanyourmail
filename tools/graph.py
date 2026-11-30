@@ -412,6 +412,9 @@ class GraphClient:
         if mailbox.lower() == "inbox":
             return "inbox"
         self.folders()
+        if mailbox.lower() in self._ambiguous:
+            raise SafetyError(f"Folder path {mailbox!r} is ambiguous: two folders map to it "
+                              "(a name containing '/'). Rename one in Outlook first.")
         folder_id = self._folder_ids.get(mailbox.lower())
         if folder_id is None:
             raise MailError(f"Folder {mailbox!r} does not exist.")
@@ -613,6 +616,8 @@ class GraphClient:
         name = name.strip("/")
         if any(ord(ch) < 32 or ch == "" for ch in name):
             raise MailError(f"Invalid folder name {name!r}: control characters")
+        if name.count("/") + 1 > FOLDER_DEPTH:
+            raise MailError(f"Folder path {name!r} is deeper than {FOLDER_DEPTH} levels.")
         parts = []
         for part in name.split("/"):
             try:
@@ -634,32 +639,31 @@ class GraphClient:
             self.folders(refresh=True)
             if prefix.lower() not in self._folder_ids:
                 raise MailError(f"Could not create folder {prefix!r}.")
+        if prefix.lower() in self._ambiguous:
+            raise SafetyError(f"Folder path {prefix!r} became ambiguous while creating it.")
         return next(f.name for f in self.folders() if f.name.lower() == prefix.lower())
-
-    def _destination_id(self, destination: str) -> str:
-        if destination.lower() == "inbox":
-            return self._folder_ref("inbox")
-        self.folders()
-        folder_id = self._folder_ids.get(destination.lower())
-        if folder_id is None:
-            raise MailError(f"Folder {destination!r} does not exist.")
-        return folder_id
 
     def move(self, uids: list[int], destination: str) -> dict[int, int]:
         """Move messages of the selected folder. Returns {uid: new uid} for those moved."""
         if not uids:
             return {}
-        destination_id = self._destination_id(destination)
+        destination_id = self._folder_ref(destination)
         moved: dict[int, int] = {}
         known = [(uid, self.ids.immutable_id(uid)) for uid in uids]
         by_uid = {uid: item for uid, item in
                   self._iter_items([u for u, i in known if i], FLAG_SELECT, with_flags=False)}
+        # Graph has no conditional move: a message can still leave between this check and the POST.
         pending = [(uid, immutable_id) for uid, immutable_id in known
                    if immutable_id and uid in by_uid]
         for start in range(0, len(pending), BATCH_SIZE):
             chunk = pending[start:start + BATCH_SIZE]
-            replies = self._batch([("POST", f"/me/messages/{_segment(i)}/move",
-                                    {"destinationId": destination_id}) for _, i in chunk])
+            try:
+                replies = self._batch([("POST", f"/me/messages/{_segment(i)}/move",
+                                        {"destinationId": destination_id}) for _, i in chunk])
+            except MailError:
+                if moved:
+                    break  # report what moved; the caller journals it as incomplete
+                raise
             for (uid, _), (status, body) in zip(chunk, replies):
                 if status != 201:
                     continue  # stays in the source; the caller sees it missing

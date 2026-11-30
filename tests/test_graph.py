@@ -171,6 +171,58 @@ class GraphMoveTest(GraphTestCase):
         self.assertEqual(sizes, [4] * 11 + [1])
         self.assertEqual(len(self.posts("/move")), 45)
 
+    def test_move_throttled_midway_returns_what_moved(self):
+        uids = self.setup_inbox(8)
+        self.client.ensure_folder("Promos")
+        original = self.client._batch
+        calls = []
+
+        def spy(requests):
+            if requests[0][0] == "POST":
+                calls.append(len(requests))
+                if len(calls) == 2:
+                    self.state.throttle_next(1000)
+            return original(requests)
+
+        self.client._batch = spy
+        result = self.client.move(uids, "Promos")
+        self.assertEqual(len(result), 4)
+        self.assertEqual(len(calls), 2)
+        self.state.throttle_next(0)
+        target = self.folder_id("Promos")
+        moved = [m for m in self.state.messages.values() if m["parentFolderId"] == target]
+        self.assertEqual(len(moved), 4)
+
+    def test_move_throttled_first_batch_raises(self):
+        uids = self.setup_inbox(2)
+        self.client.ensure_folder("Promos")
+        original = self.client._batch
+
+        def spy(requests):
+            if requests[0][0] == "POST":
+                self.state.throttle_next(1000)
+            return original(requests)
+
+        self.client._batch = spy
+        with self.assertRaises(ThrottledError):
+            self.client.move(uids, "Promos")
+
+    def test_ambiguous_path_refused_by_select_and_move(self):
+        self.state.add_folder("A/B")
+        self.state.add_folder("A")
+        self.client.folders(refresh=True)
+        with self.assertRaises(SafetyError):
+            self.client.select("A/B")
+        self.state.add_message()
+        self.client.select("INBOX")
+        with self.assertRaises(SafetyError):
+            self.client.move(self.client.uids(), "A/B")
+
+    def test_ensure_folder_refuses_too_deep_before_posting(self):
+        with self.assertRaises(MailError):
+            self.client.ensure_folder("a/b/c/d/e")
+        self.assertEqual(self.posts("/mailFolders") + self.posts("/childFolders"), [])
+
     def test_move_only_moves_selected_folder_and_known_uids(self):
         uids = self.setup_inbox(2)
         self.client.ensure_folder("Promos")
