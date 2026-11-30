@@ -144,6 +144,22 @@ class ProtectedSenderRulesTest(unittest.TestCase):
         self.assertIn("news@example.com", xml)
         self.assertEqual(filter_candidates(plan, self.config), 1)
 
+    def test_senders_protected_in_the_config_at_export_time_get_no_filter(self):
+        plan = build_plan([
+            message(1, "newsletter", "news@bank.example"),
+            message(2, "promotion", "Deals@Shop.example"),
+            message(3, "newsletter", "news@example.com"),
+        ], self.config)
+        self.config.policy.protect_domains = ["bank.example"]
+        self.config.policy.protect_addresses = ["deals@shop.example"]
+        xml = gmail_filters(plan, self.config)
+        text = sieve(plan, self.config)
+        for domain in ("bank.example", "shop.example"):
+            self.assertNotIn(domain, xml.lower())
+            self.assertNotIn(domain, text.lower())
+        self.assertIn("news@example.com", xml)
+        self.assertEqual(filter_candidates(plan, self.config), 1)
+
     def test_round_trip_keeps_protected_senders(self):
         from planning import plan_from_dict
         loaded = plan_from_dict(self.plan.to_dict())

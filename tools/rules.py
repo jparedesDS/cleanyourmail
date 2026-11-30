@@ -4,7 +4,7 @@ from __future__ import annotations
 from xml.sax.saxutils import escape, quoteattr
 
 from planning import KEEP_CATEGORIES, Plan
-from safety import FREEMAIL_DOMAIN
+from safety import FREEMAIL_DOMAIN, sender_protected
 from util import unique
 
 
@@ -25,12 +25,16 @@ def _protected_senders(plan: Plan) -> set[str]:
 
 def _eligible(plan: Plan, config) -> list:
     blocked = _protected_senders(plan)
+    policy = config.policy
     out = []
     for group in plan.groups:
         if group.protected or group.category in KEEP_CATEGORIES | {"spam"}:
             continue
         senders = [sender for sender in group.senders[:25]
-                   if sender.strip().lower() not in blocked and not _free_mail(sender)]
+                   if sender.strip().lower() not in blocked and not _free_mail(sender)
+                   # The plan may predate a sender the person protected since.
+                   and not sender_protected(sender, policy.protect_domains,
+                                            policy.protect_addresses)]
         if not senders:
             continue
         folder = config.folder_for(group.category)
