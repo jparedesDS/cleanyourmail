@@ -298,6 +298,27 @@ class GraphMoveTest(GraphTestCase):
             self.assertIn("Gmail only", str(caught.exception))
 
 
+class GraphRemapEntryTest(GraphTestCase):
+    def test_remap_translates_through_graph_ids(self):
+        self.ids.uid("AAMk-other=")  # uid 1 now names another message
+        entry = {"op": "move", "uids": [1, 2, 3], "mapping": {"1": 1, "2": 2},
+                 "messages": [{"uid": 1, "message_id": "a"}, {"uid": 2, "message_id": "b"},
+                              {"uid": 3, "message_id": "c"}],
+                 "graph_ids": {"1": "AAMk-a=", "2": "AAMk-b="}}
+        view = self.client.remap_entry(entry)
+        a, b = self.ids.uid("AAMk-a="), self.ids.uid("AAMk-b=")
+        self.assertNotIn(1, (a, b))
+        self.assertEqual(view["uids"], [a, b, -3])  # no Graph id: never a real UID
+        self.assertEqual(view["mapping"], {str(a): a, str(b): b})
+        self.assertEqual([m["uid"] for m in view["messages"]], [a, b, -3])
+        self.assertEqual([m["message_id"] for m in view["messages"]], ["a", "b", "c"])
+        self.assertEqual(entry["uids"], [1, 2, 3])  # the journal entry is not changed
+
+    def test_entry_without_graph_ids_is_unchanged(self):
+        entry = {"op": "move", "uids": [1], "mapping": {"1": 5}, "messages": []}
+        self.assertIs(self.client.remap_entry(entry), entry)
+
+
 class GraphClientTest(GraphTestCase):
     def test_transport_attributes(self):
         self.assertEqual(GraphClient.transport, "graph")

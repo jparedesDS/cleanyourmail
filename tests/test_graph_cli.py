@@ -211,7 +211,33 @@ class GraphCliTest(unittest.TestCase):
         for message_id in news:
             self.assertEqual(self.where(message_id), "folder-inbox")
 
-    def test_undo_skips_entry_when_id_map_conflicts(self):
+    def test_undo_after_id_map_lost_and_rescan(self):
+        news, _plan, code, out, err = self.moved_round()
+        self.assertEqual(code, 0, err)
+        run = json.loads(out)["run"]
+        old_uids = set(self.journal_moves(run)[0]["graph_ids"])
+        (self.state_path / "graph-ids.sqlite3").unlink()
+        # New mail first, so the rescan hands the small UIDs to other messages.
+        for index in range(3):
+            self.fake.add_message(headers=[
+                ("From", f"friend{index}@example.org"), ("Subject", f"Hello {index}"),
+                ("Message-ID", f"<hello-{index}@example.org>")], received=iso(1))
+        code, out, err = self.cli("scan")
+        self.assertEqual(code, 0, err)
+        ids = IdMap(self.state_path / "graph-ids.sqlite3")
+        try:
+            reused = {str(uid) for uid in old_uids if ids.immutable_id(int(uid))}
+        finally:
+            ids.close()
+        self.assertTrue(reused)  # the journaled UIDs now name other messages
+        code, out, err = self.cli("undo", "--run", run, "--yes", "--json")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["restored"], 5)
+        for message_id in news:
+            self.assertEqual(self.where(message_id), "folder-inbox")
+        self.assertEqual(len(self.fake.messages), 12)  # 9 seeded + 3 new, no duplicates
+
+    def test_undo_ignores_conflicting_id_map(self):
         news, _plan, code, out, err = self.moved_round()
         self.assertEqual(code, 0, err)
         run = json.loads(out)["run"]
@@ -223,11 +249,10 @@ class GraphCliTest(unittest.TestCase):
         finally:
             ids.close()
         code, out, err = self.cli("undo", "--run", run, "--yes", "--json")
-        self.assertEqual(code, 1, err)
-        self.assertEqual(json.loads(out)["restored"], 0)
-        self.assertIn("Cannot match 5 journaled messages", err)
-        for message_id in news[1:]:
-            self.assertEqual(self.where(message_id), self.folder_id("Newsletters"))
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["restored"], 5)
+        for message_id in news:
+            self.assertEqual(self.where(message_id), "folder-inbox")
 
     def test_undo_refuses_wrong_message_id(self):
         news, _plan, code, out, err = self.moved_round()

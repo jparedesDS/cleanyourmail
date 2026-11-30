@@ -1696,14 +1696,11 @@ def _undo_move(client: MailClient | GraphClient, entry: dict) -> tuple[int, int]
     dst = entry.get("dst") or ""
     if not dst:
         return 0, 0
+    if getattr(client, "transport", "imap") == "graph":
+        # Journaled UIDs come from a local map that may be gone or rebuilt; translate
+        # them through the journaled Graph ids first.
+        entry = client.remap_entry(entry)
     uids = [int(uid) for uid in entry.get("uids") or []]
-    if getattr(client, "transport", "imap") == "graph" and entry.get("graph_ids"):
-        try:
-            client.remember(entry["graph_ids"])
-        except (MailError, ValueError) as exc:
-            # The local map says these UIDs are other messages: do not guess which is right.
-            warn(f"Cannot match {len(uids)} journaled messages to Outlook; left in {dst}: {exc}")
-            return 0, len(uids)
     mapping = entry.get("mapping") or {}
     wanted_ids = {int(item.get("uid")): _norm_message_id(item.get("message_id", ""))
                   for item in entry.get("messages") or []

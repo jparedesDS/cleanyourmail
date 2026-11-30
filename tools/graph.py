@@ -688,6 +688,31 @@ class GraphClient:
             except ValueError as exc:
                 raise MailError(str(exc)) from None
 
+    def remap_entry(self, entry: dict) -> dict:
+        """A journal move entry with its UIDs translated to the current IdMap.
+
+        The local map can be deleted or rebuilt (a rescan hands out small UIDs again), so
+        journaled UIDs are only trusted through the entry's graph_ids. A UID without a
+        Graph id becomes a negative placeholder: never a real UID, so undo looks it up by
+        Message-ID instead. Message-ID verification is unchanged.
+        """
+        graph_ids = {str(k): str(v) for k, v in (entry.get("graph_ids") or {}).items() if v}
+        if not graph_ids:
+            return entry
+
+        def current(uid) -> int:
+            immutable_id = graph_ids.get(str(uid))
+            return self.ids.uid(immutable_id) if immutable_id else -abs(int(uid))
+
+        mapping = {}
+        for old, new in (entry.get("mapping") or {}).items():
+            if str(old) in graph_ids and str(new) in graph_ids:
+                mapping[str(current(old))] = current(new)
+        messages = [{**item, "uid": current(item["uid"])} if item.get("uid") is not None
+                    else dict(item) for item in entry.get("messages") or []]
+        return {**entry, "uids": [current(uid) for uid in entry.get("uids") or []],
+                "mapping": mapping, "messages": messages}
+
     def archive(self, uids: list[int]) -> None:
         raise SafetyError("archive by label removal is Gmail only")
 
