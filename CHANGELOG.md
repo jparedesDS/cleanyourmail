@@ -74,6 +74,19 @@ All notable changes to CleanYourMail are documented here. The format is based on
 - Plans are validated more strictly (groups, dates compared as times, counts checked by the CLI),
   folder names use the server's delimiter, and terminal control characters in subjects and senders no
   longer reach the screen.
+- `unsubscribe` works after the guided move, scan, unsubscribe order: scans keep each
+  `List-Unsubscribe` header they read (never from spam) in a new `unsub_sources` table of the
+  cache, so a sender whose mail was all moved can still be unsubscribed. The target and sender must
+  still come from a header a scan read.
+- The `unsubscribe` dry run runs the same checks as `--yes` and shows each skip with its reason; its
+  JSON gains `results`.
+- A plan no longer offers to unsubscribe from a sender whose domain also sends protected mail (the
+  request was always skipped at send time). Its mail can still be filed.
+- `status` hints match the guided skill: no `--limit` on `apply`, and `rules --from-journal`.
+- `apply --dry-run` and `plan` show one row per sender for moves (sender, category, messages,
+  folder); their JSON gains `rows`.
+- `report` and `plan` flag a subject that looks written to an AI (`suspicious: true` and a warning
+  line). Nothing else changes for that mail.
 
 ### Security
 
