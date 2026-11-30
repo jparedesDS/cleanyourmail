@@ -66,5 +66,5 @@ then `connect outlook` as above. On Graph, `mailto:` unsubscribe is opt-in: `mai
 
 1. Microsoft account, Privacy, Apps and services: remove CleanYourMail. For a work account the
    person may need to ask IT where this lives.
-2. Delete `~/.secrets/cleanyourmail-oauth.json` (you do it).
+2. Offer to delete `~/.secrets/cleanyourmail-oauth.json`: ask first, never delete it unasked, and say whether it worked.
 3. Say that a later undo needs a new sign-in. The undo record stays.

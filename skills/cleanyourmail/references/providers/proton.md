@@ -52,5 +52,5 @@ or `--ssl` as Bridge says.
 ## 7. Close-out
 
 1. In Bridge, the person can sign the account out or change its Bridge password.
-2. Delete `~/.secrets/cleanyourmail.txt`.
+2. Offer to delete `~/.secrets/cleanyourmail.txt`: ask first, never delete it unasked, and say whether it worked.
 3. A later undo needs Bridge running and the password again. The undo record stays.

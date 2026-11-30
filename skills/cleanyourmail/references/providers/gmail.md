@@ -69,5 +69,5 @@ What is different in Gmail, say it in plain words:
 ## 7. Close-out
 
 1. Google Account, Security, App passwords: remove `CleanYourMail`.
-2. Delete `~/.secrets/cleanyourmail.txt` (you do it).
+2. Offer to delete `~/.secrets/cleanyourmail.txt`: ask first, never delete it unasked, and say whether it worked.
 3. Say that a later undo needs a new app password. The undo record stays.

@@ -44,5 +44,5 @@ Works. About 10 minutes. One app password.
 ## 7. Close-out
 
 1. Fastmail settings: remove the `CleanYourMail` app password.
-2. Delete `~/.secrets/cleanyourmail.txt`.
+2. Offer to delete `~/.secrets/cleanyourmail.txt`: ask first, never delete it unasked, and say whether it worked.
 3. A later undo needs a new app password. The undo record stays.

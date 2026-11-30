@@ -658,6 +658,10 @@ class SkillTest(unittest.TestCase):
                 self.assertTrue(named)
                 for code in named:
                     self.assertIn(code, codes)
+                # Close-out matches SKILL 7.5: never delete the secret or token file unasked.
+                close = text.split("\n## 7.", 1)[1]
+                self.assertNotRegex(close, r"(?m)^\d+\. Delete `~/\.secrets")
+                self.assertIn("ask first, never delete it unasked, and say whether it worked", close)
 
     def test_manual_guides_pair_every_step_with_undo(self):
         # Each guide has the three levels. Every numbered step is followed, before the next
