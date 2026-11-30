@@ -44,7 +44,7 @@ python tools/mail.py init --email you@outlook.com --secret-file ~/.secrets/clean
 python tools/mail.py connect outlook
 ```
 
-For Outlook.com through Graph (2.0, in progress; Outlook is not released yet), use a throwaway
+For Outlook.com through Graph (2.0; it needs `PROJECT_CLIENT_ID`, see RELEASING.md), use a throwaway
 mailbox and follow this order. `init` writes `transport = "graph"` for the address:
 
 1. `python tools/mail.py connect outlook`, then `doctor`: it shows the Graph scopes and whether

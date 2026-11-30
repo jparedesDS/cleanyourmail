@@ -206,6 +206,21 @@ class SkillTest(unittest.TestCase):
         self.assertLess(text.index("<mail.py> status"), text.index("### 1."))
         self.assertIn("after any error", text)
 
+    def test_release_checklist_names_every_unreleased_outlook_line(self):
+        # Final review M5: every file that still says Outlook arrives later is on the checklist.
+        unreleased = re.compile(r"arrives with CleanYourMail 2\.0|2\.0[^.\n]{0,20}in progress"
+                                r"|until CleanYourMail 2\.0|not shipped yet", re.I)
+        releasing = (ROOT / "RELEASING.md").read_text(encoding="utf-8")
+        for path in ROOT.rglob("*.md"):
+            relative = path.relative_to(ROOT).as_posix()
+            if relative.startswith((".superpowers/", ".git/")) or relative == "RELEASING.md":
+                continue
+            if unreleased.search(path.read_text(encoding="utf-8")):
+                with self.subTest(path=relative):
+                    self.assertIn(f"{path.name}`", releasing)
+        validation = (ROOT / "docs" / "VALIDATION.md").read_text(encoding="utf-8")
+        self.assertNotIn("in progress", validation)
+
     def test_plan1_plan2_facts_survive(self):
         text = "\n".join(path.read_text(encoding="utf-8") for path in SKILL_FILES)
         for fact in SURVIVING_FACTS:

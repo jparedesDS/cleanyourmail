@@ -24,6 +24,24 @@ The version lives in `tools/cym_version.py`. `CHANGELOG.md` is the source of the
   (then bump it on every release).
 - [ ] Microsoft Graph app ID: `PROJECT_CLIENT_ID` in `tools/oauth_ms.py` must be set before tagging
   2.0.0, and the Outlook row of `docs/VALIDATION.md` must be run with it.
+- [ ] When `PROJECT_CLIENT_ID` ships, update every line that still says Outlook/Microsoft sign-in
+  "arrives with 2.0", is "in progress", "not released", "not shipped"/"not published yet", or applies
+  "until CleanYourMail 2.0 is released". Find them with
+  `grep -rniE "arrives with|in progress|not released|not shipped|not published|2\.0 is released"` in both
+  repositories (translations: search for `2.0`). As of this checklist:
+  - `README.md` and the nine translations (`README.*.md`): the start-here table and the provider table
+    ("arrives with CleanYourMail 2.0", translated);
+  - `docs/FAQ.md` (the Outlook answer), `docs/MICROSOFT-OAUTH.md` (intro and "Direction"),
+    `docs/PROVIDERS.md` (Outlook.com row, Outlook section, Microsoft 365 note), `docs/SAFETY.md` (Graph
+    section, OAuth token note), `docs/TROUBLESHOOTING.md` (personal-account note, missing client ID
+    entry), `docs/VALIDATION.md` (Outlook through Graph);
+  - `CHANGELOG.md` (the 2.0.0 Graph transport entry: "not shipped yet");
+  - `skills/cleanyourmail/references/providers/outlook.md` and `microsoft365.md` ("until CleanYourMail
+    2.0 is released": a self-hosted application ID is no longer needed);
+  - web repo: `index.html`, `es.html`, `pt-BR.html`, `fr.html`, `de.html`, `it.html`, `ja.html`,
+    `zh-CN.html`, `zh-TW.html` and `ko.html` (the start-here table, the Outlook provider card and the
+    "Does it work with my provider?" FAQ: "arrives with CleanYourMail 2.0", translated).
+  Leave the app note ("may not have every CleanYourMail 2.0 feature yet") and the `locked` error alone.
 - [ ] `CHANGELOG.md`: the `## [2.0.0] - TBD` heading carries a placeholder date. Replace `TBD` with the
   release date when you tag.
 - [ ] Website: merge the web repo branch `release/2.0.0` (for 2.0.0), and update `softwareVersion` in
