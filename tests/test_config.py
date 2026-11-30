@@ -244,6 +244,13 @@ class ConfigTest(unittest.TestCase):
             with self.assertRaises(ConfigError):
                 load_config(str(write_config(temp, body)))
 
+    def test_1x_config_with_a_short_minimum_loads(self):
+        for days, bulk in ((0, 0), (1, 1), (2, 2), (5, 3)):
+            with self.subTest(days=days), TempDir() as temp:
+                config = load_config(str(write_config(
+                    temp, MINIMAL + f"\n[policy]\nmin_age_days = {days}\n")))
+                self.assertEqual(config.policy.min_age_days_bulk, bulk)
+
     def test_template_scans_whole_inbox(self):
         content = init_template(email="me@example.com", name="x")
         self.assertIn("days = 0", content)

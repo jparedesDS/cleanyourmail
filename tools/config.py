@@ -306,6 +306,11 @@ def load_config(explicit: str | None = None) -> Config:
     account = _build(Account, data["account"], "account")
     scan = _build(ScanOptions, data.get("scan", {}), "scan")
     policy = _build(Policy, data.get("policy", {}), "policy")
+    policy_table = data.get("policy", {})
+    if (isinstance(policy_table, dict) and "min_age_days_bulk" not in policy_table
+            and isinstance(policy.min_age_days, int) and not isinstance(policy.min_age_days, bool)):
+        # 1.x configs have no bulk minimum: never let the default exceed their own minimum.
+        policy.min_age_days_bulk = max(0, min(policy.min_age_days_bulk, policy.min_age_days))
     unsubscribe = _build(UnsubscribeOptions, data.get("unsubscribe", {}), "unsubscribe")
     folders = _build(FolderOptions, data.get("folders", {}), "folders")
     taxonomy = dict(DEFAULT_TAXONOMY)
