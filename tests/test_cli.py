@@ -643,5 +643,157 @@ imap_host = "outlook.office365.com"
         self.assertIn("Error [config_invalid]: ", err)
 
 
+class RulesFromJournalTest(unittest.TestCase):
+    """`rules --from-journal` covers every moved run, not only the latest plan."""
+
+    def setUp(self):
+        self.state = FakeIMAPState()
+        self.server = FakeIMAPServer(self.state).start()
+        # alpha has more mail than beta, so `plan --senders 1` picks alpha first.
+        for index, sender in enumerate(["alpha@letters.example"] * 3
+                                       + ["beta@digest.example"] * 2):
+            self.state.add_message("INBOX", raw_message(
+                sender, f"Weekly {index}", OLD, {
+                    "List-Unsubscribe": "<https://example.com/u>",
+                    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+                }, message_id=f"m-{index}"), imap_date(OLD))
+        self._temp = TempDir()
+        self.temp = self._temp.__enter__()
+        self.config = self.temp / "cleanyourmail.toml"
+        self.config.write_text(config_text(self.server.port, str(self.temp / "state")),
+                               encoding="utf-8")
+        self.old_password = os.environ.get("CYM_PASSWORD")
+        os.environ["CYM_PASSWORD"] = "secret"
+
+    def tearDown(self):
+        self.server.stop()
+        if self.old_password is None:
+            os.environ.pop("CYM_PASSWORD", None)
+        else:
+            os.environ["CYM_PASSWORD"] = self.old_password
+        self._temp.__exit__(None, None, None)
+
+    def cli(self, *args):
+        return run_cli(*args, "--config", str(self.config))
+
+    def journal_path(self):
+        return next((self.temp / "state").glob("*/")) / "journal.jsonl"
+
+    def journal_entries(self):
+        lines = self.journal_path().read_text(encoding="utf-8").splitlines()
+        return [json.loads(line) for line in lines if line.strip()]
+
+    def apply_round(self):
+        self.assertEqual(self.cli("scan")[0], 0)
+        plan = self.temp / "plan.json"
+        code, out, err = self.cli("plan", "--senders", "1", "--save", str(plan))
+        self.assertEqual(code, 0, err)
+        code, out, err = self.cli("apply", str(plan), "--yes", "--action", "move", "--json")
+        self.assertEqual(code, 0, err + out)
+        return json.loads(out)
+
+    def write_entries(self, entries):
+        self.assertEqual(self.cli("scan")[0], 0)  # creates the state dir
+        with open(self.journal_path(), "w", encoding="utf-8") as handle:
+            for entry in entries:
+                handle.write(json.dumps(entry) + "\n")
+
+    @staticmethod
+    def move_entry(run, senders, dst="CleanYourMail/Newsletters", op="move"):
+        entry = {"run": run, "ts": "2026-01-01T00:00:00Z", "account": "me@example.com",
+                 "op": op, "src": "INBOX", "dst": dst, "uids": list(range(len(senders))),
+                 "messages": [{"uid": i, "message_id": f"x{i}", "from": sender}
+                              for i, sender in enumerate(senders)]}
+        if op == "label_remove":
+            del entry["dst"]
+        return entry
+
+    def test_journal_records_sender_per_message(self):
+        self.apply_round()
+        moves = [entry for entry in self.journal_entries() if entry["op"] == "move"]
+        self.assertTrue(moves)
+        senders = {item["from"] for entry in moves for item in entry["messages"]}
+        self.assertEqual(senders, {"alpha@letters.example"})
+
+    def test_rules_from_journal_covers_all_runs(self):
+        self.apply_round()
+        self.apply_round()
+        sieve_out = self.temp / "out.sieve"
+        code, out, err = self.cli("rules", "--from-journal", "--format", "sieve",
+                                  "--out", str(sieve_out))
+        self.assertEqual(code, 0, err)
+        text = sieve_out.read_text(encoding="utf-8")
+        self.assertIn("alpha@letters.example", text)
+        self.assertIn("beta@digest.example", text)
+        self.assertIn('fileinto "CleanYourMail/Newsletters"', text)
+        code, out, err = self.cli("rules", "--from-journal", "--json")
+        self.assertEqual(code, 0, err)
+        payload = json.loads(out)
+        self.assertEqual(payload["filters"], 2)
+        self.assertIn("alpha@letters.example", payload["content"])
+        self.assertIn("beta@digest.example", payload["content"])
+        self.assertIn("CleanYourMail/Newsletters", payload["content"])
+
+    def test_rules_from_journal_skips_undone_runs(self):
+        first = self.apply_round()
+        self.apply_round()
+        code, out, err = self.cli("undo", "--run", first["run"], "--yes")
+        self.assertEqual(code, 0, err + out)
+        code, out, err = self.cli("rules", "--from-journal", "--format", "sieve")
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("alpha@letters.example", out)
+        self.assertIn("beta@digest.example", out)
+
+    def test_rules_from_journal_excludes_protected_and_freemail(self):
+        self.write_entries([
+            self.move_entry("r1", [
+                "ok@shop.example", "Person@Gmail.com", "alerts@bank.example", "",
+                "ok@shop.example"]),
+            self.move_entry("r2", ["junk@spam.example"], dst="Junk"),
+            self.move_entry("r3", ["gm@shop.example"], op="label_remove"),
+        ])
+        code, out, err = self.cli("rules", "--from-journal", "--format", "sieve")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out.count("ok@shop.example"), 1)
+        for absent in ("gmail.com", "bank.example", "spam.example", "gm@shop.example"):
+            self.assertNotIn(absent, out)
+        code, out, err = self.cli("rules", "--from-journal", "--format", "gmail")
+        self.assertEqual(code, 0, err)
+        self.assertIn("ok@shop.example", out)
+        self.assertIn("gm@shop.example", out)  # Gmail archive: rule with no label
+        entry = out[out.index("gm@shop.example"):].split("</entry>")[0]
+        self.assertNotIn('name="label"', entry)
+        self.assertNotIn("gmail.com", out)
+        self.assertNotIn("spam.example", out)
+
+    def test_rules_from_journal_old_journal_without_from(self):
+        entry = self.move_entry("old", ["x@shop.example"])
+        for item in entry["messages"]:
+            del item["from"]
+        self.write_entries([entry])
+        target = self.temp / "never.sieve"
+        code, out, err = self.cli("rules", "--from-journal", "--format", "sieve",
+                                  "--out", str(target))
+        self.assertEqual(code, 0, err)
+        self.assertIn("No moved senders recorded yet", out)
+        self.assertFalse(target.exists())
+
+    def test_rules_from_journal_chunks_25_addresses(self):
+        senders = [f"s{i}@shop.example" for i in range(30)]
+        self.write_entries([self.move_entry("big", senders)])
+        code, out, err = self.cli("rules", "--from-journal", "--format", "sieve")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out.count("fileinto"), 2 + 1)  # two rules, plus the require line
+        self.assertIn("s29@shop.example", out)
+
+    def test_rules_without_flag_unchanged(self):
+        self.assertEqual(self.cli("scan")[0], 0)
+        self.assertEqual(self.cli("plan")[0], 0)
+        code, out, err = self.cli("rules", "--format", "sieve")
+        self.assertEqual(code, 0, err)
+        self.assertIn("alpha@letters.example", out)
+        self.assertIn("sender filters generated from", out)
+
+
 if __name__ == "__main__":
     unittest.main()

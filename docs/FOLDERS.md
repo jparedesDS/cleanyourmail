@@ -124,6 +124,21 @@ The exporter builds rules from the plan's sender groups. It excludes:
 - spam groups;
 - groups with no sender address.
 
+### Rules from every moved run
+
+A guided cleanup makes several small plans, so the latest plan alone misses senders cleaned earlier.
+Build the rules from the journal instead:
+
+```bash
+python tools/mail.py rules --from-journal --format sieve --out cleanyourmail.sieve
+```
+
+This uses every journal run that moved or archived mail and was not undone, grouped by destination
+folder (a Gmail archive becomes a rule with no label). It applies the same exclusions: protected
+senders, free-mail senders, Junk destinations and empty senders. Journals written before this
+version do not record senders; if none is found the command says so and writes no file. Outlook
+accounts can export Gmail XML this way but not Sieve.
+
 ### Gmail filters
 
 The XML is a Gmail filter import file:

@@ -110,3 +110,103 @@ def _sieve_string(value: str) -> str:
 def filter_candidates(plan: Plan, config) -> int:
     return len(unique(sender for _group, _folder, senders in _eligible(plan, config)
                       for sender in senders))
+
+
+# --- rules from the journal ----------------------------------------------
+
+_JUNK_NAMES = frozenset({"junk", "spam", "bulk mail", "junk email", "junk e-mail",
+                         "correo no deseado", "correo no deseado (spam)"})
+
+
+def _is_junk_destination(dst: str, config) -> bool:
+    leaf = dst.strip().rpartition("/")[2].strip().lower()
+    spam = (config.folder_for("spam") or "").strip().lower()
+    return leaf in _JUNK_NAMES or dst.strip().lower() == spam
+
+
+def journal_rules(journal, config) -> list[tuple[str | None, list[str]]]:
+    """(folder, senders) from every journal run that moved or archived mail and
+    was not undone. ``folder`` is None for a Gmail archive. Same exclusions as
+    the plan exporter; entries without a recorded sender add nothing."""
+    policy = config.policy
+    protected = {item.strip().lower() for item in policy.protect_addresses}
+    order: list[str | None] = []
+    found: dict[str | None, list[str]] = {}
+    undone: dict[str, bool] = {}
+    for entry in journal.entries():
+        run = entry.get("run")
+        op = entry.get("op")
+        if not run or op not in ("move", "label_remove"):
+            continue
+        if run not in undone:
+            undone[run] = bool(journal.undone_by(run))
+        if undone[run]:
+            continue
+        folder = None if op == "label_remove" else str(entry.get("dst") or "")
+        if op == "move" and (not folder or _is_junk_destination(folder, config)):
+            continue
+        for item in entry.get("messages") or []:
+            sender = str(item.get("from") or "").strip().lower()
+            if (not sender or sender in protected or _free_mail(sender)
+                    or sender_protected(sender, policy.protect_domains,
+                                        policy.protect_addresses)):
+                continue
+            if folder not in found:
+                found[folder] = []
+                order.append(folder)
+            if sender not in found[folder]:
+                found[folder].append(sender)
+    return [(folder, found[folder]) for folder in order]
+
+
+def _gmail_feed(entries: list[str]) -> str:
+    return (
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        "<feed xmlns=\"http://www.w3.org/2005/Atom\" "
+        "xmlns:apps=\"http://schemas.google.com/apps/2006\">\n"
+        "  <title>CleanYourMail filters</title>\n"
+        + "\n".join(entries) + "\n</feed>\n"
+    )
+
+
+def journal_gmail_filters(rules: list[tuple[str | None, list[str]]]) -> str:
+    entries: list[str] = []
+    seen: set[str] = set()
+    for folder, senders in rules:
+        for sender in senders:
+            if sender in seen:
+                continue
+            seen.add(sender)
+            lines = [
+                "  <entry>",
+                "    <category term=\"filter\"/>",
+                f"    <title>{escape('CleanYourMail: ' + sender)}</title>",
+                f"    <apps:property name=\"from\" value={quoteattr(sender)}/>",
+                "    <apps:property name=\"shouldArchive\" value=\"true\"/>",
+            ]
+            if folder is not None:  # a Gmail archive rule carries no label
+                lines.append(f"    <apps:property name=\"label\" value={quoteattr(folder)}/>")
+            lines.append("  </entry>")
+            entries.append("\n".join(lines))
+    return _gmail_feed(entries)
+
+
+def journal_sieve(rules: list[tuple[str | None, list[str]]]) -> str:
+    lines = ["# CleanYourMail rules. Review before uploading.",
+             "require [\"fileinto\"];", ""]
+    seen: set[str] = set()
+    for folder, senders in rules:
+        if folder is None:
+            continue  # Gmail archive has no Sieve form.
+        addresses = [sender for sender in senders if sender not in seen]
+        seen.update(addresses)
+        for start in range(0, len(addresses), 25):
+            block = addresses[start:start + 25]
+            if len(block) == 1:
+                condition = f'address :is "from" {_sieve_string(block[0])}'
+            else:
+                joined = ", ".join(_sieve_string(item) for item in block)
+                condition = f'address :is "from" [{joined}]'
+            lines += [f"if {condition} {{", f"    fileinto {_sieve_string(folder)};",
+                      "    stop;", "}", ""]
+    return "\n".join(lines).rstrip() + "\n"

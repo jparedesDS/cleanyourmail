@@ -557,6 +557,30 @@ class GraphCliTest(unittest.TestCase):
                                   str(self.temp / "plan.json"))
         self.assertEqual(code, 0, err)
 
+    def test_journal_records_sender_per_message(self):
+        self.seed()
+        self.scan_and_plan()
+        code, out, err = self.apply()
+        self.assertEqual(code, 0, err)
+        moves = self.journal_moves(json.loads(out)["run"])
+        self.assertTrue(moves)
+        for entry in moves:
+            self.assertTrue(entry["graph_ids"])
+            self.assertEqual({item["from"] for item in entry["messages"]},
+                             {"news@letters.example"})
+
+    def test_rules_from_journal_graph_formats(self):
+        self.seed()
+        self.scan_and_plan()
+        code, out, err = self.apply()
+        self.assertEqual(code, 0, err)
+        code, out, err = self.cli("rules", "--from-journal", "--format", "sieve")
+        self.assertEqual(code, 2)
+        self.assertIn("Outlook does not use Sieve. Use the Outlook rules guide", err)
+        code, out, err = self.cli("rules", "--from-journal", "--format", "gmail")
+        self.assertEqual(code, 0, err)
+        self.assertIn("news@letters.example", out)
+
     def test_scan_marks_not_gmail(self):
         self.seed()
         self.scan_and_plan()

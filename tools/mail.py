@@ -33,7 +33,8 @@ from journal import UNDOABLE_OPS, Journal
 from mailparse import parse_headers, unsubscribe_targets
 from planning import (ARCHIVE, JUNK, KEEP_CATEGORIES, Plan, build_plan, select_within,
                       plan_from_dict)
-from rules import filter_candidates, gmail_filters, sieve
+from rules import (filter_candidates, gmail_filters, journal_gmail_filters, journal_rules,
+                   journal_sieve, sieve)
 from reasons import READ_STATE_LINE, stay_lines
 from safety import classify, flags_protected, sender_protected
 from store import Store, StoredMessage
@@ -1300,7 +1301,8 @@ def _journal_messages(store: Store, mailbox: str, uids: list[int]) -> list[dict]
     out = []
     for uid in uids:
         message = store.message(mailbox, uid)
-        out.append({"uid": uid, "message_id": message.message_id if message else ""})
+        out.append({"uid": uid, "message_id": message.message_id if message else "",
+                    "from": (message.from_addr or "").strip().lower() if message else ""})
     return out
 
 
@@ -2074,10 +2076,56 @@ def cmd_undo(args) -> int:
 
 # --- rules ----------------------------------------------------------------
 
+def _rules_from_journal(config: Config, args) -> int:
+    rules = journal_rules(open_journal(config), config)
+    count = sum(len(senders) for _folder, senders in rules)
+    if not count:
+        message = ("No moved senders recorded yet; journals from CleanYourMail 1.x "
+                   "do not include senders.")
+        if args.json:
+            emit_json({"format": args.format, "path": None, "content": None,
+                       "filters": 0, "source": "journal", "message": message})
+        else:
+            say(message)
+        return EXIT_OK
+    if args.format == "gmail":
+        content = journal_gmail_filters(rules)
+        suffix = "gmail-filters.xml"
+    else:
+        content = journal_sieve(rules)
+        suffix = "cleanyourmail.sieve"
+    path = None
+    if args.out:
+        path = Path(os.path.expanduser(args.out))
+        if path.is_dir():
+            path = path / suffix
+        atomic_write_text(path, content)
+        if not args.json:
+            say(f"Wrote {path}")
+    elif not args.json:
+        say(content)
+        if args.redact:
+            say("Redacted rules are for display only; write them with --out to get usable rules.")
+    if args.out or not args.redact:
+        _mark_quietly(config, "rules")
+    if args.json:
+        emit_json({"format": args.format, "path": str(path) if path else None,
+                   "content": None if path else content, "filters": count,
+                   "source": "journal"})
+        return EXIT_OK
+    say(f"{count} sender filters generated from the journal.")
+    say("Filters affect new mail only. They do not move existing messages.")
+    if args.format == "gmail":
+        say("Create the labels first, then import the XML in Gmail: Settings > Filters > Import.")
+    return EXIT_OK
+
+
 def cmd_rules(args) -> int:
     config = load_config(args.config)
     if args.format == "sieve" and config.account.transport == "graph":
         raise ConfigError("Outlook does not use Sieve. Use the Outlook rules guide")
+    if args.from_journal:
+        return _rules_from_journal(config, args)
     plan_path = _plan_path(config, args.plan)
     plan = _load_plan(plan_path)
     _check_plan_account(plan, config)
@@ -2289,6 +2337,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("rules", parents=[common], help="Export Gmail or Sieve rules")
     p.add_argument("--plan", default=None)
+    p.add_argument("--from-journal", action="store_true",
+                   help="Build rules from every moved run in the journal that was not undone")
     p.add_argument("--format", choices=["gmail", "sieve"], default="gmail")
     p.add_argument("--out", default=None)
     p.add_argument("--redact", action="store_true",

@@ -8,6 +8,9 @@ All notable changes to CleanYourMail are documented here. The format is based on
 
 ### Added
 
+- `rules --from-journal` builds Gmail filter XML or Sieve rules from every moved run in the
+  journal that was not undone, not only the latest plan. Journal move entries now record each
+  message's sender (`from`); older journals keep working but contribute no senders.
 - Advertising actually moves now. Advertising becomes eligible after 3 days
   (`policy.min_age_days_bulk`, default 3) instead of the general 30-day minimum, and the first scan
   covers the whole inbox (`scan.days = 0`). `min_age_days_bulk` cannot be larger than

@@ -17,7 +17,7 @@ SKILL_PATH = "skills/cleanyourmail/SKILL.md"
 
 # Flags the skill already uses that a later Plan 3 task adds to the CLI (Task 3b:
 # `rules --from-journal`). Remove an entry when the flag lands.
-PENDING_FLAGS = {("rules", "--from-journal")}
+PENDING_FLAGS: set[tuple[str, str]] = set()
 
 # Facts from Plans 1 and 2 that the guided skill must still state (in SKILL.md or a reference).
 SURVIVING_FACTS = (
