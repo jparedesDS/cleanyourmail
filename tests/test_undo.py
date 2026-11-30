@@ -106,6 +106,19 @@ class UndoTest(unittest.TestCase):
         self.assertEqual(_undo_move(client, entry), (1, 0))
         self.assertEqual(client.moves, [([10], "INBOX")])
 
+    def test_undo_falls_back_to_the_next_match_that_verifies(self):
+        # The highest UID no longer carries the Message-ID (the search was stale);
+        # the next match does and goes back.
+        client = FakeClient()
+        client.by_message_id[("Archive", "dup@test")] = [5, 10]
+        client.ids.update({5: "dup@test", 10: "other@test"})
+        entry = {
+            "src": "INBOX", "dst": "Archive", "uids": [1], "mapping": {},
+            "messages": [{"uid": 1, "message_id": "dup@test"}],
+        }
+        self.assertEqual(_undo_move(client, entry), (1, 0))
+        self.assertEqual(client.moves, [([5], "INBOX")])
+
     def test_undo_moves_back_two_copies_when_two_were_moved(self):
         client = FakeClient()
         client.by_message_id[("Archive", "dup@test")] = [5, 10, 11]

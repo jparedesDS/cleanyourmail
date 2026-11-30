@@ -1640,38 +1640,48 @@ def _undo_move(client: MailClient, entry: dict) -> tuple[int, int]:
         if mapped:
             candidates[int(mapped)] = wanted_ids.get(uid, "")
     unresolved = [uid for uid in uids if not mapping.get(str(uid))]
-    if unresolved:
-        # Without COPYUID, find the message in the destination by Message-ID.
-        # Take one copy per recorded message, the newest (highest UID): a copy
-        # that was already in the destination before the move stays there.
-        searched: dict[str, list[int]] = {}
-        for uid in unresolved:
-            message_id = wanted_ids.get(uid, "")
-            if not message_id:
-                continue
-            if message_id not in searched:
-                try:
-                    searched[message_id] = sorted(
-                        client.find_by_message_id(dst, message_id), reverse=True)
-                except MailError as exc:
-                    warn(f"Cannot find a message in {dst} by its Message-ID; "
-                         f"left in place: {exc}")
-                    searched[message_id] = []
-            matches = [found for found in searched[message_id] if found not in candidates]
-            if matches:
-                candidates[matches[0]] = message_id
-    if not candidates:
+    # Without COPYUID, find the message in the destination by Message-ID.
+    searched: dict[str, list[int]] = {}
+    wanted_count: Counter = Counter()
+    for uid in unresolved:
+        message_id = wanted_ids.get(uid, "")
+        if not message_id:
+            continue
+        wanted_count[message_id] += 1
+        if message_id not in searched:
+            try:
+                searched[message_id] = sorted(
+                    client.find_by_message_id(dst, message_id), reverse=True)
+            except MailError as exc:
+                warn(f"Cannot find a message in {dst} by its Message-ID; "
+                     f"left in place: {exc}")
+                searched[message_id] = []
+    found_uids = {uid for matches in searched.values() for uid in matches}
+    if not candidates and not found_uids:
         return 0, len(uids)
     client.select(dst, readonly=False)
     # A UID is only meaningful together with its UIDVALIDITY. Verify the
     # Message-ID before moving anything back, so a reused UID cannot restore
     # an unrelated message.
-    actual = client.message_ids(sorted(candidates))
-    verified = []
-    for uid, expected in candidates.items():
-        if not expected or _norm_message_id(actual.get(uid, "")) != expected:
-            continue
-        verified.append(uid)
+    actual = client.message_ids(sorted(set(candidates) | found_uids))
+
+    def matches(uid: int, expected: str) -> bool:
+        return bool(expected) and _norm_message_id(actual.get(uid, "")) == expected
+
+    verified = [uid for uid, expected in candidates.items() if matches(uid, expected)]
+    # One copy per recorded message, newest (highest UID) first, so a copy that
+    # was already in the destination before the move stays there. If a match
+    # fails the check, the next one is tried.
+    for message_id, found in searched.items():
+        room = wanted_count[message_id]
+        for uid in found:
+            if room <= 0:
+                break
+            if uid in candidates or not matches(uid, message_id):
+                continue
+            candidates[uid] = message_id
+            verified.append(uid)
+            room -= 1
     if not verified:
         return 0, len(uids)
     to_move = []
