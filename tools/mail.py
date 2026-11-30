@@ -1356,10 +1356,11 @@ def _execute_moves(config: Config, client: MailClient | GraphClient, store: Stor
                              if getattr(client, "transport", "imap") == "graph" else {})
                     try:
                         mapping = client.move(batch, destination)
-                    except (MailError, SafetyError):
-                        # The COPY/MOVE command may have partially applied.
-                        # Keep an identity-only entry; undo checks the source
-                        # before moving anything back.
+                    except BaseException:
+                        # The COPY/MOVE command may have partially applied (a Graph
+                        # move is several requests, so even an interrupt can land
+                        # after some moved). Keep an identity-only entry; undo
+                        # checks the source before moving anything back.
                         journal.append({
                             "run": run, "account": config.account.email, "op": "move",
                             "src": mailbox, "dst": destination, "uids": batch,

@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import datetime as dt
+import imaplib
 import json
 import os
+import smtplib
+import socket
 import unittest
 from unittest.mock import patch
 
@@ -11,11 +14,23 @@ from helpers import TempDir, run_cli
 import fakegraph
 from fakegraph import FakeGraphServer, FakeGraphState
 import graph
+import imap
 import oauth_ms
 from config import load_config
 from graph_ids import IdMap
 
 NOW = dt.datetime.now(dt.timezone.utc)
+_CREATE_CONNECTION = socket.create_connection
+
+
+def _no_network(*args, **kwargs):
+    raise AssertionError("network: a Graph test tried to use IMAP/SMTP")
+
+
+def _local_only(address, *args, **kwargs):
+    if address[0] not in {"127.0.0.1", "localhost"}:
+        raise AssertionError(f"network: a Graph test tried to reach {address[0]}")
+    return _CREATE_CONNECTION(address, *args, **kwargs)
 
 
 def iso(days: float) -> str:
@@ -29,7 +44,7 @@ state_dir = "{state_dir.replace(chr(92), '/')}"
 [account]
 name = "test"
 email = "tester@outlook.com"
-imap_host = "outlook.office365.com"
+imap_host = "imap.invalid"
 auth = "xoauth2"
 oauth = "microsoft"
 transport = "graph"
@@ -68,9 +83,19 @@ class GraphCliTest(unittest.TestCase):
         self.fake = FakeGraphState()
         self.server = FakeGraphServer(self.fake).__enter__()
         env = {"CYM_OAUTH_STORE": str(self.temp / "oauth.json")}
+        # Offline guard: any fallback to IMAP/SMTP or a non-local host fails loudly.
+        self.mail_client_init = patch.object(imap.MailClient, "__init__",
+                                             side_effect=_no_network)
         self._patches = [patch.dict(os.environ, env),
                          patch.object(graph, "GRAPH_BASE", self.server.base),
-                         patch("oauth_ms.access_token", return_value="t")]
+                         patch("oauth_ms.access_token", return_value="t"),
+                         self.mail_client_init,
+                         patch.object(imap.MailClient, "connect", side_effect=_no_network),
+                         patch.object(imaplib, "IMAP4", side_effect=_no_network),
+                         patch.object(imaplib, "IMAP4_SSL", side_effect=_no_network),
+                         patch.object(smtplib, "SMTP", side_effect=_no_network),
+                         patch.object(smtplib, "SMTP_SSL", side_effect=_no_network),
+                         patch.object(socket, "create_connection", side_effect=_local_only)]
         for item in self._patches:
             item.start()
         self.state_path = load_config(str(self.config)).state_path()
@@ -239,6 +264,49 @@ class GraphCliTest(unittest.TestCase):
         for message_id in news:
             self.assertEqual(self.where(message_id), "folder-inbox")
         self.assertEqual(len(self.fake.messages), 9)  # no duplicates
+
+    def test_interrupt_between_move_batches_is_journaled(self):
+        news = self.seed()
+        self.scan_and_plan()
+        real_batch = graph.GraphClient._batch
+        moves = []
+
+        def batch(client, requests):
+            if requests[0][1].endswith("/move"):
+                moves.append(len(requests))
+                if len(moves) == 2:  # the first chunk of 4 has moved
+                    raise KeyboardInterrupt
+            return real_batch(client, requests)
+
+        with patch.object(graph.GraphClient, "_batch", batch):
+            code, out, err = self.apply("--limit", "5")
+        self.assertEqual(code, 130, err)
+        lines = (self.state_path / "journal.jsonl").read_text(encoding="utf-8").splitlines()
+        entries = [json.loads(line) for line in lines if line.strip()]
+        moved = [entry for entry in entries if entry["op"] == "move"]
+        self.assertEqual(len(moved), 1)
+        self.assertTrue(moved[0]["incomplete"])
+        self.assertEqual(moved[0]["mapping"], {})
+        self.assertEqual(sorted(moved[0]["graph_ids"].values()), sorted(news[1:]))
+        folder = self.folder_id("Newsletters")
+        self.assertEqual(sum(self.where(m) == folder for m in news), 4)
+
+        code, out, err = self.cli("undo", "--run", moved[0]["run"], "--yes", "--json")
+        self.assertEqual(json.loads(out)["restored"], 4, err)
+        for message_id in news:
+            self.assertEqual(self.where(message_id), "folder-inbox")
+        self.assertEqual(len(self.fake.messages), 9)
+
+    def test_graph_config_never_uses_imap(self):
+        self.seed()
+        self.scan_and_plan()
+        code, out, err = self.apply()
+        self.assertEqual(code, 0, err)
+        for args in (("undo", "--run", json.loads(out)["run"], "--yes"), ("doctor",),
+                     ("folders",)):
+            code, _out, err = self.cli(*args)
+            self.assertEqual(code, 0, err)
+        self.assertEqual(imap.MailClient.__init__.call_count, 0)
 
     def test_spam_goes_to_well_known_junk(self):
         spam = self.fake.add_message(headers=[
