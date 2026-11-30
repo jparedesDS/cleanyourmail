@@ -124,6 +124,19 @@ class CliTest(unittest.TestCase):
         self.assertEqual(raised.exception.code, 2)
         self.assertFalse(path.exists())
 
+    def test_init_transport_flag_overrides(self):
+        path = self.temp / "graph.toml"
+        code, out, err = run_cli("init", "--config", str(path), "--email", "a@contoso.com",
+                                 "--host", "outlook.office365.com", "--transport", "graph")
+        self.assertEqual(code, 0, err)
+        self.assertIn('transport = "graph"', path.read_text(encoding="utf-8"))
+        gmail = self.temp / "gmail.toml"
+        code, out, err = run_cli("init", "--config", str(gmail), "--email", "a@gmail.com",
+                                 "--transport", "graph")
+        self.assertEqual(code, 2)
+        self.assertIn("Graph is only for Microsoft accounts", out + err)
+        self.assertFalse(gmail.exists())
+
     def test_init_rejects_unknown_lang(self):
         with self.assertRaises(SystemExit) as raised:
             run_cli("init", "--config", str(self.temp / "fr.toml"), "--lang", "fr")

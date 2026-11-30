@@ -201,6 +201,7 @@ def cmd_init(args) -> int:
     content = init_template(email=args.email, host=host,
                             name=args.name, auth=auth, secret_file=args.secret_file,
                             lang=args.lang, port=args.port,
+                            transport=args.transport,
                             security="ssl" if args.ssl else "starttls" if args.starttls else None)
     atomic_write_text(path, content)
     if args.json:
@@ -1980,6 +1981,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--lang", choices=["en", "es"], default="en",
                    help="Language of the folder names")
     p.add_argument("--port", type=int, default=None, help="IMAP port")
+    p.add_argument("--transport", choices=["imap", "graph"], default=None,
+                   help="Mail transport (default: graph for Outlook.com/Hotmail/Live, else imap)")
     tls = p.add_mutually_exclusive_group()
     tls.add_argument("--ssl", action="store_true", help="Implicit TLS")
     tls.add_argument("--starttls", action="store_true", help="STARTTLS")

@@ -99,6 +99,11 @@ def is_outlook(email: str) -> bool:
         ("outlook.", "hotmail.", "live.", "msn."))
 
 
+def is_consumer_microsoft(email: str) -> bool:
+    """True for consumer Microsoft domains (Outlook.com, Hotmail, Live, MSN and regional variants)."""
+    return is_outlook(email)
+
+
 def is_microsoft(email: str, host: str = "") -> bool:
     """True for consumer Outlook or a work/school Microsoft 365 host."""
     if is_outlook(email):
@@ -115,6 +120,7 @@ class ConfigError(Exception):
 class Account:
     name: str = "personal"
     email: str = ""
+    transport: str = "imap"  # imap | graph
     imap_host: str = ""
     imap_port: int = 993
     imap_ssl: bool = True
@@ -459,9 +465,15 @@ def _validate(account: Account, scan: ScanOptions, policy: Policy,
               taxonomy: dict[str, str], path: Path) -> None:
     if "@" not in account.email or account.email.startswith("@") or account.email.endswith("@"):
         raise ConfigError(f"{path}: account.email is not a valid address")
-    if not account.imap_host.strip():
+    if account.transport not in {"imap", "graph"}:
+        raise ConfigError(f"{path}: account.transport must be 'imap' or 'graph'")
+    imap = account.transport == "imap"
+    if account.transport == "graph" and account.oauth != "microsoft":
+        raise ConfigError(
+            f"{path}: account.transport = \"graph\" requires oauth = \"microsoft\"")
+    if imap and not account.imap_host.strip():
         raise ConfigError(f"{path}: account.imap_host is required")
-    if not 1 <= int(account.imap_port) <= 65535:
+    if imap and not 1 <= int(account.imap_port) <= 65535:
         raise ConfigError(f"{path}: account.imap_port must be between 1 and 65535")
     if account.smtp_port and not 1 <= int(account.smtp_port) <= 65535:
         raise ConfigError(f"{path}: account.smtp_port must be between 1 and 65535")
@@ -473,13 +485,13 @@ def _validate(account: Account, scan: ScanOptions, policy: Policy,
         if account.auth != "xoauth2":
             raise ConfigError(f"{path}: account.oauth requires auth = \"xoauth2\"")
     if account.auth == "xoauth2":
-        if not (account.imap_ssl or account.imap_starttls):
+        if imap and not (account.imap_ssl or account.imap_starttls):
             raise ConfigError(
                 f"{path}: account.auth = \"xoauth2\" requires TLS (imap_ssl or imap_starttls)")
         if account.smtp_host and not (account.smtp_ssl or account.smtp_starttls):
             raise ConfigError(
                 f"{path}: account.auth = \"xoauth2\" requires TLS for SMTP")
-    if account.oauth == "microsoft":
+    if account.oauth == "microsoft" and imap:
         if account.imap_host.lower() != "outlook.office365.com":
             raise ConfigError(
                 f"{path}: account.oauth = \"microsoft\" requires "
@@ -488,7 +500,7 @@ def _validate(account: Account, scan: ScanOptions, policy: Policy,
             raise ConfigError(
                 f"{path}: account.oauth = \"microsoft\" requires "
                 "smtp_host = \"smtp.office365.com\"")
-    if account.imap_ssl and account.imap_starttls:
+    if imap and account.imap_ssl and account.imap_starttls:
         raise ConfigError(f"{path}: account.imap_ssl and account.imap_starttls cannot both be true")
     if int(account.timeout) < 5:
         raise ConfigError(f"{path}: account.timeout must be at least 5 seconds")
@@ -632,9 +644,18 @@ def resolve_secret(account: Account, environ: dict | None = None) -> str:
 def init_template(email: str = "you@example.com", host: str = "imap.example.com",
                   name: str = "personal", auth: str | None = None,
                   secret_file: str | None = None, lang: str = "en",
-                  port: int | None = None, security: str | None = None) -> str:
+                  port: int | None = None, security: str | None = None,
+                  transport: str | None = None) -> str:
     domain = email.rsplit("@", 1)[-1].lower() if "@" in email else ""
     auth = auth or ("xoauth2" if is_microsoft(email, host) else "login")
+    if transport is None:
+        transport = "graph" if is_consumer_microsoft(email) else "imap"
+    if transport not in {"imap", "graph"}:
+        raise ConfigError("transport must be 'imap' or 'graph'")
+    if transport == "graph":
+        if not is_microsoft(email, host):
+            raise ConfigError("Graph is only for Microsoft accounts")
+        auth = "xoauth2"
     preset = IMAP_PRESETS.get(domain)
     if preset and host == "imap.example.com":
         host, _preset_port, ssl = preset
@@ -684,6 +705,7 @@ def init_template(email: str = "you@example.com", host: str = "imap.example.com"
 {note_line}[account]
 name = {_toml_string(name)}
 email = {_toml_string(email)}
+transport = {_toml_string(transport)}
 imap_host = {_toml_string(host)}
 imap_port = {port}
 imap_ssl = {str(ssl).lower()}

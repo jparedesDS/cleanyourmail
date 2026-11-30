@@ -267,6 +267,43 @@ class ConfigTest(unittest.TestCase):
             self.assertEqual(config.account.name, 'My "Mail"')
             self.assertEqual(config.account.password_env, "CYM_PASSWORD")
 
+    def test_transport_defaults_to_imap(self):
+        with TempDir() as temp:
+            config = load_config(str(write_config(temp, MINIMAL)))
+            self.assertEqual(config.account.transport, "imap")
+
+    def test_transport_graph_requires_microsoft_oauth(self):
+        with TempDir() as temp:
+            graph = MINIMAL + 'transport = "graph"\noauth = ""\n'
+            with self.assertRaises(ConfigError) as raised:
+                load_config(str(write_config(temp, graph)))
+            self.assertIn('oauth = "microsoft"', str(raised.exception))
+            with self.assertRaises(ConfigError):
+                load_config(str(write_config(temp, MINIMAL + 'transport = "pop"\n')))
+
+    def test_init_writes_graph_for_consumer_microsoft(self):
+        for address in ("a@hotmail.es", "a@outlook.com", "a@live.com"):
+            content = init_template(address)
+            self.assertIn('transport = "graph"', content, address)
+            self.assertIn('oauth = "microsoft"', content, address)
+            self.assertIn('auth = "xoauth2"', content, address)
+
+    def test_init_keeps_imap_for_work_and_others(self):
+        work = init_template("a@contoso.com", host="outlook.office365.com")
+        self.assertIn('transport = "imap"', work)
+        self.assertIn('transport = "imap"', init_template("a@gmail.com"))
+
+    def test_graph_config_loads_without_imap_host(self):
+        with TempDir() as temp:
+            text = init_template("a@outlook.com").replace(
+                'imap_host = "outlook.office365.com"', 'imap_host = ""')
+            config = load_config(str(write_config(temp, text)))
+            self.assertEqual(config.account.transport, "graph")
+
+    def test_init_template_graph_rejects_non_microsoft(self):
+        with self.assertRaises(ConfigError):
+            init_template("a@gmail.com", transport="graph")
+
     def test_init_template_xoauth2(self):
         content = init_template(email="me@outlook.com", auth="xoauth2")
         self.assertIn('auth = "xoauth2"', content)
