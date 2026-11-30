@@ -778,7 +778,7 @@ class GraphClientTest(GraphTestCase):
                 self.client._request("POST", path, {"destinationId": "x"})
             with self.assertRaises(SafetyError, msg=path):
                 self.client._batch([("POST", path, {"destinationId": "x"})])
-        self.assertEqual(self.state.requests, [("GET", "/me")])
+        self.assertEqual(self.state.requests, [("GET", "/me/mailFolders/inbox?$select=id")])
 
     def test_message_reads_need_select_and_key_syntax_is_caught(self):
         bypasses = ("/me/messages/x", "/me/mailFolders/inbox/messages",
@@ -791,7 +791,7 @@ class GraphClientTest(GraphTestCase):
                 self.client._request("GET", path)
             with self.assertRaises(SafetyError, msg=path):
                 self.client._batch([("GET", path, None)])
-        self.assertEqual(self.state.requests, [("GET", "/me")])
+        self.assertEqual(self.state.requests, [("GET", "/me/mailFolders/inbox?$select=id")])
         # The same key syntax with a header $select is fine.
         graph._check_request("GET", "/me/messages('x')?$select=id,subject")
 

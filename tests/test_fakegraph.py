@@ -39,9 +39,17 @@ def call(server, method, path, body=None, token="tok", headers=None):
 class FakeGraphTest(unittest.TestCase):
     def setUp(self):
         self.state = FakeGraphState()
+        # These tests use GET /me as a cheap 200 endpoint for batching and throttling.
+        self.state.me_requires_user_read = False
         self.server = FakeGraphServer(self.state)
         self.server.__enter__()
         self.addCleanup(self.server.__exit__, None, None, None)
+
+    def test_me_needs_user_read_by_default(self):
+        # Real Graph answers GET /me with 403 for a token with only Mail.* scopes.
+        self.state.me_requires_user_read = True
+        self.assertEqual(call(self.server, "GET", "/me")[0], 403)
+        self.assertEqual(call(self.server, "GET", "/me/mailFolders/inbox")[0], 200)
 
     def add(self, n, **kwargs):
         headers = [("From", f"Shop {n} <shop{n}@example.com>"), ("Subject", f"Offer {n}"),

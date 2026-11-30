@@ -44,6 +44,9 @@ class FakeGraphState:
         self.sent: list[dict] = []
         self.fail_move_ids: set[str] = set()
         self.reject_extended_props = False
+        # Real Graph answers GET /me with 403 when the token has only Mail.* scopes
+        # (User.Read is not requested). Keep the fake as strict by default.
+        self.me_requires_user_read = True
         # Answer every top-level request with this status (e.g. 403 to simulate blocked consent).
         self.deny_all_status: int | None = None
         self._throttle = [0, 429, 0, False]
@@ -283,6 +286,8 @@ class _Router:
     # -- routes ----------------------------------------------------------------------------
 
     def me(self, parts, query, body, path):
+        if self.state.me_requires_user_read:
+            return _Reply(403, {"error": {"code": "UnknownError", "message": ""}})
         address = self.state.address
         return _Reply(200, {"id": "user-1", "mail": address, "userPrincipalName": address})
 

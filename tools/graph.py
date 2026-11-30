@@ -372,7 +372,9 @@ class GraphClient:
     def connect(self) -> "GraphClient":
         self._connected = True
         try:
-            self._request("GET", "/me")
+            # Not GET /me: it needs User.Read, which CleanYourMail does not ask for,
+            # and Graph answers 403 without it. The inbox needs only Mail.ReadWrite.
+            self._request("GET", "/me/mailFolders/inbox?$select=id")
         except MailError:
             self._connected = False
             raise
