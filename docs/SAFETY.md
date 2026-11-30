@@ -227,6 +227,12 @@ These are known and accepted in 2.0. Each errs on the safe side or is documented
   the OAuth store. Your user profile is private by default; keep the file there.
 - **Company address on a group.** A person posting from a company address to a group that adds
   `List-Unsubscribe` is treated like advertising and can be filed.
+- **Free-mail posts to a group.** A person posting from a free-mail address to a group that adds
+  `List-Unsubscribe` is not protected by its sender: it keeps the general `min_age_days` (not the
+  3-day advertising minimum) and never gets a `rules` filter, but it can be filed after that.
+- **Undo of an incomplete 1.x entry.** If a 1.x journal entry was left incomplete by a partial move,
+  undo may restore a duplicate copy into the source folder. Mail is never lost; delete the extra
+  copy by hand if you see one.
 - **Over-protection.** Some mail stays in the inbox on purpose: phone fragments such as `900-123`
   next to "código", "Your next order ships free", "Login alert: 20% off antivirus". Salon, clinic,
   hotel and ticket ads that use appointment, ticket, results or tax wording also stay protected.
