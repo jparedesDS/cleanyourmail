@@ -75,7 +75,9 @@ undone. Say where the file is.
   imports the file in Gmail settings (Filters).
 - Fastmail and other Sieve servers: `python <mail.py> rules --from-journal --format sieve --out
   cleanyourmail.sieve`.
-- Outlook (Graph): `rules --format sieve` is refused; use the rules step of
-  [the Outlook guide](manual/outlook.md).
+- Outlook (Graph): do not run `rules` (`rules --format sieve` is refused there). Use step 6 of
+  [the Outlook guide](manual/outlook.md): one rule per CleanYourMail folder, listing every sender
+  moved there this session (from `journal` and your plan tables), one message per folder. Say: never
+  choose a rule action that deletes.
 - Yahoo, iCloud and others: the rules step of [Yahoo](manual/yahoo.md), [iCloud](manual/icloud.md) or
   [any other provider](manual/generic.md).

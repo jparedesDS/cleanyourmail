@@ -148,10 +148,11 @@ ES:
 - ES (Microsoft): Último paso: quita el acceso de CleanYourMail en tu cuenta Microsoft (Privacidad,
   Aplicaciones y servicios).
 - EN (stopping early): OK, we'll stop here. To put back each batch: <one undo line per run>. Before
-  you go, remove <the app password "CleanYourMail" / CleanYourMail's Microsoft access>.
+  you go, remove <the app password "CleanYourMail" / CleanYourMail's Microsoft access>. Shall I
+  remove the saved sign-in file from this computer?
 - ES (parar antes): De acuerdo, lo dejamos aquí. Para devolver cada tanda: <una línea para deshacer
   por tanda>. Antes de irte, quita <la contraseña de aplicación "CleanYourMail" / el acceso de
-  CleanYourMail en tu cuenta Microsoft>.
+  CleanYourMail en tu cuenta Microsoft>. ¿Quito de este ordenador el archivo con el acceso guardado?
 - EN: Done. Your mail is in the CleanYourMail folders. Nothing was deleted (spam stays in Junk until
   your provider empties it).
 - ES: Listo. Tu correo está en las carpetas de CleanYourMail. No se borró nada (el spam se queda en
@@ -174,4 +175,4 @@ ES:
 - EN (bypass): I can't work around your organization's rules or use your password. The safe options
   are your IT team or the by-hand guide.
 - ES (saltarse la organización): No puedo saltarme las reglas de tu organización ni usar tu
-  contraseña. Las opciones seguras son tu equipo de IT o la guía manual.
+  contraseña. Las opciones seguras son tu equipo de informática o la guía manual.

@@ -48,21 +48,24 @@ Wait for the person to say "done" before the next step.
    - How to undo it: open the folder, select the messages from that sender (or the box at the top
      of the list if the folder holds only them), click "Move to" and choose "Inbox". If you accepted
      the future-messages option, switch that rule off as in step 6.
-6. Make a rule for new mail: click the gear (Settings), "Mail", "Rules", "Add new rule". Name it
-   after the sender. Under the condition choose "Sender address" and type the address. Under the
-   action choose "Move to" and pick the folder. Click "Save".
-   - What this does: new mail from that sender goes to the folder. It does not move mail already in
-     the inbox; use step 5 for that.
+6. Make one rule for new mail per folder: click the gear (Settings), "Mail", "Rules", "Add new
+   rule". Name it after the folder (for example `CleanYourMail/Newsletters`). Under the condition
+   choose "From" and add every sender address that went to that folder (the box takes several).
+   Under the action choose "Move to" and pick that folder. Click "Save". Repeat for each folder.
+   - Do not choose any rule action that deletes mail. Only "Move to".
+   - What this does: new mail from those senders goes to the folder. It does not move mail already
+     in the inbox; use step 5 for that.
    - How to undo it: in Settings, "Mail", "Rules", switch the rule off with its switch, or use the
      icon at the right of the rule that removes it. That removes only the rule; mail already in the
      folder stays there (move it back as in step 5).
 
 ## Advanced
 
-7. Put several senders in one rule: in the rule's condition, add each sender address (the box takes
-   several addresses), then choose "Move to" and the same folder.
-   - What this does: one rule sorts new mail from all those senders.
-   - How to undo it: switch the rule off or remove it, as in step 6.
+7. Add a sender to a rule later: in Settings, "Mail", "Rules", click the rule's edit icon, add the
+   address to its "From" condition, and save.
+   - What this does: new mail from that sender also goes to the rule's folder.
+   - How to undo it: edit the rule again and remove that address, or switch the rule off as in
+     step 6.
 8. Protect an important sender: click the gear, "Mail", "Junk email", and under "Safe senders and
    domains" click "Add", type the bank's or doctor's address, and save.
    - What this does: mail from that address is not put in Junk Email.

@@ -67,8 +67,8 @@ The maintainer-level detail behind each message is in
 ## `consent_blocked`
 
 - What to tell the person (EN / ES): "Your organization has not approved CleanYourMail. Only your IT
-  team can allow it." / "Tu organización no ha aprobado CleanYourMail. Solo tu equipo de IT puede
-  permitirlo."
+  team can allow it." / "Tu organización no ha aprobado CleanYourMail. Solo tu equipo de
+  informática puede permitirlo."
 - Next action: give the person the message the command printed, to forward to IT (it names the
   application and the permissions). Do not try another route around it. Offer the manual guide.
 
