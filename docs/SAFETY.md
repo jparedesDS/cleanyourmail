@@ -158,8 +158,10 @@ records them for audit only.
   and domains again. Scans keep each header with the worst verdict seen for it in the
   `unsub_sources` table of the cache, so moving the mail before unsubscribing does not lose it.
   Spam, protected, transactional and personal mail taint their sender there for good (also without
-  a header), and a tainted header never vouches for a target. When no message of the sender's
-  domains is left in the cache, only these kept verdicts are checked, never the plan's category.
+  a header). The exact sender's taint is always checked at send time, also while clean mail from
+  that sender is still in the cache, and a tainted row never vouches for a target. When no message
+  of the sender's domains is left in the cache, the kept verdicts of every sender of those domains
+  are checked as well, never the plan's category.
 - Requests are capped by `unsubscribe.max_requests` and spaced by `unsubscribe.delay_seconds`.
 
 See [UNSUBSCRIBE.md](UNSUBSCRIBE.md) for the details and limitations.

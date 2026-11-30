@@ -1290,6 +1290,10 @@ def _unsub_skip_reason(config: Config, store: Store, sources: dict[str, set[str]
         unusual = categories - UNSUB_SOURCE_CATEGORIES - {"transactional", "personal", "spam"}
         if unusual:
             return "a scan classified this sender as " + ", ".join(sorted(unusual))
+    # The exact sender's kept taint always applies, also while clean mail of it is cached.
+    kept, kept_protected = store.kept_verdicts(sender=sender)
+    categories |= kept & {"transactional", "personal", "spam"}
+    cached_protected = cached_protected or kept_protected
     if not categories:
         return "no cached metadata for this sender; re-scan"
     if cached_protected:

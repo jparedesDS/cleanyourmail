@@ -682,6 +682,42 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual(sent, [])
         self.assertIn("classified as spam", out)
 
+    def test_unsubscribe_refuses_a_target_seen_in_spam_while_a_newsletter_carries_it(self):
+        # Final review M3: the sender's spam taint applies even with clean cache rows.
+        self._newsletter_only()
+        plan_file = self._plan_file()
+        from store import Store
+
+        store = Store(next((self.dir / "state").glob("*/cache.sqlite3")))
+        try:
+            header = next(h for s, h in store.unsubscribe_headers()
+                          if s == "news@letters.example")
+            store.remember_unsubscribe_source("news@letters.example", header, "spam", False)
+            store.connection.commit()
+            self.assertTrue(store.sender_state("letters.example")[0])  # cache rows exist
+        finally:
+            store.close()
+        code, out, err, sent = self._unsubscribe_offline(plan_file)
+        self.assertEqual(code, 0, err + out)
+        self.assertEqual(sent, [])
+        self.assertIn("spam", out)
+
+    def test_unsubscribe_refuses_a_sender_with_kept_protected_mail_while_cached(self):
+        # Final review M3: the same for a protected taint.
+        self._newsletter_only()
+        plan_file = self._plan_file()
+        from store import Store
+
+        store = Store(next((self.dir / "state").glob("*/cache.sqlite3")))
+        try:
+            store.remember_unsubscribe_source("news@letters.example", "", "newsletter", True)
+            store.connection.commit()
+        finally:
+            store.close()
+        code, out, err, sent = self._unsubscribe_offline(plan_file)
+        self.assertEqual(sent, [])
+        self.assertIn("protected", out)
+
     def test_unsubscribe_refuses_a_protected_header_after_the_mail_left(self):
         # Review 9a (b): a protected notice carried List-Unsubscribe, then left the inbox.
         for box in self.state.boxes.values():

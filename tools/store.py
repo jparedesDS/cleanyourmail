@@ -369,11 +369,17 @@ class Store:
             f"AND category IN ({marks})", allowed).fetchall()
         return [(row["sender"] or "", row["header"]) for row in rows]
 
-    def kept_verdicts(self, domain: str) -> tuple[set[str], bool]:
-        """Categories and protection the scans kept for the senders of a domain."""
-        rows = self.connection.execute(
-            "SELECT DISTINCT category, protected FROM unsub_sources WHERE sender LIKE ?",
-            (f"%@{domain.lower()}",)).fetchall()
+    def kept_verdicts(self, domain: str = "", sender: str = "") -> tuple[set[str], bool]:
+        """Categories and protection the scans kept for the senders of a domain, or for one
+        exact sender."""
+        if sender:
+            rows = self.connection.execute(
+                "SELECT DISTINCT category, protected FROM unsub_sources WHERE sender = ?",
+                (sender.strip().lower(),)).fetchall()
+        else:
+            rows = self.connection.execute(
+                "SELECT DISTINCT category, protected FROM unsub_sources WHERE sender LIKE ?",
+                (f"%@{domain.lower()}",)).fetchall()
         categories = {row["category"] or "personal" for row in rows}
         protected = any(bool(row["protected"]) or row["category"] is None for row in rows)
         return categories, protected
