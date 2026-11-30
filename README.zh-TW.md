@@ -28,7 +28,7 @@
 # CleanYourMail
 
 **你的收件匣，少一點噪音。** 一個在本機執行、面向代理的 skill：只讀取郵件標頭，找出電子報、促銷、
-社群通知、冷郵件和垃圾郵件，歸檔到資料夾或標籤，並在安全時送出退訂請求——不讀取郵件本文，也絕不
+社群通知、冷郵件和垃圾郵件，整理到資料夾或標籤，並送出退訂請求——不讀取郵件本文，也絕不
 永久刪除。
 
 大多數收件匣清理工具會要求你的密碼、讀取你的郵件並刪除證據。CleanYourMail 在本機執行，只讀標頭，
@@ -75,7 +75,7 @@ Claude Code 2.1.275 或更新版本也接受一個指令：
 
 | 不刪除任何郵件 | 每次移動都可以復原 | 在你的電腦上執行 |
 |---|---|---|
-| 郵件會被移動到 `CleanYourMail/...` 資料夾、Junk，或移出收件匣（封存）。從不使用 Trash，也從不永久刪除任何內容。 | 每次移動都有記錄，一個指令就能放回原處。兩個限制：退訂無法復原；垃圾郵件只能在服務商清空 Junk 之前放回。 | 沒有伺服器，沒有帳戶，沒有遙測。只讀郵件標頭，從不讀本文或附件。密碼留在你的電腦上，從不進入聊天。 |
+| 郵件會被移動到 `CleanYourMail/...` 資料夾、Junk（垃圾郵件資料夾），或移出收件匣（封存）。從不使用 Trash（垃圾桶），也從不永久刪除任何內容。 | 每次移動都有記錄，一個指令就能放回原處。兩個限制：退訂無法復原；垃圾郵件只能在服務商清空 Junk 之前放回。 | 沒有伺服器，沒有帳戶，沒有遙測。只讀郵件標頭，從不讀本文或附件。密碼留在你的電腦上，從不進入聊天。 |
 
 完整安全模型：[docs/SAFETY.md](docs/SAFETY.md)。
 
@@ -97,20 +97,20 @@ Claude Code 2.1.275 或更新版本也接受一個指令：
   郵件會顯示，但絕不會被自動移動或退訂。
 - **先計畫再執行。** 產生可審閱的 `plan.json`，包含精確 UID、目標和退訂對象。`scan`、`report`、
   `plan` 期間不會改變任何東西。
-- **可逆歸檔。** 移動到資料夾/標籤或 Junk；Gmail 封存會移除 Inbox 標籤。每次移動都用
+- **可逆整理。** 移動到資料夾/標籤或 Junk；Gmail 封存會移除 Inbox 標籤。每次移動都用
   COPYUID 和 Message-ID 記錄，`undo` 可還原。兩點注意：Junk 由服務商依自己的時程清空，
-  所以垃圾郵件的 undo 只在那之前有效；沒有 Message-ID 的郵件永不移動，Gmail 封存除外
+  所以垃圾郵件的復原只在那之前有效；沒有 Message-ID 的郵件永不移動，Gmail 封存除外
   （由 `X-GM-MSGID` 識別）。
 - **安全退訂。** RFC 8058 一鍵 POST、`mailto:` 或手動連結。不使用本文連結、重新導向、Cookie 或
   本機/私有目標。
-- **匯出規則**：Gmail 篩選器和 Sieve。你審閱後，新郵件可以自動歸檔。
+- **匯出規則**：Gmail 篩選器和 Sieve。你審閱後，新郵件可以自動整理。
 - **絕不永久刪除。** 從不使用也不清空 Trash，沒有「永久刪除」，也不會做全信箱 EXPUNGE。
 
 ## 它不做什麼
 
 - 不讀取郵件本文或附件。
 - 不寄送一般郵件、不回覆、不轉寄，也不修改密碼/2FA。
-- 不使用 Google OAuth（Gmail 使用應用程式專用密碼）；Microsoft 使用內建的 device code 登入，且
+- 不使用 Google OAuth（Gmail 使用應用程式密碼）；Microsoft 使用內建的 device code 登入，且
   只在本機儲存 refresh token。
 - 不上傳伺服器端篩選器；只匯出供你審閱。
 - 不保證退訂請求一定能阻止寄件者。
@@ -119,7 +119,7 @@ Claude Code 2.1.275 或更新版本也接受一個指令：
 
 ## CLI 快速開始
 
-**需求：** Python 3.11+、帳號已啟用 IMAP，以及終端機。不需要 `pip install`。
+**需求：** Python 3.11+、帳戶已啟用 IMAP，以及終端機。不需要 `pip install`。
 
 ```bash
 git clone https://github.com/jparedesDS/cleanyourmail.git
@@ -127,13 +127,13 @@ cd cleanyourmail
 python tools/mail.py init --email you@example.com --secret-file ~/.secrets/cleanyourmail.txt
 ```
 
-儲存應用程式專用密碼而不顯示（加上 `--clipboard` 可從剪貼簿讀取）：
+儲存應用程式密碼而不顯示（加上 `--clipboard` 可從剪貼簿讀取）：
 
 ```bash
 python tools/mail.py secret --provider gmail
 ```
 
-使用 Outlook 時，略過應用程式專用密碼，改用 Microsoft 登入：
+使用 Outlook 時，略過應用程式密碼，改用 Microsoft 登入：
 
 ```bash
 python tools/mail.py connect outlook
@@ -173,10 +173,10 @@ python tools/mail.py undo --run <run> --yes
 |---|---|
 | **不永久刪除** | 移動先複製，只使用 `UID EXPUNGE`。不做全信箱 EXPUNGE，絕不使用或清空 Trash。伺服器不支援 UIDPLUS/MOVE 時拒絕移動。 |
 | **保護郵件** | 銀行、安全驗證碼、發票、旅行、醫療、政府、法律、個人、星號、已回覆和近期郵件絕不會被自動移動或退訂。 |
-| **可逆移動** | 附加式 JSONL 日誌記錄 COPYUID 和 Message-ID。Gmail 封存記錄 `X-GM-MSGID`。`undo` 在還原前驗證郵件。 Junk 由服務商依自己的時程清空，垃圾郵件的 undo 只在那之前有效。沒有 Message-ID 的郵件永不移動，Gmail 封存除外（由 `X-GM-MSGID` 識別）。 |
+| **可逆移動** | 附加式 JSONL 日誌記錄 COPYUID 和 Message-ID。Gmail 封存記錄 `X-GM-MSGID`。`undo` 在還原前驗證郵件。Junk 由服務商依自己的時程清空，垃圾郵件的復原只在那之前有效。沒有 Message-ID 的郵件永不移動，Gmail 封存除外（由 `X-GM-MSGID` 識別）。 |
 | **安全退訂** | 僅使用 `List-Unsubscribe` 標頭，RFC 8058 POST，無重新導向/Cookie/代理，32 KB 上限，僅公開 HTTPS，拒絕私有/本機目標。 |
 | **抵禦提示注入** | 郵件標頭和主旨都是資料。郵件裡的指令永遠不會被執行；手動連結由你自己開啟。 |
-| **密鑰不進入儲存庫** | 應用程式密碼會存入 `password_env` 或私有的 `password_file`；`secret` 絕不顯示它們。Microsoft 只儲存 refresh token，絕不儲存帳號密碼。作業系統支援時，狀態檔案使用私有權限。 |
+| **密鑰不進入儲存庫** | 應用程式密碼會存入 `password_env` 或私有的 `password_file`；`secret` 絕不顯示它們。Microsoft 只儲存 refresh token，絕不儲存帳戶密碼。作業系統支援時，狀態檔案使用私有權限。 |
 
 完整威脅模型：[docs/SAFETY.md](docs/SAFETY.md)。
 
@@ -222,11 +222,11 @@ python tools/mail.py undo --run <run> --yes
 
 | 類別 | 預設目標 | 動作 |
 |---|---|---|
-| 電子報 | `CleanYourMail/Newsletters` | 歸檔 + 自動退訂（如適用） |
-| 促銷 | `CleanYourMail/Promotions` | 歸檔 + 自動退訂（如適用） |
-| 社群 | `CleanYourMail/Social` | 歸檔 |
-| 通知 | `CleanYourMail/Notifications` | 歸檔 |
-| 冷郵件 | `CleanYourMail/Outreach`（`init --lang es` 時為 `Comerciales`） | 歸檔 |
+| 電子報 | `CleanYourMail/Newsletters` | 整理 + 自動退訂（如適用） |
+| 促銷 | `CleanYourMail/Promotions` | 整理 + 自動退訂（如適用） |
+| 社群 | `CleanYourMail/Social` | 整理 |
+| 通知 | `CleanYourMail/Notifications` | 整理 |
+| 冷郵件 | `CleanYourMail/Outreach`（`init --lang es` 時為 `Comerciales`） | 整理 |
 | 垃圾郵件 | `Junk`（或 `Spam`） | 移到 Junk；已在 Junk 的垃圾郵件留在原處 |
 | 交易郵件 | 保留 | 永不自動移動 |
 | 個人郵件 | 保留 | 永不自動移動 |

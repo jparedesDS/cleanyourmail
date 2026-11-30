@@ -28,7 +28,7 @@
 # CleanYourMail
 
 **La tua casella, senza il rumore.** Una skill locale e agent-native che legge solo le intestazioni
-delle email, trova newsletter, promozioni, notifiche social, contatti a freddo e spam, li archivia in
+delle email, trova newsletter, promozioni, notifiche social, contatti a freddo e spam, li smista in
 cartelle o etichette e invia richieste di disiscrizione — senza leggere il corpo dei messaggi e senza
 eliminare nulla in modo permanente.
 
@@ -66,7 +66,7 @@ aiuta a installare Python 3.11+ se manca.
 **2. Qualsiasi altro agente.** Apri Codex, Cursor, Gemini CLI o un altro agente di programmazione sul
 tuo computer, incolla [`PROMPT.md`](PROMPT.md) e cambia solo il tuo indirizzo email. L’agente scarica
 CleanYourMail se serve, legge [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md) e lo
-segue: ti mostra il piano (`plan.json`) prima di spostare qualsiasi cosa, sposta per primo, ti lascia
+segue: ti mostra il piano (`plan.json`) prima di spostare qualsiasi cosa, prima sposta, ti lascia
 controllare e solo dopo invia le disiscrizioni. Conserva il comando di annullamento che ti dà. Deve
 girare sul tuo computer, non in una chat web né nell’app del telefono.
 
@@ -78,7 +78,7 @@ separatamente, quindi potrebbe non avere ancora tutte le novità di CleanYourMai
 
 | Non si elimina nulla | Ogni spostamento si può annullare | Gira sul tuo computer |
 |---|---|---|
-| La posta viene spostata in cartelle `CleanYourMail/...`, in Junk o fuori dalla posta in arrivo (archivio). Trash non viene mai usata e nulla viene mai eliminato in modo permanente. | Ogni spostamento viene registrato e un comando lo rimette a posto. Due limiti: la disiscrizione non si può annullare, e lo spam si può recuperare solo finché il provider non svuota Junk. | Nessun server, nessun account, nessuna telemetria. Legge solo le intestazioni, mai il corpo dei messaggi né gli allegati. Le password restano sul tuo computer e non passano mai dalla chat. |
+| La posta viene spostata in cartelle `CleanYourMail/...`, in Junk (posta indesiderata) o fuori dalla posta in arrivo (archiviazione). Il Cestino (Trash) non viene mai usato e nulla viene mai eliminato in modo permanente. | Ogni spostamento viene registrato e un comando lo rimette a posto. Due limiti: la disiscrizione non si può annullare, e lo spam si può recuperare solo finché il provider non svuota Junk. | Nessun server, nessun account, nessuna telemetria. Legge solo le intestazioni, mai il corpo dei messaggi né gli allegati. Le password restano sul tuo computer e non passano mai dalla chat. |
 
 Modello di sicurezza completo: [docs/SAFETY.md](docs/SAFETY.md).
 
@@ -89,7 +89,7 @@ Modello di sicurezza completo: [docs/SAFETY.md](docs/SAFETY.md).
   `scripts/feedback.py`, che invia un contenuto rivisto solo quando viene eseguito con `--yes`.
 - **Reversibile per impostazione predefinita.** Ogni spostamento viene registrato con COPYUID e
   Message-ID. Un comando lo ripristina.
-- **Agent-native, non solo per agenti.** La CLI è il prodotto. `skills/cleanyourmail/SKILL.md` e `PROMPT.md` insegnano a
+- **Pensato per gli agenti, ma non solo per loro.** La CLI è il prodotto. `skills/cleanyourmail/SKILL.md` e `PROMPT.md` insegnano a
   qualsiasi agente a usarla in sicurezza.
 
 [Confronta con i pulitori ospitati →](https://cleanyourmail.org/#why)
@@ -105,23 +105,23 @@ Modello di sicurezza completo: [docs/SAFETY.md](docs/SAFETY.md).
   automaticamente.
 - **Pianifica prima di agire.** Scrive un `plan.json` revisionabile con UID esatti, destinazioni e
   obiettivi di disiscrizione. Nulla cambia durante `scan`, `report` o `plan`.
-- **Archivia in modo reversibile.** Sposta in cartelle/etichette o Junk; l’archivio Gmail rimuove
+- **Smista in modo reversibile.** Sposta in cartelle/etichette o Junk; l’archivio Gmail rimuove
   l’etichetta Inbox. Ogni spostamento è registrato con COPYUID e Message-ID, e `undo` lo ripristina.
-  Due avvertenze: il provider svuota Junk secondo i propri tempi, quindi l’undo dello spam funziona
+  Due avvertenze: il provider svuota Junk secondo i propri tempi, quindi l’annullamento per lo spam funziona
   solo fino ad allora; e un messaggio senza Message-ID non viene mai spostato, tranne con
   l’archivio Gmail, dove `X-GM-MSGID` lo identifica.
 - **Si disiscrive in sicurezza.** POST one-click RFC 8058, `mailto:` o link manuale. Nessun link dal
   corpo, nessun redirect, nessun cookie, nessuna destinazione locale/privata.
-- **Esporta regole** per filtri Gmail e Sieve, così le nuove email vengono archiviate automaticamente
+- **Esporta regole** per filtri Gmail e Sieve, così le nuove email vengono smistate automaticamente
   dopo la revisione.
-- **Non elimina mai definitivamente.** Non usa mai Trash e non lo svuota, non ha “elimina per sempre” e non esegue
+- **Non elimina mai definitivamente.** Non usa mai il Cestino e non lo svuota, non ha “elimina per sempre” e non esegue
   expunge globali.
 
 ## Cosa non fa
 
 - Non legge il corpo dei messaggi né gli allegati.
 - Non invia email normali, non risponde, non inoltra e non cambia password/2FA.
-- Non usa OAuth di Google (Gmail usa una password per app); Microsoft usa l’accesso con device code
+- Non usa OAuth di Google (Gmail usa una password per le app); Microsoft usa l’accesso con device code
   integrato e salva solo un refresh token in locale.
 - Non carica filtri sul server; li esporta per la revisione.
 - Non garantisce che una richiesta di disiscrizione fermi un mittente.
@@ -138,13 +138,13 @@ cd cleanyourmail
 python tools/mail.py init --email you@example.com --secret-file ~/.secrets/cleanyourmail.txt
 ```
 
-Salva la password per app senza mostrarla (aggiungi `--clipboard` per leggerla dagli appunti):
+Salva la password per le app senza mostrarla (aggiungi `--clipboard` per leggerla dagli appunti):
 
 ```bash
 python tools/mail.py secret --provider gmail
 ```
 
-Per Outlook, salta la password per app e usa l’accesso Microsoft:
+Per Outlook, salta la password per le app e usa l’accesso Microsoft:
 
 ```bash
 python tools/mail.py connect outlook
@@ -183,12 +183,12 @@ fallimenti parziali escono con codice **1**.
 
 | Garanzia | Come funziona |
 |---|---|
-| **Nessuna eliminazione permanente** | Gli spostamenti copiano prima e usano solo `UID EXPUNGE`. Nessun expunge globale; Trash non viene mai usata né svuotata. Senza UIDPLUS/MOVE lo spostamento viene rifiutato. |
+| **Nessuna eliminazione permanente** | Gli spostamenti copiano prima e usano solo `UID EXPUNGE`. Nessun expunge globale; il Cestino non viene mai usato né svuotato. Senza UIDPLUS/MOVE lo spostamento viene rifiutato. |
 | **Posta protetta** | Banche, codici di sicurezza, fatture, viaggi, salute, governo, legale, personale, preferiti, risposti e recenti non vengono mai spostati né disiscritti automaticamente. |
-| **Spostamenti reversibili** | Un journal JSONL append-only registra COPYUID e Message-ID. L’archivio Gmail registra `X-GM-MSGID`. `undo` verifica il messaggio prima del ripristino. Il provider svuota Junk secondo i propri tempi; l’undo dello spam funziona solo fino ad allora. Un messaggio senza Message-ID non viene mai spostato, tranne con l’archivio Gmail, dove `X-GM-MSGID` lo identifica. |
+| **Spostamenti reversibili** | Un journal JSONL append-only registra COPYUID e Message-ID. L’archivio Gmail registra `X-GM-MSGID`. `undo` verifica il messaggio prima del ripristino. Il provider svuota Junk secondo i propri tempi; l’annullamento per lo spam funziona solo fino ad allora. Un messaggio senza Message-ID non viene mai spostato, tranne con l’archivio Gmail, dove `X-GM-MSGID` lo identifica. |
 | **Disiscrizione sicura** | Solo intestazioni `List-Unsubscribe`, POST RFC 8058, nessun redirect/cookie/proxy, limite 32 KB, solo HTTPS pubblico, destinazioni private/locali rifiutate. |
-| **Resistente al prompt injection** | Intestazioni e oggetti sono dati. Le istruzioni nelle email non vengono mai seguite; i link manuali li apri tu. |
-| **Segreti fuori dal repository** | Le password per app vanno in `password_env` o in un `password_file` privato; `secret` non le mostra mai. Microsoft salva solo un refresh token, mai la password dell’account. I file di stato usano permessi privati dove l’OS lo consente. |
+| **Resistente alla prompt injection** | Intestazioni e oggetti sono dati. Le istruzioni nelle email non vengono mai seguite; i link manuali li apri tu. |
+| **Segreti fuori dal repository** | Le password per le app vanno in `password_env` o in un `password_file` privato; `secret` non le mostra mai. Microsoft salva solo un refresh token, mai la password dell’account. I file di stato usano permessi privati dove l’OS lo consente. |
 
 Modello di minaccia completo: [docs/SAFETY.md](docs/SAFETY.md).
 
@@ -199,9 +199,9 @@ Modello di minaccia completo: [docs/SAFETY.md](docs/SAFETY.md).
 | Gmail / Google Workspace | App Password (2FA richiesta) | Attiva IMAP. Etichette; archivio; Junk; All Mail. |
 | Outlook.com / Hotmail (2.0) | Accesso Microsoft (`connect outlook`) | Funziona con CleanYourMail 2.0, che pulisce gli account Microsoft personali tramite Microsoft Graph (solo intestazioni) invece di IMAP. |
 | Microsoft 365 (2.0) | Accesso Microsoft (`connect outlook`) | Non ancora validato. Gli account di lavoro o scuola possono funzionare se il tenant consente IMAP e un amministratore dà il consenso; l’accesso salva un refresh token e lo rinnova automaticamente. Il tenant può disabilitare SMTP AUTH. |
-| Yahoo | Password per app | Account Security → Generate app password. |
+| Yahoo | Password per le app | Account Security → Generate app password. |
 | iCloud | Password specifica per app | Apple richiede 2FA. |
-| Fastmail | Password per app | Password IMAP/SMTP con permessi; export Sieve. |
+| Fastmail | Password per le app | Password IMAP/SMTP con permessi; export Sieve. |
 | Proton | Proton Mail Bridge | Bridge deve essere attivo; usa host, porta e password IMAP/SMTP. |
 | IMAP personalizzato | Login o XOAUTH2 | Configura host/porta/TLS. I flag special-use sono usati per Junk/Archive. |
 
@@ -213,7 +213,7 @@ Più dettagli: [docs/PROVIDERS.md](docs/PROVIDERS.md).
 |---|---|---|
 | `init` | Scrive un `cleanyourmail.toml` iniziale. | No |
 | `connect` | Accede a Outlook con Microsoft (device code). | No |
-| `secret` | Salva una password per app in locale senza mostrarla. | No |
+| `secret` | Salva una password per le app in locale senza mostrarla. | No |
 | `validate` | Controlla il TOML senza connettersi. | No |
 | `doctor` | Accede, elenca capacità e cartelle speciali. | No |
 | `folders` | Elenca o crea cartelle di posta. | No |
@@ -234,11 +234,11 @@ macchina. Usa `report --redact --no-subjects` prima di condividere uno schermo.
 
 | Categoria | Destinazione predefinita | Azione |
 |---|---|---|
-| newsletter | `CleanYourMail/Newsletters` | archivia + disiscrivi se automatico |
-| promozione | `CleanYourMail/Promotions` | archivia + disiscrivi se automatico |
-| social | `CleanYourMail/Social` | archivia |
-| notifica | `CleanYourMail/Notifications` | archivia |
-| contatto a freddo | `CleanYourMail/Outreach` (`Comerciales` con `init --lang es`) | archivia |
+| newsletter | `CleanYourMail/Newsletters` | smista + disiscrivi se automatico |
+| promozione | `CleanYourMail/Promotions` | smista + disiscrivi se automatico |
+| social | `CleanYourMail/Social` | smista |
+| notifica | `CleanYourMail/Notifications` | smista |
+| contatto a freddo | `CleanYourMail/Outreach` (`Comerciales` con `init --lang es`) | smista |
 | spam | `Junk` (o `Spam`) | sposta in Junk; lo spam già in Junk resta lì |
 | transazionale | resta | mai spostato automaticamente |
 | personale | resta | mai spostato automaticamente |
@@ -259,7 +259,7 @@ pagamenti, addebiti su carta, appuntamenti, risultati, biglietti, tasse, avvisi 
 restano protetti.
 
 Un’iscrizione è un gruppo e i lotti si fermano tra un mittente e l’altro. `plan --senders N` pianifica
-solo le N iscrizioni con più messaggi da trattare. CleanYourMail non usa mai Trash; lo spam già in Junk
+solo le N iscrizioni con più messaggi da trattare. CleanYourMail non usa mai il Cestino; lo spam già in Junk
 resta lì e, poiché i provider svuotano Junk con i propri tempi, l’annullamento per lo spam funziona solo
 fino ad allora. Le nuove configurazioni chiamano `Outreach` (`Comerciales` con `init --lang es`) la
 cartella del contatto a freddo; quelle esistenti mantengono i loro nomi.
@@ -273,7 +273,7 @@ Un 404/410 su una disiscrizione con un clic conta come errore.
 ## Gmail, etichette e modalità archivio
 
 Gmail ha etichette, non cartelle. `CleanYourMail/Newsletters` è un’etichetta annidata. La modalità
-archivio rimuove l’etichetta `\Inbox` con `X-GM-LABELS`; il messaggio resta in All Mail. L’undo lo trova
+archivio rimuove l’etichetta `\Inbox` con `X-GM-LABELS`; il messaggio resta in All Mail. `undo` lo trova
 tramite `X-GM-MSGID` (o Message-ID) e riaggiunge `\Inbox`.
 
 Sugli altri provider, la modalità archivio sposta i messaggi nella cartella `\Archive` o `\All` del

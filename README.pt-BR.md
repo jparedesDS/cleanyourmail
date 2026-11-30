@@ -28,7 +28,7 @@
 # CleanYourMail
 
 **Sua caixa de entrada, sem o ruído.** Uma skill local e nativa para agentes que lê apenas cabeçalhos
-de e-mail, encontra newsletters, promoções, notificações sociais, contato frio e spam, arquiva em
+de e-mail, encontra newsletters, promoções, notificações sociais, contato frio e spam, organiza em
 pastas ou marcadores e envia solicitações de descadastro — sem ler o corpo das mensagens e sem excluir
 nada permanentemente.
 
@@ -66,7 +66,7 @@ instalar o Python 3.11+ se ele estiver faltando.
 **2. Qualquer outro agente.** Abra o Codex, o Cursor, o Gemini CLI ou outro agente de programação no
 seu computador, cole [`PROMPT.md`](PROMPT.md) e troque só o seu endereço de e-mail. O agente baixa o
 CleanYourMail se precisar, lê [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md) e o
-segue: mostra o plano (`plan.json`) antes de mover qualquer coisa, move primeiro, deixa você conferir
+segue: mostra o plano (`plan.json`) antes de mover qualquer coisa, primeiro move, deixa você conferir
 e só depois faz o descadastro. Guarde o comando para desfazer que ele der. Ele precisa rodar no seu
 computador, não em um chat na web nem no app do celular.
 
@@ -78,7 +78,7 @@ separadamente, então pode ainda não ter todos os recursos do CleanYourMail 2.0
 
 | Nada é apagado | Cada movimentação pode ser desfeita | Roda no seu computador |
 |---|---|---|
-| O e-mail é movido para pastas `CleanYourMail/...`, para Junk ou para fora da caixa de entrada (arquivar). A Trash nunca é usada e nada é apagado permanentemente. | Cada movimentação é registrada, e um comando a desfaz. Dois limites: o descadastro não pode ser desfeito, e o spam só pode ser recuperado até o provedor esvaziar o Junk. | Sem servidor, sem conta, sem telemetria. Lê apenas cabeçalhos, nunca o corpo das mensagens nem os anexos. As senhas ficam no seu computador e nunca passam pelo chat. |
+| O e-mail é movido para pastas `CleanYourMail/...`, para o Junk (a pasta de spam) ou para fora da caixa de entrada (arquivar). A Lixeira (Trash) nunca é usada e nada é apagado permanentemente. | Cada movimentação é registrada, e um comando a desfaz. Dois limites: o descadastro não pode ser desfeito, e o spam só pode ser recuperado até o provedor esvaziar o Junk. | Sem servidor, sem conta, sem telemetria. Lê apenas cabeçalhos, nunca o corpo das mensagens nem os anexos. As senhas ficam no seu computador e nunca passam pelo chat. |
 
 Modelo de segurança completo: [docs/SAFETY.md](docs/SAFETY.md).
 
@@ -89,7 +89,7 @@ Modelo de segurança completo: [docs/SAFETY.md](docs/SAFETY.md).
   `scripts/feedback.py`, que só envia um conteúdo revisado quando executado com `--yes`.
 - **Reversível por padrão.** Cada movimento é registrado com COPYUID e Message-ID. Um comando
   restaura.
-- **Nativo para agentes, não só para agentes.** A CLI é o produto. `skills/cleanyourmail/SKILL.md` e `PROMPT.md` ensinam
+- **Feito para agentes, mas não só para agentes.** A CLI é o produto. `skills/cleanyourmail/SKILL.md` e `PROMPT.md` ensinam
   qualquer agente a usá-la com segurança.
 
 [Comparar com limpadores hospedados →](https://cleanyourmail.org/#why)
@@ -105,23 +105,23 @@ Modelo de segurança completo: [docs/SAFETY.md](docs/SAFETY.md).
   descadastradas automaticamente.
 - **Planeja antes de agir.** Escreve um `plan.json` revisável com UIDs exatos, destinos e alvos de
   descadastro. Nada muda durante `scan`, `report` ou `plan`.
-- **Arquiva de forma reversível.** Move para pastas/marcadores ou Junk; arquivar no Gmail remove
+- **Organiza de forma reversível.** Move para pastas/marcadores ou para o Junk; arquivar no Gmail remove
   o marcador Inbox. Cada movimento é registrado com COPYUID e Message-ID, e `undo` restaura.
-  Duas ressalvas: seu provedor esvazia o Junk no próprio cronograma, então o undo de spam só
+  Duas ressalvas: seu provedor esvazia o Junk no próprio cronograma, então desfazer o spam só
   funciona até lá; e uma mensagem sem Message-ID nunca é movida, exceto ao arquivar no Gmail, onde
   `X-GM-MSGID` a identifica.
 - **Descadastra com segurança.** POST one-click RFC 8058, `mailto:` ou link manual. Sem links do
   corpo, sem redirecionamentos, sem cookies, sem destinos locais/privados.
-- **Exporta regras** para filtros do Gmail e Sieve, para que novos e-mails sejam arquivados
+- **Exporta regras** para filtros do Gmail e Sieve, para que novos e-mails sejam organizados
   automaticamente depois que você revisar as regras.
-- **Nunca exclui permanentemente.** Nunca usa a Trash nem a esvazia, não tem “excluir para sempre” e não faz
+- **Nunca exclui permanentemente.** Nunca usa a Lixeira nem a esvazia, não tem “excluir para sempre” e não faz
   expunge geral.
 
 ## O que ele não faz
 
 - Não lê corpos de mensagens nem anexos.
 - Não envia e-mail normal, não responde, não encaminha nem altera senhas/2FA.
-- Não usa OAuth do Google (o Gmail usa uma senha de app); o Microsoft usa o início de sessão
+- Não usa OAuth do Google (o Gmail usa uma senha de app); para a Microsoft, usa o login
   integrado por device code e guarda apenas um refresh token localmente.
 - Não envia filtros para o servidor; exporta para revisão.
 - Não garante que um pedido de descadastro pare um remetente.
@@ -144,7 +144,7 @@ Guarde a senha de app sem exibi-la (adicione `--clipboard` para lê-la da área 
 python tools/mail.py secret --provider gmail
 ```
 
-Para o Outlook, dispense a senha de app e use o início de sessão da Microsoft:
+Para o Outlook, dispense a senha de app e use o login da Microsoft:
 
 ```bash
 python tools/mail.py connect outlook
@@ -183,9 +183,9 @@ saem com código **1**.
 
 | Garantia | Como funciona |
 |---|---|
-| **Sem exclusão permanente** | Os movimentos copiam primeiro e usam apenas `UID EXPUNGE`. Sem expunge geral; a Trash nunca é usada nem esvaziada. Se o servidor não tiver UIDPLUS/MOVE, o movimento é recusado. |
+| **Sem exclusão permanente** | Os movimentos copiam primeiro e usam apenas `UID EXPUNGE`. Sem expunge geral; a Lixeira nunca é usada nem esvaziada. Se o servidor não tiver UIDPLUS/MOVE, o movimento é recusado. |
 | **E-mail protegido** | Bancos, códigos de segurança, faturas, viagens, saúde, governo, jurídico, pessoal, favoritos, respondidos e recentes nunca são movidos nem descadastrados automaticamente. |
-| **Movimentos reversíveis** | Um journal JSONL append-only registra COPYUID e Message-ID. Arquivar no Gmail registra `X-GM-MSGID`. `undo` verifica a mensagem antes de restaurar. Seu provedor esvazia o Junk no próprio cronograma; o undo de spam só funciona até lá. Uma mensagem sem Message-ID nunca é movida, exceto ao arquivar no Gmail, onde `X-GM-MSGID` a identifica. |
+| **Movimentos reversíveis** | Um journal JSONL append-only registra COPYUID e Message-ID. Arquivar no Gmail registra `X-GM-MSGID`. `undo` verifica a mensagem antes de restaurar. Seu provedor esvazia o Junk no próprio cronograma; desfazer o spam só funciona até lá. Uma mensagem sem Message-ID nunca é movida, exceto ao arquivar no Gmail, onde `X-GM-MSGID` a identifica. |
 | **Descadastro seguro** | Apenas cabeçalhos `List-Unsubscribe`, POST RFC 8058, sem redirecionamentos/cookies/proxies, limite de 32 KB, apenas HTTPS público, destinos privados/locais recusados. |
 | **Resistente a prompt injection** | Cabeçalhos e assuntos são dados. Instruções dentro de e-mails nunca são seguidas; links manuais são para você abrir. |
 | **Segredos fora do repositório** | As senhas de app vão para `password_env` ou para um `password_file` privado; `secret` nunca as exibe. A Microsoft guarda apenas um refresh token, nunca a senha da conta. Arquivos de estado usam permissões privadas quando o sistema permite. |
@@ -196,7 +196,7 @@ Modelo de ameaças completo: [docs/SAFETY.md](docs/SAFETY.md).
 
 | Provedor | Autenticação | Notas |
 |---|---|---|
-| Gmail / Google Workspace | App Password (2FA obrigatória) | Ative IMAP. Marcadores; arquivo; Junk; All Mail. |
+| Gmail / Google Workspace | App Password (2FA obrigatória) | Ative IMAP. Marcadores; arquivar; Junk; All Mail. |
 | Outlook.com / Hotmail (2.0) | Login da Microsoft (`connect outlook`) | Funciona com o CleanYourMail 2.0, que limpa contas pessoais da Microsoft pelo Microsoft Graph (só cabeçalhos) em vez de IMAP. |
 | Microsoft 365 (2.0) | Login da Microsoft (`connect outlook`) | Ainda não validado. Contas de trabalho ou escola podem funcionar se o tenant permitir IMAP e um administrador der consentimento; o login guarda um refresh token e o renova automaticamente. O tenant pode desativar SMTP AUTH. |
 | Yahoo | Senha de app | Account Security → Generate app password. |
@@ -234,11 +234,11 @@ Use `report --redact --no-subjects` antes de compartilhar uma tela.
 
 | Categoria | Destino padrão | Ação |
 |---|---|---|
-| newsletter | `CleanYourMail/Newsletters` | arquivar + descadastrar se automático |
-| promoção | `CleanYourMail/Promotions` | arquivar + descadastrar se automático |
-| social | `CleanYourMail/Social` | arquivar |
-| notificação | `CleanYourMail/Notifications` | arquivar |
-| contato frio | `CleanYourMail/Outreach` (`Comerciales` com `init --lang es`) | arquivar |
+| newsletter | `CleanYourMail/Newsletters` | organizar + descadastrar se automático |
+| promoção | `CleanYourMail/Promotions` | organizar + descadastrar se automático |
+| social | `CleanYourMail/Social` | organizar |
+| notificação | `CleanYourMail/Notifications` | organizar |
+| contato frio | `CleanYourMail/Outreach` (`Comerciales` com `init --lang es`) | organizar |
 | spam | `Junk` (ou `Spam`) | mover para Junk; spam que já está em Junk fica lá |
 | transacional | mantido | nunca movido automaticamente |
 | pessoal | mantido | nunca movido automaticamente |
@@ -260,24 +260,24 @@ cobranças no cartão, consultas, resultados, ingressos, impostos, avisos de seg
 continuam protegidos.
 
 Uma assinatura é um grupo, e os lotes param entre remetentes. `plan --senders N` planeja só as N
-assinaturas com mais mensagens acionáveis. O CleanYourMail nunca usa a Trash; spam que já está em Junk
+assinaturas com mais mensagens acionáveis. O CleanYourMail nunca usa a Lixeira; spam que já está em Junk
 fica lá e, como os provedores esvaziam o Junk no seu próprio ritmo, desfazer o spam só funciona até
 então. Novas configurações chamam de `Outreach` (`Comerciales` com `init --lang es`) a pasta de contato
 frio; as existentes mantêm seus nomes.
 
 `apply` verifica de novo se cada mensagem é protegida antes de movê-la. As regras exportadas nunca
-incluem um remetente que também tenha e-mail protegido. Um cancelamento `mailto:` verifica todos os
+incluem um remetente que também tenha e-mail protegido. Um descadastro `mailto:` verifica todos os
 destinatários. `--redact` oculta todos os endereços em toda a saída. `undo` sem `--run` restaura a
 última execução que moveu e-mail e diz qual; Message-IDs não ASCII são pesquisados com `CHARSET UTF-8`
-ou recusados. Um 404/410 no cancelamento de um clique conta como falha.
+ou recusados. Um 404/410 no descadastro one-click conta como falha.
 
-## Gmail, marcadores e modo arquivo
+## Gmail, marcadores e modo arquivar
 
-O Gmail tem marcadores, não pastas. `CleanYourMail/Newsletters` é um marcador aninhado. O modo arquivo
-remove o marcador `\Inbox` com `X-GM-LABELS`; a mensagem permanece em All Mail. O undo a encontra por
+O Gmail tem marcadores, não pastas. `CleanYourMail/Newsletters` é um marcador aninhado. O modo arquivar
+remove o marcador `\Inbox` com `X-GM-LABELS`; a mensagem permanece em All Mail. O `undo` a encontra por
 `X-GM-MSGID` (ou Message-ID) e adiciona `\Inbox` de volta.
 
-Em outros provedores, o modo arquivo move as mensagens para a pasta `\Archive` ou `\All` do servidor.
+Em outros provedores, o modo arquivar move as mensagens para a pasta `\Archive` ou `\All` do servidor.
 Se o servidor não anunciar nenhuma das duas, a CLI recusa em vez de adivinhar.
 
 ## Regras no servidor
@@ -298,7 +298,7 @@ python -m unittest discover -s tests -v
 ```
 
 A suíte usa um servidor IMAP falso em processo; não precisa de caixa real nem de rede. Cobre
-classificação, parsing, planejamento, store/journal, configuração, segurança de URLs, arquivo/undo do
+classificação, parsing, planejamento, store/journal, configuração, segurança de URLs, arquivamento/undo do
 Gmail, recusas sem MOVE e sem UIDPLUS, fluxos de CLI e o documento da skill.
 
 ## Documentação
@@ -308,7 +308,7 @@ Gmail, recusas sem MOVE e sem UIDPLUS, fluxos de CLI e o documento da skill.
 - [docs/SAFETY.md](docs/SAFETY.md) — e-mail protegido, undo, política de exclusão, prompt injection.
 - [docs/PROVIDERS.md](docs/PROVIDERS.md) — Gmail, Microsoft, Yahoo, iCloud, Fastmail, Proton, custom.
 - [docs/UNSUBSCRIBE.md](docs/UNSUBSCRIBE.md) — RFC 8058, mailto, links manuais, proteção SSRF.
-- [docs/FOLDERS.md](docs/FOLDERS.md) — taxonomia, marcadores do Gmail, modo arquivo, regras.
+- [docs/FOLDERS.md](docs/FOLDERS.md) — taxonomia, marcadores do Gmail, modo arquivar, regras.
 - [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) — auth, IMAP, pastas, limites, undo.
 - [docs/FAQ.md](docs/FAQ.md) — as perguntas que as pessoas fazem.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — desenvolvimento, testes e invariantes de segurança.

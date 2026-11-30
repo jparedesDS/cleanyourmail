@@ -78,19 +78,19 @@ separat aktualisiert und hat daher eventuell noch nicht alle Funktionen von Clea
 
 | Nichts wird gelöscht | Jede Verschiebung lässt sich rückgängig machen | Läuft auf deinem Computer |
 |---|---|---|
-| Mail wird in `CleanYourMail/...`-Ordner, nach Junk oder aus dem Posteingang heraus (Archiv) verschoben. Trash wird nie benutzt, und nichts wird jemals dauerhaft gelöscht. | Jede Verschiebung wird protokolliert, und ein Befehl macht sie rückgängig. Zwei Grenzen: Abmeldungen lassen sich nicht rückgängig machen, und Spam lässt sich nur zurückholen, bis der Anbieter Junk leert. | Kein Server, kein Konto, keine Telemetrie. Es liest nur Header, nie Nachrichtentexte oder Anhänge. Passwörter bleiben auf deinem Computer und landen nie im Chat. |
+| Mail wird in `CleanYourMail/...`-Ordner, nach Junk (Spam-Ordner) oder aus dem Posteingang heraus (Archiv) verschoben. Der Papierkorb (Trash) wird nie benutzt, und nichts wird jemals dauerhaft gelöscht. | Jede Verschiebung wird protokolliert, und ein Befehl macht sie rückgängig. Zwei Grenzen: Abmeldungen lassen sich nicht rückgängig machen, und Spam lässt sich nur zurückholen, bis der Anbieter Junk leert. | Kein Server, kein Konto, keine Telemetrie. Es liest nur Header, nie Nachrichtentexte oder Anhänge. Passwörter bleiben auf deinem Computer und landen nie im Chat. |
 
 Vollständiges Sicherheitsmodell: [docs/SAFETY.md](docs/SAFETY.md).
 
 ## Warum CleanYourMail
 
-- **Privat by design.** Die CLI läuft lokal. Sie liest nur Header, speichert Metadaten und hat keine
+- **Privat von Grund auf.** Die CLI läuft lokal. Sie liest nur Header, speichert Metadaten und hat keine
   Telemetrie und keine Drittanbieter-API. Die einzige Ausnahme ist der separate, optionale Helfer für
   Rückmeldungen `scripts/feedback.py`, der eine geprüfte Nutzlast nur dann sendet, wenn er mit `--yes`
   ausgeführt wird.
 - **Standardmäßig umkehrbar.** Jede Verschiebung wird mit COPYUID und Message-ID protokolliert. Ein
   Befehl macht sie rückgängig.
-- **Agent-native, nicht nur für Agenten.** Die CLI ist das Produkt. `skills/cleanyourmail/SKILL.md` und `PROMPT.md` bringen
+- **Für Agenten gebaut, aber nicht nur für Agenten.** Die CLI ist das Produkt. `skills/cleanyourmail/SKILL.md` und `PROMPT.md` bringen
   jedem Coding-Agenten bei, sie sicher zu benutzen.
 
 [Vergleich mit gehosteten Inbox-Cleanern →](https://cleanyourmail.org/#why)
@@ -115,7 +115,7 @@ Vollständiges Sicherheitsmodell: [docs/SAFETY.md](docs/SAFETY.md).
   Nachrichtentext, keine Redirects, keine Cookies, keine lokalen/privaten Ziele.
 - **Exportiert Regeln** für Gmail-Filter und Sieve, damit neue Mails nach deiner Prüfung automatisch
   einsortiert werden.
-- **Löscht nie dauerhaft.** Nutzt Trash nie und leert ihn nie, kein „für immer löschen“, kein globales
+- **Löscht nie dauerhaft.** Nutzt den Papierkorb nie und leert ihn nie, kein „für immer löschen“, kein globales
   Expunge.
 
 ## Was es nicht macht
@@ -179,14 +179,14 @@ python tools/mail.py undo --run <run> --yes
 
 `apply` ohne `--action` verschiebt absichtlich nur. Abmelden ist irreversibel und muss ausdrücklich
 angefordert werden. `apply`, `unsubscribe` und `undo` brauchen `--yes`; ohne das geben sie die Aktionen
-aus und enden mit Code **3**. Eine Konfigurations-, Verbindungs- oder Sicherheitsverweigerung endet mit
+aus und enden mit Code **3**. Eine Ablehnung wegen Konfiguration, Verbindung oder Sicherheit endet mit
 Code **2**. Teilfehler enden mit Code **1**.
 
 ## Sicherheitsmodell
 
 | Garantie | Wie es funktioniert |
 |---|---|
-| **Keine dauerhafte Löschung** | Verschiebungen kopieren zuerst und nutzen nur `UID EXPUNGE`. Kein globales Expunge; Trash wird nie benutzt oder geleert. Ohne UIDPLUS/MOVE wird die Verschiebung verweigert. |
+| **Keine dauerhafte Löschung** | Verschiebungen kopieren zuerst und nutzen nur `UID EXPUNGE`. Kein globales Expunge; der Papierkorb wird nie benutzt oder geleert. Ohne UIDPLUS/MOVE wird die Verschiebung verweigert. |
 | **Geschützte Mail** | Banken, Sicherheitscodes, Rechnungen, Reisen, Gesundheit, Behörden, Recht, Privates, Markiertes, Beantwortetes und Neues werden nie automatisch verschoben oder abgemeldet. |
 | **Umkehrbare Verschiebungen** | Ein append-only JSONL-Journal speichert COPYUID und Message-ID. Gmail-Archiv speichert `X-GM-MSGID`. `undo` prüft die Nachricht vor der Wiederherstellung. Dein Anbieter leert Junk nach eigenem Zeitplan; `undo` für Spam funktioniert nur bis dahin. Eine Nachricht ohne Message-ID wird nie verschoben, außer beim Gmail-Archiv, wo `X-GM-MSGID` sie erkennt. |
 | **Sichere Abmeldung** | Nur `List-Unsubscribe`-Header, RFC-8058-POST, keine Redirects/Cookies/Proxys, 32-KB-Limit, nur öffentliches HTTPS, private/lokale Ziele abgelehnt. |
@@ -201,7 +201,7 @@ Vollständiges Bedrohungsmodell: [docs/SAFETY.md](docs/SAFETY.md).
 |---|---|---|
 | Gmail / Google Workspace | App-Passwort (2FA nötig) | IMAP aktivieren. Labels; Archiv; Junk; All Mail. |
 | Outlook.com / Hotmail (2.0) | Microsoft-Anmeldung (`connect outlook`) | Funktioniert mit CleanYourMail 2.0, das private Microsoft-Konten über Microsoft Graph (nur Header) statt über IMAP bereinigt. |
-| Microsoft 365 (2.0) | Microsoft-Anmeldung (`connect outlook`) | Noch nicht validiert. Es können Arbeits- oder Schulkonten funktionieren, wenn der Tenant IMAP erlaubt und ein Administrator zustimmt; die Anmeldung speichert ein Refresh-Token und erneuert es automatisch. Der Tenant kann SMTP AUTH deaktivieren. |
+| Microsoft 365 (2.0) | Microsoft-Anmeldung (`connect outlook`) | Noch nicht validiert. Arbeits- oder Schulkonten können funktionieren, wenn der Tenant IMAP erlaubt und ein Administrator zustimmt; die Anmeldung speichert ein Refresh-Token und erneuert es automatisch. Der Tenant kann SMTP AUTH deaktivieren. |
 | Yahoo | App-Passwort | Account Security → Generate app password. |
 | iCloud | App-spezifisches Passwort | Apple 2FA nötig. |
 | Fastmail | App-Passwort | Begrenztes IMAP/SMTP-Passwort; Sieve-Export. |
@@ -252,7 +252,7 @@ und Spanisch. Sie ist bewusst konservativ: ein falsches „Behalten“ ist billi
 Verschiebung.
 
 Der Planer überspringt außerdem markierte oder bereits beantwortete Nachrichten, konfigurierte
-geschützte Adressen/Domains, Transaktions-/Privatmail und alles über den Gruppen- oder Lauf-Limits.
+geschützte Adressen/Domains, Transaktions-/Privatmail und alles, was die Limits pro Gruppe oder Lauf überschreitet.
 Nachrichten, die neuer als `policy.min_age_days` sind (Standard 30), bleiben erhalten, außer Werbung
 (Newsletter, Aktionen, Social- und Benachrichtigungsmails mit `List-Unsubscribe` oder `List-Id`); sie
 kann nach 3 Tagen verschoben werden (`policy.min_age_days_bulk`). Geschützte Mail wird nie verschoben.
@@ -263,13 +263,13 @@ Kartenbelastungen, Termine, Ergebnisse, Tickets, Steuern, Sicherheitshinweise un
 geschützt.
 
 Ein Abonnement ist eine Gruppe, und Stapel enden zwischen Absendern. `plan --senders N` plant nur die N
-Abonnements mit den meisten bearbeitbaren Nachrichten. CleanYourMail nutzt Trash nie; Spam, der schon in
-Junk liegt, bleibt dort, und da Anbieter Junk nach eigenem Zeitplan leeren, funktioniert Undo für Spam nur
+Abonnements mit den meisten bearbeitbaren Nachrichten. CleanYourMail nutzt den Papierkorb nie; Spam, der schon in
+Junk liegt, bleibt dort, und da Anbieter Junk nach eigenem Zeitplan leeren, funktioniert das Rückgängigmachen für Spam nur
 bis dahin. Neue Konfigurationen nennen den Ordner für Kaltakquise `Outreach` (`Comerciales` mit
 `init --lang es`); bestehende behalten ihre Namen.
 
 `apply` prüft vor dem Verschieben erneut, ob jede Nachricht geschützt ist. Exportierte Regeln enthalten
-nie einen Absender, der auch geschützte Mail hat. Ein `mailto:`-Abmelden prüft alle Empfänger.
+nie einen Absender, der auch geschützte Mail hat. Eine `mailto:`-Abmeldung prüft alle Empfänger.
 `--redact` maskiert jede Adresse in allen Ausgaben. `undo` ohne `--run` stellt den letzten Lauf wieder
 her, der Mail verschoben hat, und nennt ihn; Message-IDs mit Nicht-ASCII-Zeichen werden mit
 `CHARSET UTF-8` gesucht oder abgelehnt. Ein 404/410 bei One-Click-Abmeldung zählt als Fehler.

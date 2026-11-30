@@ -78,7 +78,7 @@ jour séparément, elle n’a donc peut-être pas encore toutes les nouveautés 
 
 | Rien n’est supprimé | Chaque déplacement peut être annulé | Tourne sur votre ordinateur |
 |---|---|---|
-| Le courrier est déplacé vers des dossiers `CleanYourMail/...`, vers Junk ou hors de la boîte de réception (archive). La Trash n’est jamais utilisée et rien n’est jamais supprimé définitivement. | Chaque déplacement est enregistré, et une commande le remet en place. Deux limites : un désabonnement ne peut pas être annulé, et le spam ne peut être remis en place que jusqu’à ce que le fournisseur vide Junk. | Pas de serveur, pas de compte, pas de télémétrie. Il lit uniquement les en-têtes, jamais le corps des messages ni les pièces jointes. Les mots de passe restent sur votre ordinateur et ne passent jamais par le chat. |
+| Le courrier est déplacé vers des dossiers `CleanYourMail/...`, vers Junk (courrier indésirable) ou hors de la boîte de réception (archivage). La corbeille (Trash) n’est jamais utilisée et rien n’est jamais supprimé définitivement. | Chaque déplacement est enregistré, et une commande le remet en place. Deux limites : un désabonnement ne peut pas être annulé, et le spam ne peut être remis en place que jusqu’à ce que le fournisseur vide Junk. | Pas de serveur, pas de compte, pas de télémétrie. Il lit uniquement les en-têtes, jamais le corps des messages ni les pièces jointes. Les mots de passe restent sur votre ordinateur et ne passent jamais par le chat. |
 
 Modèle de sécurité complet : [docs/SAFETY.md](docs/SAFETY.md).
 
@@ -90,7 +90,7 @@ Modèle de sécurité complet : [docs/SAFETY.md](docs/SAFETY.md).
   `--yes`.
 - **Réversible par défaut.** Chaque déplacement est journalisé avec COPYUID et Message-ID. Une commande
   le restaure.
-- **Natif pour agents, pas seulement pour agents.** La CLI est le produit. `skills/cleanyourmail/SKILL.md` et `PROMPT.md`
+- **Conçu pour les agents, mais pas réservé aux agents.** La CLI est le produit. `skills/cleanyourmail/SKILL.md` et `PROMPT.md`
   apprennent à n’importe quel agent à l’utiliser en sécurité.
 
 [Comparer aux nettoyeurs hébergés →](https://cleanyourmail.org/#why)
@@ -108,14 +108,14 @@ Modèle de sécurité complet : [docs/SAFETY.md](docs/SAFETY.md).
   les cibles de désabonnement. Rien ne change pendant `scan`, `report` ou `plan`.
 - **Classe de façon réversible.** Déplace vers des dossiers/libellés ou Junk ; l’archivage Gmail
   retire le libellé Inbox. Chaque déplacement est journalisé avec COPYUID et Message-ID, et `undo` le
-  restaure. Deux réserves : votre fournisseur vide Junk selon son propre calendrier, donc l’undo du
+  restaure. Deux réserves : votre fournisseur vide Junk selon son propre calendrier, donc l’annulation pour le
   spam ne fonctionne que jusque-là ; et un message sans Message-ID n’est jamais déplacé, sauf par
   l’archivage Gmail, où `X-GM-MSGID` l’identifie.
 - **Se désabonne en sécurité.** POST one-click RFC 8058, `mailto:` ou lien manuel. Pas de liens du
   corps, pas de redirections, pas de cookies, pas de cibles locales/privées.
 - **Exporte des règles** pour les filtres Gmail et Sieve, afin que les nouveaux e-mails soient classés
   automatiquement après votre relecture.
-- **Ne supprime jamais définitivement.** N’utilise jamais la Trash et ne la vide pas, pas de « supprimer pour toujours »,
+- **Ne supprime jamais définitivement.** N’utilise jamais la corbeille et ne la vide pas, pas de « supprimer pour toujours »,
   pas d’expunge global.
 
 ## Ce qu’il ne fait pas
@@ -163,7 +163,7 @@ python tools/mail.py report --top 30
 python tools/mail.py plan --mode folders
 ```
 
-Appliquez les déplacements, puis désabonnez séparément :
+Appliquez les déplacements, puis désabonnez-vous séparément :
 
 ```bash
 python tools/mail.py apply <plan.json> --yes --action move
@@ -177,7 +177,7 @@ python tools/mail.py journal
 python tools/mail.py undo --run <run> --yes
 ```
 
-`apply` sans `--action` ne déplace que, volontairement. Le désabonnement est irréversible et doit être
+Sans `--action`, `apply` se contente volontairement de déplacer. Le désabonnement est irréversible et doit être
 demandé explicitement. `apply`, `unsubscribe` et `undo` exigent `--yes` ; sans cela, ils affichent les
 actions et sortent avec le code **3**. Un refus de configuration, de connexion ou de sécurité sort avec
 le code **2**. Les échecs partiels sortent avec le code **1**.
@@ -186,11 +186,11 @@ le code **2**. Les échecs partiels sortent avec le code **1**.
 
 | Garantie | Fonctionnement |
 |---|---|
-| **Aucune suppression définitive** | Les déplacements copient d’abord et utilisent uniquement `UID EXPUNGE`. Pas d’expunge global ; la Trash n’est jamais utilisée ni vidée. Sans UIDPLUS/MOVE, le déplacement est refusé. |
+| **Aucune suppression définitive** | Les déplacements copient d’abord et utilisent uniquement `UID EXPUNGE`. Pas d’expunge global ; la corbeille n’est jamais utilisée ni vidée. Sans UIDPLUS/MOVE, le déplacement est refusé. |
 | **Courrier protégé** | Banques, codes de sécurité, factures, voyages, santé, gouvernement, juridique, personnel, favoris, réponses et récents ne sont jamais déplacés ni désabonnés automatiquement. |
-| **Déplacements réversibles** | Un journal JSONL append-only enregistre COPYUID et Message-ID. L’archivage Gmail enregistre `X-GM-MSGID`. `undo` vérifie le message avant restauration. Votre fournisseur vide Junk selon son calendrier ; l’undo du spam ne fonctionne que jusque-là. Un message sans Message-ID n’est jamais déplacé, sauf par l’archivage Gmail, où `X-GM-MSGID` l’identifie. |
+| **Déplacements réversibles** | Un journal JSONL append-only enregistre COPYUID et Message-ID. L’archivage Gmail enregistre `X-GM-MSGID`. `undo` vérifie le message avant restauration. Votre fournisseur vide Junk selon son calendrier ; l’annulation pour le spam ne fonctionne que jusque-là. Un message sans Message-ID n’est jamais déplacé, sauf par l’archivage Gmail, où `X-GM-MSGID` l’identifie. |
 | **Désabonnement sûr** | Uniquement les en-têtes `List-Unsubscribe`, POST RFC 8058, sans redirections/cookies/proxies, limite de 32 Ko, HTTPS public uniquement, cibles privées/locales refusées. |
-| **Résistant au prompt injection** | Les en-têtes et objets sont des données. Les instructions dans un e-mail ne sont jamais suivies ; les liens manuels sont à ouvrir par vous. |
+| **Résistant à l’injection de prompt** | Les en-têtes et objets sont des données. Les instructions dans un e-mail ne sont jamais suivies ; les liens manuels sont à ouvrir par vous. |
 | **Secrets hors du dépôt** | Les mots de passe d’application vont dans `password_env` ou dans un `password_file` privé ; `secret` ne les affiche jamais. Microsoft ne stocke qu’un refresh token, jamais le mot de passe du compte. Les fichiers d’état utilisent des permissions privées quand l’OS le permet. |
 
 Modèle de menace complet : [docs/SAFETY.md](docs/SAFETY.md).
@@ -264,7 +264,7 @@ protégés.
 
 Un abonnement est un groupe, et les lots s’arrêtent entre deux expéditeurs. `plan --senders N` ne
 planifie que les N abonnements ayant le plus de messages à traiter. CleanYourMail n’utilise jamais la
-Trash ; le spam déjà dans Junk y reste, et comme les fournisseurs vident Junk à leur rythme, l’annulation
+corbeille ; le spam déjà dans Junk y reste, et comme les fournisseurs vident Junk à leur rythme, l’annulation
 pour le spam ne fonctionne que jusque-là. Les nouvelles configurations nomment le dossier de contact à
 froid `Outreach` (`Comerciales` avec `init --lang es`) ; les configurations existantes gardent leurs noms.
 
@@ -278,7 +278,7 @@ cherchés avec `CHARSET UTF-8` ou refusés. Un 404/410 sur un désabonnement en 
 ## Gmail, libellés et mode archive
 
 Gmail a des libellés, pas des dossiers. `CleanYourMail/Newsletters` est un libellé imbriqué. Le mode
-archive retire le libellé `\Inbox` avec `X-GM-LABELS` ; le message reste dans All Mail. L’undo le
+archive retire le libellé `\Inbox` avec `X-GM-LABELS` ; le message reste dans All Mail. `undo` le
 retrouve par `X-GM-MSGID` (ou Message-ID) et remet `\Inbox`.
 
 Chez les autres fournisseurs, le mode archive déplace les messages vers le dossier `\Archive` ou

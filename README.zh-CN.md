@@ -28,7 +28,7 @@
 # CleanYourMail
 
 **你的收件箱，少一点噪音。** 一个本地运行、面向智能体的技能：只读取邮件头，找出简报、促销、社交
-通知、冷邮件和垃圾邮件，归档到文件夹或标签，并在安全时发送退订请求——不读取正文，也绝不永久删除。
+通知、冷邮件和垃圾邮件，整理到文件夹或标签，并发送退订请求——不读取正文，也绝不永久删除。
 
 大多数收件箱清理工具会索要密码、读取邮件并删除证据。CleanYourMail 在本地运行，只读邮件头，并
 记录每一次移动，所以你可以撤销。
@@ -74,7 +74,7 @@ Claude Code 2.1.275 或更新版本也接受一条命令：
 
 | 不删除任何邮件 | 每次移动都可以撤销 | 在你的电脑上运行 |
 |---|---|---|
-| 邮件会被移动到 `CleanYourMail/...` 文件夹、Junk，或移出收件箱（归档）。从不使用 Trash，也从不永久删除任何内容。 | 每次移动都有记录，一条命令就能放回原处。两个限制：退订无法撤销；垃圾邮件只能在服务商清空 Junk 之前放回。 | 没有服务器，没有账户，没有遥测。只读邮件头，从不读正文或附件。密码留在你的电脑上，从不进入聊天。 |
+| 邮件会被移动到 `CleanYourMail/...` 文件夹、Junk（垃圾邮件文件夹），或移出收件箱（归档）。从不使用 Trash（已删除邮件），也从不永久删除任何内容。 | 每次移动都有记录，一条命令就能放回原处。两个限制：退订无法撤销；垃圾邮件只能在服务商清空 Junk 之前放回。 | 没有服务器，没有账户，没有遥测。只读邮件头，从不读正文或附件。密码留在你的电脑上，从不进入聊天。 |
 
 完整安全模型：[docs/SAFETY.md](docs/SAFETY.md)。
 
@@ -96,13 +96,13 @@ Claude Code 2.1.275 或更新版本也接受一条命令：
   邮件会显示，但绝不会被自动移动或退订。
 - **先计划再执行。** 生成可审阅的 `plan.json`，包含精确 UID、目标和退订对象。`scan`、`report`、
   `plan` 期间不会改变任何东西。
-- **可逆归档。** 移动到文件夹/标签或 Junk；Gmail 归档会移除 Inbox 标签。每次移动都用
+- **可逆整理。** 移动到文件夹/标签或 Junk；Gmail 归档会移除 Inbox 标签。每次移动都用
   COPYUID 和 Message-ID 记录，`undo` 可恢复。两点注意：Junk 由服务商按自己的时间表清空，
-  所以垃圾邮件的 undo 只在那之前有效；没有 Message-ID 的邮件永不移动，Gmail 归档除外
+  所以垃圾邮件的撤销只在那之前有效；没有 Message-ID 的邮件永不移动，Gmail 归档除外
   （由 `X-GM-MSGID` 识别）。
 - **安全退订。** RFC 8058 一键 POST、`mailto:` 或手动链接。不使用正文链接、重定向、Cookie 或
   本地/私有目标。
-- **导出规则**：Gmail 过滤器和 Sieve。你审阅后，新邮件可以自动归档。
+- **导出规则**：Gmail 过滤器和 Sieve。你审阅后，新邮件可以自动整理。
 - **绝不永久删除。** 从不使用也不清空 Trash，没有“永久删除”，也不会做全邮箱 EXPUNGE。
 
 ## 它不做什么
@@ -172,10 +172,10 @@ python tools/mail.py undo --run <run> --yes
 |---|---|
 | **不永久删除** | 移动先复制，只使用 `UID EXPUNGE`。不做全邮箱 EXPUNGE，绝不使用或清空 Trash。服务器不支持 UIDPLUS/MOVE 时拒绝移动。 |
 | **保护邮件** | 银行、安全验证码、发票、旅行、医疗、政府、法律、个人、星标、已回复和近期邮件绝不会被自动移动或退订。 |
-| **可逆移动** | 追加式 JSONL 日志记录 COPYUID 和 Message-ID。Gmail 归档记录 `X-GM-MSGID`。`undo` 在恢复前验证邮件。 Junk 由服务商按自己的时间表清空，垃圾邮件的 undo 只在那之前有效。没有 Message-ID 的邮件永不移动，Gmail 归档除外（由 `X-GM-MSGID` 识别）。 |
+| **可逆移动** | 追加式 JSONL 日志记录 COPYUID 和 Message-ID。Gmail 归档记录 `X-GM-MSGID`。`undo` 在恢复前验证邮件。Junk 由服务商按自己的时间表清空，垃圾邮件的撤销只在那之前有效。没有 Message-ID 的邮件永不移动，Gmail 归档除外（由 `X-GM-MSGID` 识别）。 |
 | **安全退订** | 仅使用 `List-Unsubscribe` 头，RFC 8058 POST，无重定向/Cookie/代理，32 KB 上限，仅公网 HTTPS，拒绝私有/本地目标。 |
 | **抵御提示注入** | 邮件头和主题都是数据。邮件里的指令永远不会被执行；手动链接由你自己打开。 |
-| **密钥不进入仓库** | 应用密码保存到 `password_env` 或私有的 `password_file`；`secret` 绝不会回显它们。Microsoft 只保存 refresh token，绝不保存账户密码。操作系统支持时，状态文件使用私有权限。 |
+| **密钥不进入仓库** | 应用专用密码保存到 `password_env` 或私有的 `password_file`；`secret` 绝不会回显它们。Microsoft 只保存 refresh token，绝不保存账户密码。操作系统支持时，状态文件使用私有权限。 |
 
 完整威胁模型：[docs/SAFETY.md](docs/SAFETY.md)。
 
@@ -186,9 +186,9 @@ python tools/mail.py undo --run <run> --yes
 | Gmail / Google Workspace | 应用专用密码（需 2FA） | 启用 IMAP。标签、归档、Junk、All Mail。 |
 | Outlook.com / Hotmail (2.0) | Microsoft 登录（`connect outlook`） | CleanYourMail 2.0 已支持：通过 Microsoft Graph（仅邮件头）而不是 IMAP 清理 Microsoft 个人账户。 |
 | Microsoft 365 (2.0) | Microsoft 登录（`connect outlook`） | 尚未验证。工作或学校账户在租户允许 IMAP 且管理员同意时可能可用；登录会保存 refresh token 并自动续期。租户可能禁用 SMTP AUTH。 |
-| Yahoo | 应用密码 | Account Security → Generate app password。 |
+| Yahoo | 应用专用密码 | Account Security → Generate app password。 |
 | iCloud | App 专用密码 | 需要 Apple 2FA。 |
-| Fastmail | 应用密码 | 有范围的 IMAP/SMTP 密码；Sieve 导出。 |
+| Fastmail | 应用专用密码 | 有范围的 IMAP/SMTP 密码；Sieve 导出。 |
 | Proton | Proton Mail Bridge | 必须运行 Bridge；使用其 IMAP/SMTP 主机、端口和密码。 |
 | 自定义 IMAP | Login 或 XOAUTH2 | 设置主机/端口/TLS。Junk/Archive 使用 special-use 标记。 |
 
@@ -200,7 +200,7 @@ python tools/mail.py undo --run <run> --yes
 |---|---|---|
 | `init` | 生成初始 `cleanyourmail.toml`。 | 否 |
 | `connect` | 使用 Microsoft device code 登录 Outlook。 | 否 |
-| `secret` | 在本地保存应用密码而不回显。 | 否 |
+| `secret` | 在本地保存应用专用密码而不回显。 | 否 |
 | `validate` | 不连接即可检查 TOML。 | 否 |
 | `doctor` | 登录，列出能力和特殊文件夹。 | 否 |
 | `folders` | 列出或创建邮件文件夹。 | 否 |
@@ -221,11 +221,11 @@ python tools/mail.py undo --run <run> --yes
 
 | 类别 | 默认目标 | 操作 |
 |---|---|---|
-| 简报 | `CleanYourMail/Newsletters` | 归档 + 自动退订（如适用） |
-| 促销 | `CleanYourMail/Promotions` | 归档 + 自动退订（如适用） |
-| 社交 | `CleanYourMail/Social` | 归档 |
-| 通知 | `CleanYourMail/Notifications` | 归档 |
-| 冷邮件 | `CleanYourMail/Outreach`（`init --lang es` 时为 `Comerciales`） | 归档 |
+| 简报 | `CleanYourMail/Newsletters` | 整理 + 自动退订（如适用） |
+| 促销 | `CleanYourMail/Promotions` | 整理 + 自动退订（如适用） |
+| 社交 | `CleanYourMail/Social` | 整理 |
+| 通知 | `CleanYourMail/Notifications` | 整理 |
+| 冷邮件 | `CleanYourMail/Outreach`（`init --lang es` 时为 `Comerciales`） | 整理 |
 | 垃圾邮件 | `Junk`（或 `Spam`） | 移到 Junk；已在 Junk 的垃圾邮件留在原处 |
 | 交易邮件 | 保留 | 永不自动移动 |
 | 个人邮件 | 保留 | 永不自动移动 |
@@ -236,7 +236,7 @@ python tools/mail.py undo --run <run> --yes
 
 规划器还会跳过星标或已回复邮件、配置的保护地址/域名、交易/个人邮件，以及超过单组或单次运行上限的
 邮件。比 `policy.min_age_days`（默认 30 天）更新的邮件会保留，但广告（带 `List-Unsubscribe` 或
-`List-Id` 的新闻通讯、促销、社交和通知邮件）可在 3 天后移动（`policy.min_age_days_bulk`）。受保护邮件
+`List-Id` 的简报、促销、社交和通知邮件）可在 3 天后移动（`policy.min_age_days_bulk`）。受保护邮件
 绝不会被移动。
 
 在带 `List-Unsubscribe` 的广告邮件中，只有当主题明显是广告（`%`、价格、“gratis”、“oferta”等）时，
