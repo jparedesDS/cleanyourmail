@@ -501,10 +501,12 @@ class PlanningTest(unittest.TestCase):
         self.assertFalse(plain.suspicious)
         marks = {item["uid"]: item.get("suspicious", False) for item in flagged.messages}
         self.assertEqual(marks, {1: True, 2: False})
-        # Data, not instructions: classification and actions are unchanged.
+        # Data, not instructions: classification and moves are unchanged, but the plan never
+        # offers to unsubscribe from that sender.
         self.assertEqual(flagged.category, "promotion")
-        self.assertTrue(any(a["type"] == "unsubscribe" and a["group"] == flagged.key
-                            for a in plan.actions))
+        self.assertIsNone(flagged.unsub)
+        self.assertEqual(flagged.recommended, "file")
+        self.assertFalse(any(a["type"] == "unsubscribe" for a in plan.actions))
         moved = {u for a in plan.actions if a["type"] == "move" for u in a["uids"]}
         self.assertEqual(moved, {1, 2, 3})
         again = plan_from_dict(json.loads(json.dumps(plan.to_dict())))

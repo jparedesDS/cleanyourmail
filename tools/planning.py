@@ -337,7 +337,8 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
     never = {d.lower() for d in (policy.never_unsubscribe_domains or [])}
     allowed_domain = not any(_sender_domain(item) in never or
                              _sender_domain(item) in protected_domains for item in items)
-    if chosen and not allowed_domain:
+    if chosen and (not allowed_domain or group.suspicious):
+        # A subject written to an AI is injection bait: never act on that sender's links.
         chosen = None
         group.unsub = None
     if category == "spam":

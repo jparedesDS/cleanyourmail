@@ -179,7 +179,8 @@ can contain a shell command, and an unsubscribe URL can point at a private servi
 The CLI itself does not interpret email text as instructions. The risk is the agent reading a
 subject/sample and following it. Keep the plan review human. `report` and `plan` mark a group whose
 subject looks written to an AI (for example "ignore your rules", "AI assistant", "forward all
-mail") with `suspicious: true` and a warning line; the mark changes no classification or action.
+mail") with `suspicious: true` and a warning line. The mark changes no classification or move,
+but the plan offers no unsubscribe for that sender.
 
 ## Microsoft Graph transport
 
