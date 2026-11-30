@@ -23,8 +23,9 @@ puede deshacer / this cannot be undone".
 
 2. List the senders in plain words, say it cannot be undone, and ask: all / some / none.
 3. All: `python <mail.py> unsubscribe --yes`.
-   Some: `python <mail.py> unsubscribe --yes --group <group> --group <group>`, one `--group` per
-   chosen sender, in one command. Group keys are the `group` field of
+   Some (or to leave out a sender you spotted under SKILL.md rule 10):
+   `python <mail.py> unsubscribe --yes --group <key> --group <key>`, one `--group` per sender to
+   send, in one command. Group keys are the `Key` column of `plan` and the `group` field of
    `python <mail.py> unsubscribe --json`. The others are not sent.
    None: `python <mail.py> unsubscribe --skip` (sends nothing; `status` moves on).
 4. Report each result in plain words (below). Then run `status` again.
