@@ -563,6 +563,45 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual(sent, [])
         self.assertIn("sender did not send", out)
 
+    def test_unsubscribe_dry_run_shows_the_skips_of_the_real_run(self):
+        plan_file = self._plan_file()
+        self._edit_unsubscribe(plan_file, "unsub@shop.example", target="unsub@other.example")
+        code, out, err = run_cli("unsubscribe", str(plan_file), *self.extra_args)
+        self.assertEqual(code, 3, err + out)
+        self.assertIn("not in the cached List-Unsubscribe headers", out)
+        code, out, err = run_cli("unsubscribe", str(plan_file), *self.extra_args, "--json")
+        self.assertEqual(code, 3, err + out)
+        preview = {item["target"]: item for item in json.loads(out)["results"]}
+        self.assertEqual(preview["unsub@other.example"]["status"], "skipped")
+        # The dry run sends and records nothing.
+        journal = next((self.dir / "state").glob("*/journal.jsonl"), None)
+        if journal is not None:
+            self.assertNotIn('"op": "unsubscribe"', journal.read_text(encoding="utf-8"))
+        cache = next((self.dir / "state").glob("*/cache.sqlite3"))
+        connection = sqlite3.connect(str(cache))
+        try:
+            self.assertEqual(connection.execute("SELECT COUNT(*) FROM unsubs").fetchone()[0], 0)
+        finally:
+            connection.close()
+        code, out, err, sent = self._unsubscribe_offline(plan_file)
+        self.assertEqual(sent, [])
+        journal = next((self.dir / "state").glob("*/journal.jsonl"))
+        real = {entry["target"]: entry for entry in
+                (json.loads(line) for line in journal.read_text(encoding="utf-8").splitlines())
+                if entry.get("op") == "unsubscribe"}
+        self.assertEqual(real["unsub@other.example"]["status"], "skipped")
+        self.assertEqual(real["unsub@other.example"]["note"],
+                         preview["unsub@other.example"]["note"])
+
+    def test_unsubscribe_dry_run_marks_what_would_be_sent(self):
+        self._newsletter_only()
+        plan_file = self._plan_file()
+        code, out, err = run_cli("unsubscribe", str(plan_file), *self.extra_args, "--json")
+        self.assertEqual(code, 3, err + out)
+        results = json.loads(out)["results"]
+        self.assertEqual([(item["target"], item["status"]) for item in results],
+                         [("https://letters.example/u/1", "ready")])
+
     def test_scan_keeps_no_unsubscribe_source_from_spam(self):
         self.state.add_message("INBOX", raw_message(
             "winner@prize.example", "You are a winner, act now", OLD, {
