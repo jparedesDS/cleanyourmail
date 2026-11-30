@@ -327,6 +327,9 @@ class Classification:
         }
 
 
+NO_HEADERS = "no_headers"
+NO_HEADERS_TEXT = "has no headers, so CleanYourMail cannot tell what it is"
+
 PRIORITY = {
     "social": 8,
     "transactional": 7,
@@ -341,6 +344,11 @@ PRIORITY = {
 
 def classify(headers: ParsedHeaders, mailbox: str = "INBOX", policy=None) -> Classification:
     """Score the headers against known bulk-mail shapes and pick one category."""
+    if not headers.from_addr and not headers.message_id:
+        # Nothing to go on (Graph can return an item without internet headers):
+        # never guess, keep it.
+        return Classification(category="personal", confidence=0, reasons=[NO_HEADERS_TEXT],
+                              protected=True, protected_reason=NO_HEADERS, bulk=False)
     verdict = protect_verdict(
         headers,
         getattr(policy, "protect_domains", []) if policy else [],

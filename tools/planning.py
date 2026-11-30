@@ -7,7 +7,8 @@ from dataclasses import dataclass, field
 
 from mailparse import choose_unsubscribe
 from reasons import KEPT_CODES
-from safety import FREEMAIL_DOMAIN, REPLY_PREFIX, flags_protected, sender_protected
+from safety import (FREEMAIL_DOMAIN, NO_HEADERS, REPLY_PREFIX, flags_protected,
+                    sender_protected)
 from store import StoredMessage
 from util import days_between, from_iso, human_bytes, to_iso, truncate, utcnow
 
@@ -343,6 +344,9 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
     else:
         folder = config.folder_for(category)
     for item in items:
+        if item.protected and item.protected_reason == NO_HEADERS:
+            skip["no_headers"] += 1
+            continue
         if item.protected:
             mine = sender_protected(item.from_addr, policy.protect_domains,
                                     policy.protect_addresses)

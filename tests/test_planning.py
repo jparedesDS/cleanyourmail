@@ -88,6 +88,12 @@ class PlanningTest(unittest.TestCase):
         self.assertEqual(plan.stats["stays"].get("protected_sender"), 2)
         self.assertEqual(plan.stats["stays"].get("protected"), 1)
 
+    def test_header_less_mail_is_kept_with_its_own_code(self):
+        bare = message(1, "personal", from_addr="", protected=True, protected_reason="no_headers")
+        plan = build_plan([bare], config())
+        self.assertEqual(plan.stats["stays"], {"no_headers": 1})
+        self.assertEqual(plan.actions, [])
+
     def test_too_recent_bulk_still_reported(self):
         one_day = to_iso(utcnow() - dt.timedelta(days=1))
         ad = message(1, "promotion", date=one_day, list_unsub="<https://shop.example/u>")
