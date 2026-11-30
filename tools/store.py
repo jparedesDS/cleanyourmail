@@ -63,9 +63,23 @@ CREATE TABLE IF NOT EXISTS unsub_sources (
     sender TEXT,
     header TEXT,
     seen_at TEXT,
+    category TEXT,
+    protected INTEGER,
     PRIMARY KEY (sender, header)
 );
 """
+
+# Categories whose List-Unsubscribe header may vouch for a target after the mail left the cache.
+UNSUB_SOURCE_CATEGORIES = frozenset({"newsletter", "promotion", "social", "notification"})
+
+
+def _taint(category: str) -> int:
+    """How strongly a scan verdict blocks unsubscribing; the worst one seen is kept."""
+    if category == "spam":
+        return 3
+    if category in {"transactional", "personal"}:
+        return 2
+    return 0 if category in UNSUB_SOURCE_CATEGORIES else 1
 
 
 @dataclass
@@ -136,6 +150,11 @@ class Store:
         self.connection.execute("PRAGMA busy_timeout = 30000")
         self.connection.execute("PRAGMA journal_mode = WAL")
         self.connection.executescript(SCHEMA)
+        columns = {row["name"] for row in
+                   self.connection.execute("PRAGMA table_info(unsub_sources)").fetchall()}
+        for column, kind in (("category", "TEXT"), ("protected", "INTEGER")):
+            if column not in columns:  # a cache from an earlier 2.0 build
+                self.connection.execute(f"ALTER TABLE unsub_sources ADD COLUMN {column} {kind}")
         self.connection.commit()
         ensure_private_file(self.path)
 
@@ -307,28 +326,57 @@ class Store:
             "ORDER BY id DESC LIMIT 1", (domain, target)).fetchone()
         return dict(row) if row else None
 
-    def remember_unsubscribe_source(self, sender: str, header: str) -> None:
-        """Keep a List-Unsubscribe header a scan saw, after its message leaves the cache.
+    def remember_unsubscribe_source(self, sender: str, header: str, category: str,
+                                    protected: bool) -> None:
+        """Keep what a scan saw of a sender, after its message leaves the cache.
 
-        Never pruned: the guided flow moves the mail first, scans again, then unsubscribes.
-        The caller commits.
+        A row holds a List-Unsubscribe header (or "" for a message without one) and the worst
+        scan verdict seen for it: spam, protected, transactional or personal mail taints the row
+        and the taint never clears. Rows are never pruned: the guided flow moves the mail first,
+        scans again, then unsubscribes. A clean message without a header is not kept. The caller
+        commits.
         """
         sender = (sender or "").strip().lower()
-        if not sender or not header:
+        header = header or ""
+        category = category or "personal"
+        if not sender or (not header and not protected and not _taint(category)):
             return
+        row = self.connection.execute(
+            "SELECT category, protected FROM unsub_sources WHERE sender = ? AND header = ?",
+            (sender, header)).fetchone()
+        if row is not None:
+            old_category = row["category"] or "personal"  # unknown verdict: assume the worst
+            if _taint(old_category) >= _taint(category):
+                category = old_category
+            protected = bool(protected) or bool(row["protected"]) or row["category"] is None
         self.connection.execute(
-            "INSERT INTO unsub_sources(sender, header, seen_at) VALUES(?, ?, ?) "
-            "ON CONFLICT(sender, header) DO UPDATE SET seen_at = excluded.seen_at",
-            (sender, header, to_iso(utcnow())))
+            "INSERT INTO unsub_sources(sender, header, seen_at, category, protected) "
+            "VALUES(?, ?, ?, ?, ?) ON CONFLICT(sender, header) DO UPDATE SET "
+            "seen_at = excluded.seen_at, category = excluded.category, "
+            "protected = excluded.protected",
+            (sender, header, to_iso(utcnow()), category, int(bool(protected))))
 
     def unsubscribe_headers(self) -> list[tuple[str, str]]:
-        """(sender, List-Unsubscribe) of every cached message, and every scanned header kept."""
+        """(sender, List-Unsubscribe) of every cached message, and of every kept scan row
+        whose verdict is clean advertising (never spam, protected or kept mail)."""
+        allowed = sorted(UNSUB_SOURCE_CATEGORIES)
+        marks = ", ".join("?" for _ in allowed)
         rows = self.connection.execute(
             "SELECT from_addr AS sender, list_unsub AS header FROM messages "
             "WHERE list_unsub IS NOT NULL AND list_unsub != '' "
             "UNION SELECT sender, header FROM unsub_sources "
-            "WHERE header IS NOT NULL AND header != ''").fetchall()
+            "WHERE header IS NOT NULL AND header != '' AND protected = 0 "
+            f"AND category IN ({marks})", allowed).fetchall()
         return [(row["sender"] or "", row["header"]) for row in rows]
+
+    def kept_verdicts(self, domain: str) -> tuple[set[str], bool]:
+        """Categories and protection the scans kept for the senders of a domain."""
+        rows = self.connection.execute(
+            "SELECT DISTINCT category, protected FROM unsub_sources WHERE sender LIKE ?",
+            (f"%@{domain.lower()}",)).fetchall()
+        categories = {row["category"] or "personal" for row in rows}
+        protected = any(bool(row["protected"]) or row["category"] is None for row in rows)
+        return categories, protected
 
     def messages_after(self, domain: str, timestamp: str) -> int:
         row = self.connection.execute(

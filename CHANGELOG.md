@@ -75,9 +75,10 @@ All notable changes to CleanYourMail are documented here. The format is based on
   folder names use the server's delimiter, and terminal control characters in subjects and senders no
   longer reach the screen.
 - `unsubscribe` works after the guided move, scan, unsubscribe order: scans keep each
-  `List-Unsubscribe` header they read (never from spam) in a new `unsub_sources` table of the
-  cache, so a sender whose mail was all moved can still be unsubscribed. The target and sender must
-  still come from a header a scan read.
+  `List-Unsubscribe` header they read, with the worst verdict seen for it, in a new
+  `unsub_sources` table of the cache, so a sender whose advertising was all moved can still be
+  unsubscribed. The target and sender must still come from a header a scan read, and spam or
+  protected mail of that domain still blocks the request.
 - The `unsubscribe` dry run runs the same checks as `--yes` and shows each skip with its reason; its
   JSON gains `results`.
 - A plan no longer offers to unsubscribe from a sender whose domain also sends protected mail (the

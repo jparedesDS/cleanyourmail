@@ -602,7 +602,7 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual([(item["target"], item["status"]) for item in results],
                          [("https://letters.example/u/1", "ready")])
 
-    def test_scan_keeps_no_unsubscribe_source_from_spam(self):
+    def test_scan_keeps_spam_headers_only_as_a_taint(self):
         self.state.add_message("INBOX", raw_message(
             "winner@prize.example", "You are a winner, act now", OLD, {
                 "Authentication-Results": "mx.test; dmarc=fail",
@@ -612,15 +612,116 @@ class IntegrationTest(unittest.TestCase):
         cache = next((self.dir / "state").glob("*/cache.sqlite3"))
         connection = sqlite3.connect(str(cache))
         try:
-            category = connection.execute(
-                "SELECT category FROM messages WHERE from_addr = 'winner@prize.example'"
-            ).fetchone()[0]
-            senders = {row[0] for row in connection.execute("SELECT sender FROM unsub_sources")}
+            row = connection.execute(
+                "SELECT category FROM unsub_sources WHERE sender = 'winner@prize.example'"
+            ).fetchone()
         finally:
             connection.close()
-        self.assertEqual(category, "spam")
+        self.assertEqual(row[0], "spam")
+        from store import Store
+
+        store = Store(cache)
+        try:
+            store.prune_mailbox("INBOX", [])
+            senders = {sender for sender, _header in store.unsubscribe_headers()}
+        finally:
+            store.close()
         self.assertNotIn("winner@prize.example", senders)
         self.assertIn("news@example.com", senders)
+
+    def _leave_the_cache(self, *, keep=()):
+        """The person archives the mail elsewhere; the next scan no longer sees it."""
+        box = self.state.box("INBOX")
+        for uid in [uid for uid, item in box.messages.items()
+                    if not any(word.encode() in item.headers for word in keep)]:
+            box.messages.pop(uid)
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+
+    def _add_unsubscribe(self, plan_file, **action):
+        plan = json.loads(plan_file.read_text(encoding="utf-8"))
+        plan["actions"].append({"id": "u99", "type": "unsubscribe", "group": "edited",
+                                "mode": "one-click", **action})
+        plan_file.write_text(json.dumps(plan), encoding="utf-8")
+
+    def test_unsubscribe_after_moves_still_sees_spam_of_the_domain(self):
+        # Review 9a (a): the domain's spam went to Junk in the same run; no cached row is left.
+        self._newsletter_only()
+        self.state.add_message("INBOX", raw_message(
+            "promo@letters.example", "You are a winner, act now", OLD, {
+                "Authentication-Results": "mx.test; dmarc=fail",
+            }, message_id="letter-spam"), imap_date(OLD))
+        plan_file = self._plan_file()
+        plan = json.loads(plan_file.read_text(encoding="utf-8"))
+        self.assertTrue(any(a["type"] == "move" and a["dest"] == "__junk__"
+                            for a in plan["actions"]))
+        code, out, err = run_cli("apply", str(plan_file), *self.extra_args,
+                                 "--yes", "--action", "move")
+        self.assertEqual(code, 0, err + out)
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        code, out, err, sent = self._unsubscribe_offline(plan_file)
+        self.assertEqual(sent, [])
+        self.assertIn("classified as spam", out)
+
+    def test_unsubscribe_refuses_a_protected_header_after_the_mail_left(self):
+        # Review 9a (b): a protected notice carried List-Unsubscribe, then left the inbox.
+        for box in self.state.boxes.values():
+            box.messages.clear()
+        self.state.add_message("INBOX", raw_message(
+            "billing@store.example", "Your invoice is ready", OLD, {
+                "List-Unsubscribe": "<https://store.example/u>",
+                "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+            }, message_id="invoice-1"), imap_date(OLD))
+        plan_file = self._plan_file()
+        self._leave_the_cache()
+        self._add_unsubscribe(plan_file, category="newsletter", domain="store.example",
+                              sender="billing@store.example",
+                              target="https://store.example/u")
+        code, out, err, sent = self._unsubscribe_offline(plan_file)
+        self.assertEqual(sent, [])
+        self.assertIn("not in the cached List-Unsubscribe headers", out)
+
+    def test_unsubscribe_refuses_a_spam_plan_relabelled_after_the_rows_left(self):
+        # Review 9a (c): the same sender and header were seen as advertising and as spam.
+        for box in self.state.boxes.values():
+            box.messages.clear()
+        headers = {"List-Unsubscribe": "<https://mixed.example/u>",
+                   "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
+        self.state.add_message("INBOX", raw_message(
+            "deals@mixed.example", "Big summer sale", OLD, headers,
+            message_id="mixed-1"), imap_date(OLD))
+        self.state.add_message("INBOX", raw_message(
+            "deals@mixed.example", "You are a winner, act now", OLD, {
+                **headers, "Authentication-Results": "mx.test; dmarc=fail"},
+            message_id="mixed-2"), imap_date(OLD))
+        plan_file = self._plan_file()
+        self._leave_the_cache()
+        self._add_unsubscribe(plan_file, category="newsletter", domain="mixed.example",
+                              sender="deals@mixed.example",
+                              target="https://mixed.example/u")
+        code, out, err, sent = self._unsubscribe_offline(plan_file)
+        self.assertEqual(sent, [])
+        self.assertIn("not in the cached List-Unsubscribe headers", out)
+
+    def test_unsubscribe_after_moves_ignores_the_plan_category(self):
+        # A cold sender's header is never a kept source, whatever the plan says.
+        for box in self.state.boxes.values():
+            box.messages.clear()
+        self.state.add_message("INBOX", raw_message(
+            "news@kept.example", "Weekly letter", OLD, {
+                "List-Unsubscribe": "<https://kept.example/u>",
+                "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+                "List-Id": "<weekly.kept.example>",
+            }, message_id="kept-1"), imap_date(OLD))
+        self.state.add_message("INBOX", raw_message(
+            "owner@kept.example", "Re: lunch tomorrow", OLD,
+            message_id="kept-2"), imap_date(OLD))
+        plan_file = self._plan_file()
+        self._leave_the_cache()
+        self._add_unsubscribe(plan_file, category="newsletter", domain="kept.example",
+                              sender="news@kept.example", target="https://kept.example/u")
+        code, out, err, sent = self._unsubscribe_offline(plan_file)
+        self.assertEqual(sent, [])
+        self.assertIn("now classified as personal", out)
 
     def test_apply_says_why_unsubscribes_did_not_run(self):
         # A1-08: a skipped move stops the unsubscribes; the output must say so.

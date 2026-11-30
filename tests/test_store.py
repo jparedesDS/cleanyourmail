@@ -100,13 +100,36 @@ class StoreTest(unittest.TestCase):
     def test_unsubscribe_sources_outlive_the_cached_rows(self):
         self.store.begin_mailbox("INBOX", 1)
         self.store.upsert(message(1))
-        self.store.remember_unsubscribe_source("User1@Example.com", "<https://example.com/u>")
-        self.store.remember_unsubscribe_source("user1@example.com", "<https://example.com/u>")
+        self.store.remember_unsubscribe_source("User1@Example.com", "<https://example.com/u>",
+                                               "newsletter", False)
+        self.store.remember_unsubscribe_source("user1@example.com", "<https://example.com/u>",
+                                               "newsletter", False)
         self.store.connection.commit()
         self.store.prune_mailbox("INBOX", [])
         self.assertEqual(self.store.messages(), [])
         self.assertEqual(self.store.unsubscribe_headers(),
                          [("user1@example.com", "<https://example.com/u>")])
+        self.assertEqual(self.store.kept_verdicts("example.com"), ({"newsletter"}, False))
+
+    def test_unsubscribe_source_taints_never_clear(self):
+        header = "<https://example.com/u>"
+        for category, protected in (("newsletter", False), ("spam", False),
+                                    ("newsletter", False)):
+            self.store.remember_unsubscribe_source("a@example.com", header, category, protected)
+        for category, protected in (("promotion", True), ("promotion", False)):
+            self.store.remember_unsubscribe_source("b@example.com", header, category, protected)
+        for category in ("newsletter", "personal", "newsletter"):
+            self.store.remember_unsubscribe_source("c@example.com", header, category, False)
+        # A protected or kept message without a header still taints its sender; a clean one
+        # without a header is not kept.
+        self.store.remember_unsubscribe_source("d@other.example", "", "transactional", True)
+        self.store.remember_unsubscribe_source("e@clean.example", "", "newsletter", False)
+        self.store.connection.commit()
+        self.assertEqual(self.store.unsubscribe_headers(), [])
+        self.assertEqual(self.store.kept_verdicts("example.com"),
+                         ({"spam", "promotion", "personal"}, True))
+        self.assertEqual(self.store.kept_verdicts("other.example"), ({"transactional"}, True))
+        self.assertEqual(self.store.kept_verdicts("clean.example"), (set(), False))
 
     def test_meta(self):
         self.assertIsNone(self.store.get_meta("x"))

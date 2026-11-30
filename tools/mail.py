@@ -37,7 +37,7 @@ from rules import (filter_candidates, gmail_filters, journal_gmail_filters, jour
                    journal_sieve, sieve)
 from reasons import READ_STATE_LINE, stay_lines
 from safety import classify, flags_protected, sender_protected
-from store import Store, StoredMessage
+from store import UNSUB_SOURCE_CATEGORIES, Store, StoredMessage
 from unsub import UnsubResult, perform, polite_delay
 from util import (FileLock, LockedError, atomic_write_json, atomic_write_private,
                    atomic_write_text, days_between, domain_of, ensure_private_file,
@@ -788,9 +788,9 @@ def cmd_scan(args) -> int:
                         list_unsub_post=parsed.list_unsub_post,
                         list_id=parsed.list_id, auth_results=parsed.auth_results)
                     store.upsert(message)
-                    if parsed.list_unsub and verdict.category != "spam":
-                        # A spam header is untrusted; it never vouches for a target.
-                        store.remember_unsubscribe_source(parsed.from_addr, parsed.list_unsub)
+                    # Kept with its verdict: spam and protected mail taint the sender for good.
+                    store.remember_unsubscribe_source(parsed.from_addr, parsed.list_unsub,
+                                                      verdict.category, verdict.protected)
                     processed += 1
                     if processed % 200 == 0:
                         store.connection.commit()
@@ -1247,18 +1247,26 @@ def _unsub_skip_reason(config: Config, store: Store, sources: dict[str, set[str]
     if reason:
         return reason
     target_domain = _unsub_domain(target)
-    if _domain_blocked(domain, config.policy.never_unsubscribe_domains) or             _domain_blocked(target_domain, config.policy.never_unsubscribe_domains):
+    if _domain_blocked(domain, config.policy.never_unsubscribe_domains) or \
+            _domain_blocked(target_domain, config.policy.never_unsubscribe_domains):
         return "domain is on never_unsubscribe_domains"
     categories, cached_protected = store.sender_state(domain, sender)
-    for other in sorted({address.rsplit("@", 1)[-1] for address in senders
-                         if "@" in address} - {domain.lower()}):
+    domains = {address.rsplit("@", 1)[-1] for address in [sender.strip().lower(), *senders]
+               if "@" in address}
+    for other in sorted(domains - {domain.lower()}):
         more, protected = store.sender_state(other)
         categories |= more
         cached_protected = cached_protected or protected
     if not categories:
-        # Every message of this sender left the cache (moved by an earlier run);
-        # its header was seen by a scan, so judge by the planned category.
-        categories = {action.get("category") or ""} - {""}
+        # Every message of these domains left the cache (moved by an earlier run). Judge only
+        # by the verdicts the scans kept for them, never by the plan's category.
+        for other in sorted(domains):
+            more, protected = store.kept_verdicts(other)
+            categories |= more
+            cached_protected = cached_protected or protected
+        unusual = categories - UNSUB_SOURCE_CATEGORIES - {"transactional", "personal", "spam"}
+        if unusual:
+            return "a scan classified this sender as " + ", ".join(sorted(unusual))
     if not categories:
         return "no cached metadata for this sender; re-scan"
     if cached_protected:
