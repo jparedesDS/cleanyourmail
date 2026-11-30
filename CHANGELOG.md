@@ -31,7 +31,8 @@ All notable changes to CleanYourMail are documented here. The format is based on
   appointments, results, tickets, tax, security notices and replies stay protected.
 - CleanYourMail never uses the Trash. Spam you are unsure about is kept where it is; clear spam goes
   to Junk. Plans made with 1.3.0 that move mail to the Trash must be re-planned.
-- `apply --limit 0` (and `undo --limit 0`) and `scan --days -N` are now refused with exit code 2 instead of being accepted.
+- `--limit 0` (on `apply` and `undo`) and `scan --days -N` are now refused with exit code 2
+  instead of being accepted.
 - `secret` keeps spaces inside a non-Gmail password (Gmail app passwords still lose the spaces
   Google adds for readability).
 - Cached message dates are stored in UTC; older rows are converted on the next scan.
