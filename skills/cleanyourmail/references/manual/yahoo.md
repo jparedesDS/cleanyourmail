@@ -17,7 +17,7 @@ they see.
    - What this does: asks that sender to stop mailing you.
    - How to undo it: unsubscribing cannot be undone from Yahoo. If you change your mind, subscribe
      again on the sender's website.
-2. Tick a message that is clearly spam (not a newsletter you signed up for) and click "Spam" in the
+2. Tick a message that is clearly spam (not a newsletter you signed up for) and click "Spam" (or "Mark as spam") in the
    toolbar.
    - What this does: moves it to the Spam folder and teaches Yahoo to catch similar mail.
    - How to undo it: open the "Spam" folder, tick the message, click "Not spam". This works only
@@ -37,13 +37,12 @@ they see.
    `CleanYourMail`.
    - What this does: moves the messages that match the search into the folder.
    - How to undo it: open `CleanYourMail`, tick those messages, click "Move" and choose "Inbox".
-6. Make a filter for new mail: click the gear (Settings), "More Settings", "Filters", "Add new
-   filters". Name it after the sender. In "Sender" type the address. Under "Choose folder" pick
+6. Make a filter for new mail: open Settings ("More" below your folders, then "Settings"; on the older
+   Yahoo Mail it is the gear, then "More Settings"), click "Filters", then "Add new filters". Name it after the sender. In "Sender" type the address. Under "Choose folder" pick
    `CleanYourMail`. Click "Save".
    - What this does: new mail from that sender goes to the folder. It does not move mail already
      in the inbox; use step 5 for that.
-   - How to undo it: open the same "Filters" page and use the icon next to that filter that removes
-     it. That removes only the filter; mail already in the folder stays (move it back as in step 5).
+   - How to undo it: open the same "Filters" page and select that filter and click the remove icon (a bin; it removes the filter, not any message). That removes only the filter; mail already in the folder stays (move it back as in step 5).
 
 ## Advanced
 
@@ -55,3 +54,10 @@ they see.
    click "Not spam".
    - What this does: brings wrongly caught mail back to the inbox and teaches Yahoo.
    - How to undo it: tick the message again and click "Spam".
+
+References: Checked against official help pages on 2026-11-30:
+https://help.yahoo.com/kb/SLN36699.html (New Yahoo Mail: Settings, Filters, Add new filters, Save, remove icon),
+https://help.yahoo.com/kb/SLN28071.html (older Yahoo Mail: gear, More Settings, Filters),
+https://help.yahoo.com/kb/SLN36724.html (spam, Not spam, Unsubscribe).
+Not found: the "Archive" and "Move" toolbar buttons, "New folder" (plus sign), and the "Sender" and "contains" options
+(Yahoo's pages say only "set the rules").

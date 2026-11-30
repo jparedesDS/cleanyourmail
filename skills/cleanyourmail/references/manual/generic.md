@@ -54,3 +54,7 @@ it; skip that step. Wait for the person to say "done" before the next step.
    add the bank's or doctor's address. If your mail has none, add them to your contacts.
    - What this does: mail from that address is less likely to be treated as spam.
    - How to undo it: remove the address from the same list.
+
+References: Checked against official help pages on 2026-11-30: none apply. This guide covers many providers, so its
+menu names ("Report spam", "Junk", "Archive", "Filters", "Rules", "Safe senders") are generic and are matched to what the
+person sees. See the other guides' References for named providers.
