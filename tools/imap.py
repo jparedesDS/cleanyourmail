@@ -50,6 +50,8 @@ class Fetched:
 
 
 class MailClient:
+    transport = "imap"
+
     def __init__(self, account: Account, secret: str, verbose: bool = False):
         self.account = account
         self.secret = secret

@@ -1,0 +1,410 @@
+from __future__ import annotations
+
+import datetime as dt
+import unittest
+from unittest import mock
+from urllib.parse import parse_qsl, urlsplit
+
+from helpers import TempDir
+
+from fakegraph import FakeGraphServer, FakeGraphState
+
+import graph
+from config import Account
+from graph import HEADER_SELECT, GraphClient, ThrottledError, header_block
+from graph_ids import IdMap
+from imap import Fetched, Folder, MailClient, MailError, SafetyError
+from mailparse import parse_headers
+from util import parse_imap_date
+
+FORBIDDEN = ("body", "bodypreview", "uniquebody", "attachments", "$value", "/mime")
+SELECT_FIELDS = set(HEADER_SELECT.split(","))
+
+
+def newsletter(n: int) -> list[tuple[str, str]]:
+    return [("From", f"Shop {n} <shop{n}@example.com>"), ("To", "tester@outlook.com"),
+            ("Subject", f"Offer {n}"), ("Message-ID", f"<m{n}@example.com>"),
+            ("List-Unsubscribe", f"<https://example.com/u/{n}>")]
+
+
+class GraphTestCase(unittest.TestCase):
+    def setUp(self):
+        self._temp = TempDir()
+        self.temp = self._temp.__enter__()
+        self.addCleanup(self._temp.__exit__, None, None, None)
+        self.state = FakeGraphState()
+        self.server = FakeGraphServer(self.state)
+        self.server.__enter__()
+        self.addCleanup(self.server.__exit__, None, None, None)
+        self.sleeps: list[float] = []
+        self.ids = IdMap(self.temp / "graph-ids.sqlite3")
+        self.addCleanup(self.ids.close)
+        self.client = self.make_client()
+
+    def make_client(self, connect: bool = True) -> GraphClient:
+        account = Account(email="tester@outlook.com", transport="graph", oauth="microsoft",
+                          auth="xoauth2")
+        client = GraphClient(account, "secret-token", self.ids, base=self.server.base,
+                             sleep=self.sleeps.append)
+        if connect:
+            client.connect()
+        return client
+
+    def message_requests(self) -> list[tuple[str, str]]:
+        return [(m, p) for m, p in self.state.requests if "/messages" in p]
+
+
+class HeaderBlockTest(unittest.TestCase):
+    def test_header_block_round_trips_through_parse_headers(self):
+        item = {"internetMessageHeaders": [
+            {"name": "From", "value": "Shop <shop@example.com>"},
+            {"name": "Subject", "value": "=?utf-8?B?w5FhbmR1?="},
+            {"name": "Message-ID", "value": "<abc@example.com>"},
+            {"name": "List-Id", "value": "Deals <deals.example.com>"},
+            {"name": "List-Unsubscribe", "value": "<https://example.com/u>"},
+        ]}
+        block = header_block(item)
+        self.assertIsInstance(block, bytes)
+        self.assertTrue(block.endswith(b"\r\n"))
+        parsed = parse_headers(block)
+        self.assertEqual(parsed.message_id, "abc@example.com")
+        self.assertEqual(parsed.subject, "Ñandu")
+        self.assertEqual(parsed.from_addr, "shop@example.com")
+        self.assertIn("deals.example.com", parsed.list_id)
+        self.assertIn("https://example.com/u", parsed.list_unsub)
+
+    def test_header_less_item_yields_empty_headers(self):
+        self.assertEqual(header_block({}), b"")
+        self.assertEqual(header_block({"internetMessageHeaders": []}), b"")
+        self.assertEqual(header_block({"internetMessageHeaders": None}), b"")
+
+
+class GraphClientTest(GraphTestCase):
+    def test_transport_attributes(self):
+        self.assertEqual(GraphClient.transport, "graph")
+        self.assertEqual(MailClient.transport, "imap")
+        self.assertEqual(self.client.capabilities, {"GRAPH", "MOVE"})
+        self.assertEqual(self.client.timeout, 30)
+
+    def test_every_request_prefers_immutable_ids(self):
+        seen = []
+        original = graph.urllib.request.OpenerDirector.open
+
+        def spy(opener, request, *args, **kwargs):
+            seen.append(dict(request.header_items()))
+            return original(opener, request, *args, **kwargs)
+
+        self.state.add_message(headers=newsletter(1))
+        with mock.patch.object(graph.urllib.request.OpenerDirector, "open", spy):
+            self.client.select("INBOX")
+            list(self.client.iter_fetch_headers(self.client.uids()))
+        self.assertTrue(seen)
+        for headers in seen:
+            self.assertEqual(headers.get("Prefer"), 'IdType="ImmutableId"')
+            self.assertEqual(headers.get("Authorization"), "Bearer secret-token")
+
+    def test_headers_only_select(self):
+        for n in range(1, 26):
+            self.state.add_message(headers=newsletter(n), is_read=n % 2 == 0)
+        self.client.folders()
+        self.client.select("INBOX", readonly=True)
+        self.client.uidvalidity()
+        uids = self.client.uids(since=dt.datetime(2025, 1, 1, tzinfo=dt.timezone.utc))
+        fetched = list(self.client.iter_fetch_headers(uids, batch_size=200))
+        self.assertEqual(len(fetched), 25)
+        self.client.fetch_flags(uids)
+        self.client.message_ids(uids)
+        self.client.find_by_message_id("INBOX", "m3@example.com")
+        gets = [p for m, p in self.message_requests() if m == "GET"]
+        self.assertTrue(gets)
+        for path in gets:
+            query = dict(parse_qsl(urlsplit(path).query))
+            self.assertIn("$select", query, path)
+            self.assertLessEqual(set(query["$select"].split(",")), SELECT_FIELDS, path)
+        for _method, path in self.state.requests:
+            for word in FORBIDDEN:
+                self.assertNotIn(word, path.lower(), path)
+        self.assertTrue(any(m == "POST" and p == "/$batch" for m, p in self.state.requests))
+        self.assertEqual({m for m, _ in self.state.requests}, {"GET", "POST"})
+
+    def test_fetched_shape_and_internaldate(self):
+        self.state.add_message(headers=newsletter(1), received="2026-03-04T05:06:07Z")
+        self.client.select("INBOX")
+        [uid] = self.client.uids()
+        [item] = self.client.fetch_headers([uid])
+        self.assertIsInstance(item, Fetched)
+        self.assertEqual(item.uid, uid)
+        self.assertEqual(item.size, 0)
+        self.assertEqual(item.internaldate, "04-Mar-2026 05:06:07 +0000")
+        self.assertEqual(parse_imap_date(item.internaldate),
+                         dt.datetime(2026, 3, 4, 5, 6, 7, tzinfo=dt.timezone.utc))
+        self.assertEqual(parse_headers(item.headers).message_id, "m1@example.com")
+
+    def test_header_less_message_fetches_empty_headers(self):
+        self.state.add_message(headers=[])
+        self.client.select("INBOX")
+        [item] = self.client.fetch_headers(self.client.uids())
+        self.assertEqual(item.headers, b"")
+
+    def test_inbox_named_INBOX_and_localized_specials(self):
+        self.state.add_folder("Junk Email")
+        parent = self.state.add_folder("Proyectos")
+        self.state.add_folder("2026", parent)
+        folders = self.client.folders()
+        self.assertIn(Folder("INBOX", ["\\Inbox"], "/"), folders)
+        names = self.client.folder_names()
+        self.assertEqual(names["inbox"], "INBOX")
+        self.assertEqual(names["proyectos/2026"], "Proyectos/2026")
+        junk = self.client.special("\\Junk")
+        self.assertEqual(junk.name, "Correo no deseado")
+        self.assertEqual(junk.special, "\\Junk")
+        self.assertEqual(self.client.special("\\Trash").name, "Elementos eliminados")
+        self.assertEqual(self.client.special("\\Sent").name, "Elementos enviados")
+        self.assertEqual(self.client.special("\\Archive").name, "Archivo")
+        self.assertEqual(self.client.resolve_special("\\Junk", ("Junk Email", "Junk")).name,
+                         "Correo no deseado")
+        self.assertEqual(self.client.server_name("Proyectos/2026"), "Proyectos/2026")
+        self.assertEqual(self.client.select("INBOX"), 0)
+        self.assertEqual(self.client.select("inbox"), 0)
+        inbox_gets = [p for m, p in self.state.requests if p == "/me/mailFolders/inbox"]
+        self.assertGreaterEqual(len(inbox_gets), 2)
+
+    def test_user_folder_named_junk_is_not_junk(self):
+        del self.state.folders["folder-junkemail"]
+        self.state.add_folder("Junk Email")
+        self.assertIsNone(self.client.special("\\Junk"))
+        self.assertIsNone(self.client.resolve_special("\\Junk", ("Junk Email", "Junk")))
+        self.assertIn("junk email", self.client.folder_names())
+
+    def test_missing_archive_is_none(self):
+        del self.state.folders["folder-archive"]
+        self.state.add_folder("Archive")
+        self.assertIsNone(self.client.special("\\Archive"))
+        self.assertIsNone(self.client.resolve_special("\\Archive", ("Archive", "Archives")))
+
+    def test_child_folders_listed_only_where_present_and_depth_limited(self):
+        parent = self.state.add_folder("A")
+        for name in ("B", "C", "D", "E"):
+            parent = self.state.add_folder(name, parent)
+        names = self.client.folder_names()
+        self.assertIn("a/b/c/d", names)
+        self.assertNotIn("a/b/c/d/e", names)
+        child_gets = [p for m, p in self.state.requests if "/childFolders" in p]
+        # Only A, A/B and A/B/C are expanded; the default folders have no children.
+        self.assertEqual(len(child_gets), 3)
+
+    def test_select_and_status(self):
+        self.state.add_message(headers=newsletter(1), is_read=True)
+        self.state.add_message(headers=newsletter(2))
+        self.assertEqual(self.client.select("INBOX"), 2)
+        validity = self.client.uidvalidity()
+        self.assertGreater(validity, 0)
+        self.assertEqual(self.client.status("INBOX"), {"messages": 2, "unseen": 1})
+        self.client.select("Correo no deseado")
+        self.assertNotEqual(self.client.uidvalidity(), validity)
+        with self.assertRaises(MailError):
+            self.client.select("No such folder")
+
+    def test_uids_since_filters_and_pages(self):
+        start = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
+        for n in range(250):
+            when = (start + dt.timedelta(hours=n)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            self.state.add_message(headers=newsletter(n), received=when)
+        self.client.select("INBOX")
+        uids = self.client.uids(since=start + dt.timedelta(hours=50))
+        self.assertEqual(len(uids), 200)
+        self.assertEqual(len(set(uids)), 200)
+        self.assertEqual(uids, sorted(uids))
+        lists = [p for m, p in self.state.requests if p.startswith("/me/mailFolders/")
+                 and "/messages" in p]
+        self.assertEqual(len(lists), 2)
+        query = dict(parse_qsl(urlsplit(lists[0]).query))
+        self.assertEqual(query["$top"], "100")
+        self.assertEqual(query["$select"], "id,parentFolderId,receivedDateTime")
+        self.assertEqual(query["$filter"], "receivedDateTime ge 2026-01-03T02:00:00Z")
+        self.assertEqual(len(self.client.uids()), 250)
+
+    def test_fetch_batches_of_20(self):
+        for n in range(45):
+            self.state.add_message(headers=newsletter(n))
+        self.client.select("INBOX")
+        uids = self.client.uids()
+        fetched = list(self.client.iter_fetch_headers(uids, batch_size=200))
+        self.assertEqual([f.uid for f in fetched], uids)
+        batches = [p for m, p in self.state.requests if m == "POST" and p == "/$batch"]
+        self.assertEqual(len(batches), 3)
+
+    def test_flags_seen_flagged_answered(self):
+        read = self.state.add_message(headers=newsletter(1), is_read=True)
+        starred = self.state.add_message(headers=newsletter(2), flagged=True)
+        replied = self.state.add_message(headers=newsletter(3), last_verb=102)
+        forwarded = self.state.add_message(headers=newsletter(4), last_verb=104)
+        other = self.state.add_message(headers=newsletter(5), last_verb=1)
+        self.client.select("INBOX")
+        self.client.uids()
+        uid = {key: self.ids.uid(key) for key in (read, starred, replied, forwarded, other)}
+        flags = self.client.fetch_flags(list(uid.values()))
+        self.assertEqual(flags[uid[read]], ["\\Seen"])
+        self.assertEqual(flags[uid[starred]], ["\\Flagged"])
+        self.assertEqual(flags[uid[replied]], ["\\Answered"])
+        self.assertEqual(flags[uid[forwarded]], ["\\Answered"])
+        self.assertEqual(flags[uid[other]], [])
+        fetched = {f.uid: f.flags for f in self.client.fetch_headers(list(uid.values()))}
+        self.assertEqual(fetched, flags)
+        self.assertFalse(any("sentitems/messages" in p for _, p in self.state.requests))
+
+    def test_answered_fallback_via_sent_items(self):
+        self.state.reject_extended_props = True
+        replied = self.state.add_message(headers=newsletter(1), conversation_id="conv-a")
+        plain = self.state.add_message(headers=newsletter(2), conversation_id="conv-b")
+        self.state.add_message(folder="sentitems", headers=newsletter(3),
+                               conversation_id="conv-a")
+        self.client.select("INBOX")
+        self.client.uids()
+        uids = [self.ids.uid(replied), self.ids.uid(plain)]
+        flags = self.client.fetch_flags(uids)
+        self.assertEqual(flags, {uids[0]: ["\\Answered"], uids[1]: []})
+        fetched = {f.uid: f.flags for f in self.client.fetch_headers(uids)}
+        self.assertEqual(fetched, flags)
+        sent_lists = [p for _, p in self.state.requests if "sentitems/messages" in p]
+        self.assertEqual(len(sent_lists), 1)
+        self.assertIn("conversationId", sent_lists[0])
+
+    def test_message_moved_elsewhere_is_not_in_selected_folder(self):
+        stays = self.state.add_message(headers=newsletter(1))
+        moved = self.state.add_message(headers=newsletter(2))
+        self.client.select("INBOX")
+        uids = self.client.uids()
+        self.assertEqual(len(uids), 2)
+        # Moved in Outlook's own UI between scan and apply.
+        self.state.messages[moved]["parentFolderId"] = "folder-archive"
+        self.client.select("INBOX")
+        flags = self.client.fetch_flags(uids)
+        self.assertEqual(list(flags), [self.ids.uid(stays)])
+        self.assertEqual(list(self.client.message_ids(uids)), [self.ids.uid(stays)])
+        self.assertEqual([f.uid for f in self.client.fetch_headers(uids)], [self.ids.uid(stays)])
+        # A UID that IdMap never assigned, and a message that is gone, are both absent.
+        del self.state.messages[stays]
+        self.assertEqual(self.client.fetch_flags(uids + [9999]), {})
+
+    def test_message_ids_strip_brackets(self):
+        message = self.state.add_message(headers=newsletter(7))
+        self.client.select("INBOX")
+        self.client.uids()
+        uid = self.ids.uid(message)
+        self.assertEqual(self.client.message_ids([uid]), {uid: "m7@example.com"})
+        self.assertEqual(self.client.message_ids([]), {})
+
+    def test_find_by_message_id_uses_filter(self):
+        headers = newsletter(1)
+        headers[3] = ("Message-ID", "<o'neil@example.com>")
+        wanted = self.state.add_message(headers=headers)
+        self.state.add_message(headers=newsletter(2))
+        found = self.client.find_by_message_id("INBOX", "o'neil@example.com")
+        self.assertEqual(found, [self.ids.uid(wanted)])
+        filters = [dict(parse_qsl(urlsplit(p).query)).get("$filter")
+                   for _, p in self.state.requests if "/messages" in p]
+        self.assertIn("internetMessageId eq '<o''neil@example.com>'", filters)
+        self.assertEqual(self.client.find_by_message_id("INBOX", ""), [])
+        with self.assertRaises(MailError):
+            self.client.find_by_message_id("INBOX", "a\r\nb@example.com")
+
+    def test_throttle_retries_then_succeeds(self):
+        self.state.throttle_next(2, 429, retry_after=7)
+        self.assertEqual(self.client.status("INBOX")["messages"], 0)
+        self.assertEqual(self.sleeps, [7, 7])
+
+    def test_throttle_wait_is_capped(self):
+        self.state.throttle_next(1, 503, retry_after=600)
+        self.client.status("INBOX")
+        self.assertEqual(self.sleeps, [60])
+
+    def test_throttled_batch_retries_only_throttled_subrequests(self):
+        for n in range(3):
+            self.state.add_message(headers=newsletter(n))
+        self.client.select("INBOX")
+        uids = self.client.uids()
+        self.state.throttle_next(2, 429, retry_after=3)
+        fetched = self.client.fetch_headers(uids)
+        self.assertEqual([f.uid for f in fetched], uids)
+        self.assertEqual(self.sleeps, [3])
+        batches = [p for m, p in self.state.requests if p == "/$batch"]
+        self.assertEqual(len(batches), 2)
+
+    def test_throttle_gives_up_with_plain_message(self):
+        self.state.throttle_next(10, 429, retry_after=1)
+        with self.assertRaises(ThrottledError) as caught:
+            self.client.status("INBOX")
+        self.assertIsInstance(caught.exception, MailError)
+        self.assertEqual(str(caught.exception),
+                         "Microsoft is limiting requests right now. Wait a few minutes and "
+                         "run the same command again.")
+        self.assertEqual(self.sleeps, [1, 1, 1])
+
+    def test_throttled_batch_gives_up(self):
+        self.state.add_message(headers=newsletter(1))
+        self.client.select("INBOX")
+        uids = self.client.uids()
+        self.state.throttle_next(10, 429, retry_after=1)
+        with self.assertRaises(ThrottledError):
+            self.client.fetch_headers(uids)
+        self.assertEqual(self.sleeps, [1, 1, 1])
+
+    def test_connect_401_says_sign_in_again(self):
+        self.state.deny_all_status = 401
+        client = self.make_client(connect=False)
+        with self.assertRaises(MailError) as caught:
+            client.connect()
+        self.assertIn("python tools/mail.py connect outlook", str(caught.exception))
+        self.assertNotIn("secret-token", str(caught.exception))
+
+    def test_errors_carry_graph_code_without_token(self):
+        self.state.deny_all_status = 403
+        with self.assertRaises(MailError) as caught:
+            self.client.status("INBOX")
+        self.assertIn("ErrorAccessDenied", str(caught.exception))
+        self.assertNotIn("secret-token", str(caught.exception))
+        self.assertNotIn("Bearer", str(caught.exception))
+
+    def test_requests_require_connect(self):
+        client = self.make_client(connect=False)
+        with self.assertRaises(MailError):
+            client.folders()
+
+    def test_refuses_plain_http_base_off_localhost(self):
+        account = Account(email="tester@outlook.com", transport="graph", oauth="microsoft")
+        for base in ("http://graph.microsoft.com/v1.0", "http://localhost:8080/v1.0",
+                     "ftp://127.0.0.1/v1.0", "http://127.0.0.2/v1.0"):
+            with self.assertRaises(SafetyError, msg=base):
+                GraphClient(account, "t", self.ids, base=base)
+        GraphClient(account, "t", self.ids)  # the default https base is accepted
+        self.assertEqual(graph.GRAPH_BASE, "https://graph.microsoft.com/v1.0")
+
+    def test_allowlist_refuses_other_methods_and_paths(self):
+        for method, path in (("DELETE", "/me/messages/x"), ("PATCH", "/me/messages/x"),
+                             ("POST", "/me/messages/x/permanentDelete"),
+                             ("POST", "/me/messages/x/unsubscribe"),
+                             ("POST", "/me/messages/x/copy"),
+                             ("GET", "/me/messages/x/$value"),
+                             ("GET", "/me/messages/x?$select=id,body"),
+                             ("GET", "/me/messages/x/attachments")):
+            with self.assertRaises(SafetyError, msg=f"{method} {path}"):
+                self.client._request(method, path)
+        with self.assertRaises(SafetyError):
+            self.client._batch([("DELETE", "/me/messages/x", None)])
+        with self.assertRaises(SafetyError):
+            self.client._batch([("GET", "/me/messages/x?$select=uniqueBody", None)])
+        with self.assertRaises(SafetyError):
+            self.client._batch([("POST", "/$batch", {"requests": []})])
+        with self.assertRaises(SafetyError):
+            self.client._batch([("GET", "/me/messages/x?$expand=attachments", None)])
+        self.assertFalse(any(m not in {"GET", "POST"} for m, _ in self.state.requests))
+        self.assertFalse(any("x" in p.split("/") for _, p in self.state.requests))
+
+    def test_next_link_must_stay_on_base(self):
+        with self.assertRaises(SafetyError):
+            self.client._request("GET", "https://evil.example/v1.0/me/messages")
+
+
+if __name__ == "__main__":
+    unittest.main()
