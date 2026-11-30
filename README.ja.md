@@ -71,7 +71,7 @@ Claude Code 2.1.275 以降では 1 つのコマンドでも構いません：
 
 **3. デスクトップアプリ。** チャットよりボタンがいいなら
 [CleanYourMail アプリをダウンロード](https://github.com/jparedesDS/cleanyourmail-app)してください。
-アプリは別に更新されるため、CleanYourMail 2.0 の機能がまだすべて入っていない場合があります。
+アプリには Outlook のサインインを含む CleanYourMail 2.0 が入っていて、更新があるとお知らせします。
 
 ## 安全ですか？
 

@@ -71,8 +71,8 @@ controllare e solo dopo invia le disiscrizioni. Conserva il comando di annullame
 girare sul tuo computer, non in una chat web né nell’app del telefono.
 
 **3. L’app desktop.** Preferisci i pulsanti alla chat?
-[Scarica l’app CleanYourMail](https://github.com/jparedesDS/cleanyourmail-app). L’app viene aggiornata
-separatamente, quindi potrebbe non avere ancora tutte le novità di CleanYourMail 2.0.
+[Scarica l’app CleanYourMail](https://github.com/jparedesDS/cleanyourmail-app).
+L’app include CleanYourMail 2.0, anche l’accesso a Outlook, e ti avvisa quando c’è un aggiornamento.
 
 ## È sicuro?
 

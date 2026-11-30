@@ -67,8 +67,8 @@ Claude Code 2.1.275 或更新版本也接受一条命令：
 网页聊天或手机应用里运行。
 
 **3. 桌面应用。** 更喜欢按钮而不是聊天？
-[下载 CleanYourMail 应用](https://github.com/jparedesDS/cleanyourmail-app)。应用单独更新，所以可能还
-没有 CleanYourMail 2.0 的全部功能。
+[下载 CleanYourMail 应用](https://github.com/jparedesDS/cleanyourmail-app)。
+应用已包含 CleanYourMail 2.0（包括 Outlook 登录），有更新时会提醒你。
 
 ## 安全吗？
 

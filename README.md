@@ -70,8 +70,8 @@ unsubscribes. Keep the undo command it gives you. It must run on your computer, 
 the phone app.
 
 **3. The desktop app.** Prefer buttons to chat?
-[Download the CleanYourMail app](https://github.com/jparedesDS/cleanyourmail-app). The app is updated
-separately, so it may not have every CleanYourMail 2.0 feature yet.
+[Download the CleanYourMail app](https://github.com/jparedesDS/cleanyourmail-app).
+The app includes CleanYourMail 2.0, Outlook sign-in too, and tells you when an update is ready.
 
 ## Is it safe?
 

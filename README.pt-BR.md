@@ -71,8 +71,8 @@ e só depois faz o descadastro. Guarde o comando para desfazer que ele der. Ele 
 computador, não em um chat na web nem no app do celular.
 
 **3. O app de desktop.** Prefere botões a chat?
-[Baixe o app CleanYourMail](https://github.com/jparedesDS/cleanyourmail-app). O app é atualizado
-separadamente, então pode ainda não ter todos os recursos do CleanYourMail 2.0.
+[Baixe o app CleanYourMail](https://github.com/jparedesDS/cleanyourmail-app).
+O app inclui o CleanYourMail 2.0, inclusive o login do Outlook, e avisa quando há uma atualização.
 
 ## É seguro?
 

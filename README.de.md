@@ -71,8 +71,8 @@ dich prüfen und meldet erst danach ab. Bewahre den Befehl zum Rückgängigmache
 Er muss auf deinem Computer laufen, nicht in einem Web-Chat oder in der Handy-App.
 
 **3. Die Desktop-App.** Lieber Buttons als Chat?
-[Lade die CleanYourMail-App herunter](https://github.com/jparedesDS/cleanyourmail-app). Die App wird
-separat aktualisiert und hat daher eventuell noch nicht alle Funktionen von CleanYourMail 2.0.
+[Lade die CleanYourMail-App herunter](https://github.com/jparedesDS/cleanyourmail-app).
+Die App enthält CleanYourMail 2.0, auch die Outlook-Anmeldung, und sagt dir Bescheid, wenn ein Update bereitsteht.
 
 ## Ist es sicher?
 

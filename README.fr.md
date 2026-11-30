@@ -71,8 +71,8 @@ vérifier, et seulement ensuite envoie les désabonnements. Gardez la commande d
 donne. Il doit tourner sur votre ordinateur, pas dans un chat web ni dans l’app mobile.
 
 **3. L’application de bureau.** Vous préférez des boutons à un chat ?
-[Téléchargez l’app CleanYourMail](https://github.com/jparedesDS/cleanyourmail-app). L’app est mise à
-jour séparément, elle n’a donc peut-être pas encore toutes les nouveautés de CleanYourMail 2.0.
+[Téléchargez l’app CleanYourMail](https://github.com/jparedesDS/cleanyourmail-app).
+L’app inclut CleanYourMail 2.0, y compris la connexion Outlook, et vous prévient quand une mise à jour est prête.
 
 ## Est-ce sûr ?
 

@@ -71,8 +71,8 @@ te da de baja de las listas. Guarda el comando para deshacer que te dé. Tiene q
 ordenador, no en un chat web ni en la app del móvil.
 
 **3. La app de escritorio.** ¿Prefieres botones a un chat?
-[Descarga la app CleanYourMail](https://github.com/jparedesDS/cleanyourmail-app). La app se actualiza
-por separado, así que puede que aún no tenga todas las novedades de CleanYourMail 2.0.
+[Descarga la app CleanYourMail](https://github.com/jparedesDS/cleanyourmail-app).
+La app incluye CleanYourMail 2.0, también el inicio de sesión de Outlook, y te avisa cuando hay una actualización.
 
 ## ¿Es seguro?
 

@@ -68,8 +68,8 @@ Claude Code 2.1.275 이상에서는 명령 하나로도 설치할 수 있습니�
 명령은 보관하세요. 웹 채팅이나 휴대폰 앱이 아니라 내 컴퓨터에서 실행해야 합니다.
 
 **3. 데스크톱 앱.** 채팅보다 버튼이 좋다면
-[CleanYourMail 앱을 내려받으세요](https://github.com/jparedesDS/cleanyourmail-app). 앱은 따로 업데이트되므로
-CleanYourMail 2.0의 모든 기능이 아직 없을 수 있습니다.
+[CleanYourMail 앱을 내려받으세요](https://github.com/jparedesDS/cleanyourmail-app).
+앱에는 Outlook 로그인을 포함한 CleanYourMail 2.0이 들어 있으며, 업데이트가 있으면 알려 줍니다.
 
 ## 안전한가요?
 
