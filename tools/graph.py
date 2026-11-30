@@ -7,6 +7,8 @@ immutable IDs are mapped to stable local integer UIDs by IdMap.
 from __future__ import annotations
 
 import datetime as dt
+import email.header
+import email.utils
 import http.client
 import json
 import math
@@ -92,8 +94,69 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def _clean(value) -> str:
+    """One line of text: a line break could forge another header."""
+    return re.sub(r"[\r\n]+[ \t]*", " ", str(value or "")).strip()
+
+
+def _encoded(value: str) -> str:
+    """RFC 2047 for non-ASCII text, on a single line."""
+    if value.isascii():
+        return value
+    return re.sub(r"\s*[\r\n]+\s*", " ", email.header.Header(value, "utf-8").encode())
+
+
+def _sender_text(item: dict) -> str:
+    for key in ("from", "sender"):
+        box = item.get(key)
+        address = box.get("emailAddress") if isinstance(box, dict) else None
+        if not isinstance(address, dict):
+            continue
+        addr = _clean(address.get("address"))
+        if not addr or any(ch in addr for ch in " <>\"(),;"):
+            continue
+        name = _clean(address.get("name"))
+        if not name:
+            return addr
+        if name.isascii():
+            quoted = name.replace("\\", "\\\\").replace('"', '\\"')
+            return f'"{quoted}" <{addr}>'
+        return f"{_encoded(name)} <{addr}>"
+    return ""
+
+
+def _properties_block(item: dict) -> bytes:
+    """Minimal headers from Graph properties, for items whose internetMessageHeaders is empty."""
+    sender = _sender_text(item)
+    message_id = _clean(item.get("internetMessageId"))
+    if not sender and not message_id:
+        return b""
+    lines = []
+    if sender:
+        lines.append(f"From: {sender}\r\n")
+    subject = _clean(item.get("subject"))
+    if subject:
+        lines.append(f"Subject: {_encoded(subject)}\r\n")
+    received = _clean(item.get("receivedDateTime"))
+    if received:
+        try:
+            parsed = dt.datetime.fromisoformat(received.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=dt.timezone.utc)
+            lines.append(f"Date: {email.utils.format_datetime(parsed)}\r\n")
+        except ValueError:
+            pass
+    if message_id:
+        lines.append(f"Message-ID: {message_id}\r\n")
+    return "".join(lines).encode("utf-8")
+
+
 def header_block(item: dict) -> bytes:
-    """internetMessageHeaders as a raw `Name: value` header block, or b"" when there are none."""
+    """internetMessageHeaders as a raw `Name: value` header block.
+
+    When Graph omits them (seen on old mail), a minimal block is built from the from, subject,
+    receivedDateTime and internetMessageId properties; b"" when there is neither sender nor id.
+    """
     lines = []
     for header in item.get("internetMessageHeaders") or []:
         if not isinstance(header, dict):
@@ -105,6 +168,8 @@ def header_block(item: dict) -> bytes:
         # A line break in a value would let it forge another header line.
         value = re.sub(r"[\r\n]+[ \t]*", " ", value)
         lines.append(f"{name}: {value}\r\n")
+    if not lines:
+        return _properties_block(item)
     return "".join(lines).encode("utf-8")
 
 

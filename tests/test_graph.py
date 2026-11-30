@@ -78,6 +78,55 @@ class HeaderBlockTest(unittest.TestCase):
         self.assertEqual(header_block({"internetMessageHeaders": []}), b"")
         self.assertEqual(header_block({"internetMessageHeaders": None}), b"")
 
+    def hidden(self, **extra):
+        item = {"internetMessageHeaders": [],
+                "from": {"emailAddress": {"name": "Shop", "address": "shop@example.com"}},
+                "subject": "Hello", "receivedDateTime": "2018-05-04T10:20:30Z",
+                "internetMessageId": "<abc@example.com>"}
+        item.update(extra)
+        return item
+
+    def test_properties_build_a_block_when_headers_are_empty(self):
+        parsed = parse_headers(header_block(self.hidden()))
+        self.assertEqual(parsed.from_addr, "shop@example.com")
+        self.assertEqual(parsed.subject, "Hello")
+        self.assertEqual(parsed.message_id, "abc@example.com")
+        self.assertIn("2018", parsed.date)
+        self.assertFalse(parsed.list_unsub)
+
+    def test_properties_fall_back_to_sender(self):
+        item = self.hidden()
+        item["sender"] = item.pop("from")
+        self.assertEqual(parse_headers(header_block(item)).from_addr, "shop@example.com")
+
+    def test_properties_round_trip_non_ascii(self):
+        item = self.hidden(subject="Oferta única, Ñandú")
+        item["from"]["emailAddress"]["name"] = "Tienda Ñandú"
+        parsed = parse_headers(header_block(item))
+        self.assertEqual(parsed.subject, "Oferta única, Ñandú")
+        self.assertEqual(parsed.from_addr, "shop@example.com")
+
+    def test_properties_cannot_inject_headers(self):
+        item = self.hidden(subject="Hi\r\nList-Unsubscribe: <https://evil.example/u>")
+        item["from"]["emailAddress"]["name"] = "A\r\nBcc: x@example.com"
+        block = header_block(item)
+        self.assertEqual(block.count(b"\r\n"), 4)
+        parsed = parse_headers(block)
+        self.assertFalse(parsed.list_unsub)
+        self.assertEqual(parsed.from_addr, "shop@example.com")
+
+    def test_only_message_id_gives_message_id_only(self):
+        block = header_block({"internetMessageHeaders": [],
+                              "internetMessageId": "<only@example.com>"})
+        self.assertEqual(block, b"Message-ID: <only@example.com>\r\n")
+        parsed = parse_headers(block)
+        self.assertEqual(parsed.message_id, "only@example.com")
+        self.assertFalse(parsed.from_addr)
+
+    def test_nothing_present_gives_nothing(self):
+        self.assertEqual(header_block({"internetMessageHeaders": [],
+                                       "receivedDateTime": "2018-05-04T10:20:30Z"}), b"")
+
 
 class GraphMoveTest(GraphTestCase):
     def folder_id(self, path: str) -> str:

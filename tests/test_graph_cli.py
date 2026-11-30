@@ -200,6 +200,29 @@ class GraphCliTest(unittest.TestCase):
             self.assertEqual(self.where(message_id), "folder-inbox")
         self.assertEqual(len(self.fake.messages), 9)
 
+    def test_hidden_headers_are_built_from_properties(self):
+        news = self.seed()
+        hidden = [self.fake.add_message(headers=[
+            ("From", "Letters <news@letters.example>"), ("To", "tester@outlook.com"),
+            ("Subject", f"Old digest {i}"), ("Message-ID", f"<old-{i}@letters.example>"),
+        ], received=iso(100 + i), headers_hidden=True) for i in range(2)]
+        self.assertEqual(self.fake.messages[hidden[0]]["internetMessageHeaders"], [])
+        plan = self.scan_and_plan()
+        self.assertEqual(plan["stats"]["stays"].get("no_headers"), 1)  # only the bare item
+        group = next(g for g in plan["groups"] if g["category"] == "newsletter")
+        self.assertEqual(group["count"], 8)
+        code, out, err = self.apply("--limit", "10")
+        self.assertEqual(code, 0, err)
+        result = json.loads(out)
+        folder = self.folder_id("Newsletters")
+        for message_id in hidden:
+            self.assertEqual(self.where(message_id), folder)
+        self.assertEqual(self.where(self.bare), "folder-inbox")
+        code, out, err = self.cli("undo", "--run", result["run"], "--yes")
+        self.assertEqual(code, 0, out + err)
+        for message_id in hidden + news:
+            self.assertEqual(self.where(message_id), "folder-inbox")
+
     def test_unsubscribe_after_moves_on_graph(self):
         self.config.write_text(config_text(str(self.state_dir)).replace(
             "mailto = false", "mailto = true"), encoding="utf-8")

@@ -217,6 +217,10 @@ rules apply, enforced by the Graph client itself:
   `sentitems`). A missing one means refuse; a display name is never guessed.
 - **No sender, no move.** A message with no From address is kept as personal (`no_headers`),
   whatever else it has (Message-ID, List-Id). This applies to IMAP too.
+- **Headers Graph omits.** Some old messages come back with an empty `internetMessageHeaders`. The
+  header block is then built from the `from`, `subject`, `receivedDateTime` and `internetMessageId`
+  properties already selected (no new field, no `List-*` header invented). With neither sender nor
+  Message-ID the message stays `no_headers`.
 - **Answered.** Replied or forwarded mail is detected through the `0x1081` extended property. If
   that is unavailable, the fallback is a conversation present in Sent Items.
 - **Unsubscribe.** A `mailto:` request goes through Graph `sendMail`, only with `Mail.Send`; never SMTP.

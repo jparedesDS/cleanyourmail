@@ -106,7 +106,7 @@ class FakeGraphState:
     def add_message(self, folder: str = "inbox", headers: list[tuple[str, str]] | None = None,
                     received: str = "2026-01-01T00:00:00Z", is_read: bool = False,
                     flagged: bool = False, conversation_id: str | None = None,
-                    last_verb: int | None = None) -> str:
+                    last_verb: int | None = None, headers_hidden: bool = False) -> str:
         with self.lock:
             folder_id = self.resolve_folder(folder)
             if folder_id is None:
@@ -125,7 +125,8 @@ class FakeGraphState:
                 "toRecipients": [_address(part) for part in first["to"].split(",")]
                 if "to" in first else [],
                 "subject": first.get("subject", ""),
-                "internetMessageHeaders": [{"name": n, "value": v} for n, v in headers],
+                "internetMessageHeaders": [] if headers_hidden
+                else [{"name": n, "value": v} for n, v in headers],
                 "lastVerb": last_verb,
             }
             if "from" in first:

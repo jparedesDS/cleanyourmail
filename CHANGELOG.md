@@ -113,6 +113,9 @@ inbox, and a safety audit of the whole pipeline. The release date is set when th
 
 ### Fixed
 
+- Graph: when Microsoft omits `internetMessageHeaders` (old mail), a minimal header block is built
+  from the from, subject, date and Message-ID properties, so those messages are classified instead
+  of kept as `no_headers`.
 - Undo reads the new UID from the tagged `COPY` response (`COPYUID`), so it finds the moved copy on
   servers that send it there.
 - Undo handles non-ASCII Message-IDs, restores one copy per recorded message and falls back to the
