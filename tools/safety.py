@@ -62,7 +62,8 @@ BULK_SAFE_SUBJECT = re.compile(
     r"shipped|delivered)|your\s+\S+\s+order|"
     r"(?:has|have|had|been|was|were) (?:shipped|delivered)|(?:shipped|delivered)(?=\s*:)|"
     r"(?:booking|reservation) (?:is )?(?:confirmed|confirmation)|"
-    r"your (?:booking|reservation)|appointment (?:confirmed|confirmation|reminder)|"
+    r"your (?:booking|reservation)|your\s+(?:\S+\s+){0,2}booking|"
+    r"appointment (?:confirmed|confirmation|reminder)|"
     r"card\s+(?:\w+\s+){0,3}(?:blocked|declined|suspended)|"
     r"payment (?:\w+\s+){0,2}(?:received|confirmation|failed|declined|pending)|"
     r"boarding pass|security alert|security code|"
@@ -136,18 +137,19 @@ SECURITY_PROMO = re.compile(
 # Advertising cues. In List-Unsubscribe mail, single commerce and generic words (order, envío,
 # tarjeta, cuenta...) stop protecting only when the subject also carries one of these.
 # Without a cue, List-Unsubscribe mail keeps the direct-mail rules (audit A3-01).
-_AMOUNT = r"(?:[€$£]\s?\d|\d(?:[.,]\d+)?\s?(?:[€$£]|eur\b|usd\b|euros?\b)|\b(?:eur|usd)\s?\d)"
+_AMOUNT = r"(?:[€$£]\s?\d|\d+(?:[.,]\d+)?\s?(?:[€$£]|eur\b|usd\b|euros?\b)|\b(?:eur|usd)\s?\d)"
 MARKETING_CUE = re.compile(
-    r"\d+\s?%|" + _AMOUNT + r"|"
+    r"\d+\s?%|"
     r"\b(?:gratis|free|descuentos?|discounts?|ofertas?|offers?|deals?|ahorra|ahorro|save|"
-    r"savings|rebajas|sales?|gana|win|regalos?|gifts?|cup[oó]n(?:es)?|coupons?|promo\w*|"
+    r"savings|rebajas|sales?|gana|ll[eé]vate|win|regalos?|gifts?|cup[oó]n(?:es)?|coupons?|promo\w*|"
     r"black friday|cyber monday|novedades|new arrivals|new collection|nueva colecci[oó]n|"
     r"solo hoy|today only|[uú]ltimos d[ií]as|[uú]ltimo d[ií]a|last chance|last day)\b|"
     r"\d\s?(?:%\s?)?off\b|"
     # "hasta 50", "up to 3 offers"; not "up to 3 days" (a delivery window, not a price).
     r"\b(?:hasta|up to)\s+(?:un\s+|el\s+|a\s+)?-?\d+(?![\d.,]*\s*(?:d[ií]as?|days?|horas?|"
     r"hours?|h\b|semanas?|weeks?|minutos?|minutes?|min\b|business days|laborables))|"
-    r"\b(?:desde|from)\s+" + _AMOUNT + r"|"
+    # A bare price is not a cue: bills, payments and bookings quote amounts too.
+    r"\b(?:desde|from|only|just|solo|s[oó]lo)\s+" + _AMOUNT + r"|"
     r"\bexclusiv[eoa]s?\s+(?:\w+\s+){0,2}(?:offers?|ofertas?)\b",
     re.IGNORECASE,
 )

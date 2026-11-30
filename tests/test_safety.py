@@ -297,6 +297,39 @@ class SafetyTest(unittest.TestCase):
                 self.assertTrue(classify(headers("noreply@svc.example", subject,
                                                  list_unsub="<https://svc.example/u>")).protected)
 
+    # Final review: a bare amount is not an advertising cue. Listed bills, payments and bookings
+    # that quote a price keep protection; prices after desde/from/only/just/solo still advertise.
+    LISTED_AMOUNT_TABLE = (
+        ("We couldn't process your payment of $9.99", True),
+        ("Your Ryanair booking: FR1234 from 19€", True),
+        ("Pedido recibido: gracias por tu compra de 59 €", True),
+        ("Booking for 2 nights: 180 €", True),
+        ("Your Vodafone bill: 35,20 €", True),
+        ("Your PayPal receipt for €12.99", True),
+        ("Your account statement: balance 1.250,00 €", True),
+        ("Tu factura de 45 € ya está disponible", True),
+        ("Your flight to Rome: 2 bags, €30 paid", True),
+        ("Tu tarjeta: cargo de 12 € en Amazon", True),
+        ("Pago de 120 € realizado", True),
+        ("Your insurance policy renews at 299 €", True),
+        ("Verify your email to get 10% off", False),
+        ("Flights from 19€", False), ("Only 9,99 € this weekend", False),
+        ("Just $5: new arrivals", False), ("Desde 15 € al mes", False),
+        ("Sólo 20 € hoy", False), ("Solo 20 € hoy: zapatillas", False),
+        ("Accede a tu cuenta y llévate 5€", False),
+    )
+
+    def test_listed_amounts_protect_bills_and_only_price_cues_advertise(self):
+        for subject, protected in self.LISTED_AMOUNT_TABLE:
+            with self.subTest(subject=subject):
+                result = classify(headers("info@brand.example", subject,
+                                          list_unsub="<https://brand.example/u>"))
+                self.assertEqual(result.protected, protected)
+                if protected:
+                    self.assertNotIn(result.category, {"newsletter", "promotion"})
+                else:
+                    self.assertNotEqual(result.category, "transactional")
+
     def test_appointment_ticket_and_results_ads_are_not_protected(self):
         for subject in ("Book your appointment at our salon: 20% off",
                         "Reserva tu cita de belleza: 30% dto",
