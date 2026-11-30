@@ -10,7 +10,7 @@ All notable changes to CleanYourMail are documented here. The format is based on
 
 CleanYourMail 2.0 adds Outlook.com/Hotmail through Microsoft Graph with the project's Microsoft sign-in, a
 guided skill you can install as a Claude Code plugin, advertising that actually moves out of the
-inbox, and a safety audit of the whole pipeline. The release date is set when the tag is made.
+inbox, and a safety audit of the whole pipeline.
 
 ### Breaking changes
 
