@@ -97,6 +97,17 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(self.store.last_message_for("example.com"),
                          "2025-06-01T00:00:00+00:00")
 
+    def test_unsubscribe_sources_outlive_the_cached_rows(self):
+        self.store.begin_mailbox("INBOX", 1)
+        self.store.upsert(message(1))
+        self.store.remember_unsubscribe_source("User1@Example.com", "<https://example.com/u>")
+        self.store.remember_unsubscribe_source("user1@example.com", "<https://example.com/u>")
+        self.store.connection.commit()
+        self.store.prune_mailbox("INBOX", [])
+        self.assertEqual(self.store.messages(), [])
+        self.assertEqual(self.store.unsubscribe_headers(),
+                         [("user1@example.com", "<https://example.com/u>")])
+
     def test_meta(self):
         self.assertIsNone(self.store.get_meta("x"))
         self.store.set_meta("x", "1")

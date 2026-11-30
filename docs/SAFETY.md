@@ -152,8 +152,11 @@ records them for audit only.
   private/link-local addresses, no non-standard ports (443, or 80 when HTTP is allowed).
 - No redirects, no cookies, no proxies, 32 KB response cap, explicit timeout.
 - Spam is excluded from unsubscribe actions.
-- At send time the plan's target and sender must match a cached `List-Unsubscribe` header, and
-  every sender of that header is checked against the protected senders and domains again.
+- At send time the plan's target and sender must match a `List-Unsubscribe` header that a scan
+  read from that sender, and every sender of that header is checked against the protected senders
+  and domains again. Scans keep these headers (never from spam) in the `unsub_sources` table of
+  the cache, so moving the mail before unsubscribing does not lose them. When no message of the
+  sender's domain is left in the cache, the planned category is checked instead.
 - Requests are capped by `unsubscribe.max_requests` and spaced by `unsubscribe.delay_seconds`.
 
 See [UNSUBSCRIBE.md](UNSUBSCRIBE.md) for the details and limitations.

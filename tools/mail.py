@@ -746,6 +746,9 @@ def cmd_scan(args) -> int:
                         list_unsub_post=parsed.list_unsub_post,
                         list_id=parsed.list_id, auth_results=parsed.auth_results)
                     store.upsert(message)
+                    if parsed.list_unsub and verdict.category != "spam":
+                        # A spam header is untrusted; it never vouches for a target.
+                        store.remember_unsubscribe_source(parsed.from_addr, parsed.list_unsub)
                     processed += 1
                     if processed % 200 == 0:
                         store.connection.commit()
@@ -1223,6 +1226,10 @@ def _execute_unsubs(config: Config, store: Store, journal: Journal, run: str,
                 more, protected = store.sender_state(other)
                 categories |= more
                 cached_protected = cached_protected or protected
+            if not categories:
+                # Every message of this sender left the cache (moved by an earlier run);
+                # its header was seen by a scan, so judge by the planned category.
+                categories = {action.get("category") or ""} - {""}
             if not categories:
                 skip(action, "no cached metadata for this sender; re-scan")
                 continue

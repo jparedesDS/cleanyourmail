@@ -452,7 +452,7 @@ class IntegrationTest(unittest.TestCase):
         import mail
         from unsub import UnsubResult
 
-        def fake(account, secret, chosen, options, dry_run=False):
+        def fake(account, secret, chosen, options, dry_run=False, graph=None):
             return UnsubResult("sent", chosen["mode"], chosen.get("url") or chosen["address"])
 
         with mock.patch.object(mail, "perform", side_effect=fake) as perform:
@@ -521,6 +521,67 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual(code, 0, err + out)
         self.assertEqual(sent, [])
         self.assertIn("already requested", out)
+
+    def _newsletter_only(self):
+        for box in self.state.boxes.values():
+            box.messages.clear()
+        self.state.add_message("INBOX", raw_message(
+            "news@letters.example", "Weekly letter", OLD, {
+                "List-Unsubscribe": "<https://letters.example/u/1>",
+                "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+                "List-Id": "<weekly.letters.example>",
+            }, message_id="letter-1"), imap_date(OLD))
+
+    def test_unsubscribe_after_moving_and_rescanning_sends(self):
+        # Guided flow: scan, plan, apply, scan again, unsubscribe. The moved mail has left
+        # the inbox cache; the header seen at scan time still vouches for the target.
+        self._newsletter_only()
+        plan_file = self._plan_file()
+        code, out, err = run_cli("apply", str(plan_file), *self.extra_args,
+                                 "--yes", "--action", "move")
+        self.assertEqual(code, 0, err + out)
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        code, out, err, sent = self._unsubscribe_offline(plan_file)
+        self.assertEqual(code, 0, err + out)
+        self.assertEqual(sent, ["https://letters.example/u/1"])
+
+    def test_unsubscribe_after_moving_still_refuses_targets_not_from_a_header(self):
+        self._newsletter_only()
+        plan_file = self._plan_file()
+        self.assertEqual(run_cli("apply", str(plan_file), *self.extra_args,
+                                 "--yes", "--action", "move")[0], 0)
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        self._edit_unsubscribe(plan_file, "https://letters.example/u/1",
+                               target="https://letters.example/u/2")
+        code, out, err, sent = self._unsubscribe_offline(plan_file)
+        self.assertEqual(sent, [])
+        self.assertIn("not in the cached List-Unsubscribe headers", out)
+        self._edit_unsubscribe(plan_file, "https://letters.example/u/2",
+                               target="https://letters.example/u/1",
+                               sender="x@unrelated.example")
+        code, out, err, sent = self._unsubscribe_offline(plan_file)
+        self.assertEqual(sent, [])
+        self.assertIn("sender did not send", out)
+
+    def test_scan_keeps_no_unsubscribe_source_from_spam(self):
+        self.state.add_message("INBOX", raw_message(
+            "winner@prize.example", "You are a winner, act now", OLD, {
+                "Authentication-Results": "mx.test; dmarc=fail",
+                "List-Unsubscribe": "<https://prize.example/u>",
+            }, message_id="spam-2"), imap_date(OLD))
+        self.assertEqual(run_cli("scan", *self.extra_args)[0], 0)
+        cache = next((self.dir / "state").glob("*/cache.sqlite3"))
+        connection = sqlite3.connect(str(cache))
+        try:
+            category = connection.execute(
+                "SELECT category FROM messages WHERE from_addr = 'winner@prize.example'"
+            ).fetchone()[0]
+            senders = {row[0] for row in connection.execute("SELECT sender FROM unsub_sources")}
+        finally:
+            connection.close()
+        self.assertEqual(category, "spam")
+        self.assertNotIn("winner@prize.example", senders)
+        self.assertIn("news@example.com", senders)
 
     def test_apply_says_why_unsubscribes_did_not_run(self):
         # A1-08: a skipped move stops the unsubscribes; the output must say so.

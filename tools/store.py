@@ -59,6 +59,12 @@ CREATE TABLE IF NOT EXISTS unsubs (
     note TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_unsubs_domain ON unsubs(domain);
+CREATE TABLE IF NOT EXISTS unsub_sources (
+    sender TEXT,
+    header TEXT,
+    seen_at TEXT,
+    PRIMARY KEY (sender, header)
+);
 """
 
 
@@ -301,12 +307,28 @@ class Store:
             "ORDER BY id DESC LIMIT 1", (domain, target)).fetchone()
         return dict(row) if row else None
 
+    def remember_unsubscribe_source(self, sender: str, header: str) -> None:
+        """Keep a List-Unsubscribe header a scan saw, after its message leaves the cache.
+
+        Never pruned: the guided flow moves the mail first, scans again, then unsubscribes.
+        The caller commits.
+        """
+        sender = (sender or "").strip().lower()
+        if not sender or not header:
+            return
+        self.connection.execute(
+            "INSERT INTO unsub_sources(sender, header, seen_at) VALUES(?, ?, ?) "
+            "ON CONFLICT(sender, header) DO UPDATE SET seen_at = excluded.seen_at",
+            (sender, header, to_iso(utcnow())))
+
     def unsubscribe_headers(self) -> list[tuple[str, str]]:
-        """(from_addr, List-Unsubscribe) of every cached message that has one."""
+        """(sender, List-Unsubscribe) of every cached message, and every scanned header kept."""
         rows = self.connection.execute(
-            "SELECT from_addr, list_unsub FROM messages "
-            "WHERE list_unsub IS NOT NULL AND list_unsub != ''").fetchall()
-        return [(row["from_addr"] or "", row["list_unsub"]) for row in rows]
+            "SELECT from_addr AS sender, list_unsub AS header FROM messages "
+            "WHERE list_unsub IS NOT NULL AND list_unsub != '' "
+            "UNION SELECT sender, header FROM unsub_sources "
+            "WHERE header IS NOT NULL AND header != ''").fetchall()
+        return [(row["sender"] or "", row["header"]) for row in rows]
 
     def messages_after(self, domain: str, timestamp: str) -> int:
         row = self.connection.execute(
