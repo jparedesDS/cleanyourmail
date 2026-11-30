@@ -309,6 +309,11 @@ class SkillTest(unittest.TestCase):
                                else "hasta que el proveedor vacíe"):
                     self.assertIn(phrase, start)
                 self.assertIn("skills/cleanyourmail/references/manual/", start)
+                # Microsoft sign-in needs the project's app ID: Outlook and Microsoft 365
+                # are marked 2.0 everywhere until it ships.
+                for line in text.splitlines():
+                    if line.startswith(("| Outlook", "| Microsoft 365")):
+                        self.assertIn("2.0", line)
                 lowered = text.lower()
                 for stale in ("do not work today", "does not work today", "no funcionan hoy",
                               "everything can be undone", "todo se puede deshacer"):
