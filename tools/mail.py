@@ -474,12 +474,14 @@ def cmd_validate(args) -> int:
     config = load_config(args.config)
     summary = config.safe_summary()
     if args.json:
-        emit_json({"ok": True, **summary})
+        emit_json({"ok": True, "transport": config.account.transport, **summary})
         return EXIT_OK
     say(f"Config ...... {config.path}")
     say(f"Account ..... {config.account.email}")
-    say(f"IMAP ........ {config.account.imap_host}:{config.account.imap_port}"
-        f" ({'TLS' if config.account.imap_ssl else ('STARTTLS' if config.account.imap_starttls else 'no TLS')})")
+    say(f"Transport ... {config.account.transport}")
+    if config.account.transport != "graph":
+        say(f"IMAP ........ {config.account.imap_host}:{config.account.imap_port}"
+            f" ({'TLS' if config.account.imap_ssl else ('STARTTLS' if config.account.imap_starttls else 'no TLS')})")
     say(f"Auth ........ {config.account.auth}")
     say(f"Secret ...... {config.account.secret_status()}")
     say(f"State ....... {config.state_path()}")

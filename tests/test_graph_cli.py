@@ -463,6 +463,19 @@ class GraphCliTest(unittest.TestCase):
         for message_id in news:
             self.assertEqual(self.where(message_id), "folder-inbox")
 
+    def test_validate_graph_shows_transport_not_imap(self):
+        code, out, err = self.cli("validate")
+        self.assertEqual(code, 0, err)
+        self.assertRegex(out, r"Transport \.+ graph")
+        self.assertNotIn("IMAP", out)
+        self.assertNotIn("imap.invalid", out)
+        code, out, err = self.cli("validate", "--json")
+        self.assertEqual(code, 0, err)
+        payload = json.loads(out)
+        self.assertEqual(payload["transport"], "graph")
+        self.assertTrue(payload["ok"])
+        self.assertIn("account", payload)
+
     def test_doctor_graph(self):
         oauth_ms.save_token("client-123", oauth_ms.Token(
             "a", "r", 3600, scope="openid offline_access https://graph.microsoft.com/Mail.ReadWrite"),
