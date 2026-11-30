@@ -443,7 +443,7 @@ class CliTest(unittest.TestCase):
         self.assertIn("news@example.com", out)
         self.assertIn("CleanYourMail/Newsletters", out)
         row_line = next(line for line in out.splitlines() if "news@example.com" in line)
-        self.assertTrue(row_line.rstrip().endswith("—"), row_line)
+        self.assertTrue(row_line.rstrip().endswith("-"), row_line)
         plan_file = next((self.temp / "state").glob("*/plan.json"))
         code, out, err = self.cli("apply", str(plan_file), "--dry-run", "--json")
         self.assertEqual(code, 0, err)

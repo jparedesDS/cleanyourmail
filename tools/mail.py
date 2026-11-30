@@ -270,7 +270,7 @@ def _print_move_rows(rows: list[dict]) -> None:
         sender = row["sender"]
         if len(row["senders"]) > 1:
             sender += f" (+{len(row['senders']) - 1})"
-        kept = str(row["kept"]) if row["kept"] else "—"
+        kept = str(row["kept"]) if row["kept"] else "-"
         if row["kept_reasons"]:
             kept += " (" + ", ".join(f"{item['code']} {item['count']}"
                                      for item in row["kept_reasons"]) + ")"
