@@ -320,8 +320,23 @@ class ConfigTest(unittest.TestCase):
             self.assertEqual(config.account.transport, "graph")
 
     def test_init_template_graph_rejects_non_microsoft(self):
-        with self.assertRaises(ConfigError):
-            init_template("a@gmail.com", transport="graph")
+        for address in ("a@gmail.com", "a@googlemail.com", "a@yahoo.com", "a@yahoo.es",
+                        "a@icloud.com", "a@me.com", "a@mac.com", "a@fastmail.com",
+                        "a@proton.me", "a@protonmail.com", "a@gmx.net", "a@aol.com",
+                        "a@zoho.com"):
+            with self.assertRaises(ConfigError, msg=address):
+                init_template(address, transport="graph")
+
+    def test_init_template_graph_for_custom_domain(self):
+        content = init_template("me@contoso.example", transport="graph")
+        self.assertIn('transport = "graph"', content)
+        self.assertIn('imap_host = "outlook.office365.com"', content)
+        self.assertIn('auth = "xoauth2"', content)
+        self.assertIn('oauth = "microsoft"', content)
+        self.assertNotIn('\npassword_env = "CYM_PASSWORD"', content)
+        with TempDir() as temp:
+            config = load_config(str(write_config(temp, content)))
+        self.assertEqual(config.account.transport, "graph")
 
     def test_init_template_xoauth2(self):
         content = init_template(email="me@outlook.com", auth="xoauth2")

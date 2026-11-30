@@ -227,8 +227,10 @@ def cmd_init(args) -> int:
     if path.exists() and not args.force:
         raise ConfigError(f"{path} already exists. Use --force to overwrite.")
     host = args.host or "imap.example.com"
-    auth = args.auth or ("xoauth2" if is_microsoft(args.email, host) else "login")
-    microsoft = auth == "xoauth2" and is_microsoft(args.email, host)
+    wants_graph = args.transport == "graph"
+    auth = "xoauth2" if wants_graph else args.auth or (
+        "xoauth2" if is_microsoft(args.email, host) else "login")
+    microsoft = wants_graph or (auth == "xoauth2" and is_microsoft(args.email, host))
     content = init_template(email=args.email, host=host,
                             name=args.name, auth=auth, secret_file=args.secret_file,
                             lang=args.lang, port=args.port,

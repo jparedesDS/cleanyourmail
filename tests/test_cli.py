@@ -117,6 +117,18 @@ class CliTest(unittest.TestCase):
         config = load_config(str(path))
         self.assertEqual(config.folder_for("newsletter"), "CleanYourMail/Boletines")
 
+    def test_init_graph_for_work_address_without_host(self):
+        path = self.temp / "work.toml"
+        code, out, err = run_cli("init", "--config", str(path), "--email", "me@contoso.example",
+                                 "--transport", "graph")
+        self.assertEqual(code, 0, err)
+        self.assertIn("connect outlook", out)
+        self.assertNotIn("CYM_PASSWORD", out)
+        config = load_config(str(path))
+        self.assertEqual(config.account.transport, "graph")
+        self.assertEqual(config.account.oauth, "microsoft")
+        self.assertEqual(config.account.imap_host, "outlook.office365.com")
+
     def test_init_rejects_ssl_and_starttls_together(self):
         path = self.temp / "both.toml"
         with self.assertRaises(SystemExit) as raised:

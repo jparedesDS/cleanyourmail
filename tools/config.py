@@ -104,6 +104,16 @@ def is_consumer_microsoft(email: str) -> bool:
     return is_outlook(email)
 
 
+NON_MICROSOFT_DOMAINS = {domain for domain in IMAP_PRESETS if domain not in OUTLOOK_DOMAINS} | {
+    "mac.com", "aol.com", "ymail.com", "pm.me", "gmx.de", "zohomail.com"}
+
+
+def is_known_non_microsoft(email: str) -> bool:
+    """True for a known provider that is not Microsoft (Gmail, Yahoo, iCloud, Proton, ...)."""
+    domain = (email or "").rsplit("@", 1)[-1].lower()
+    return domain in NON_MICROSOFT_DOMAINS or domain.startswith(("yahoo.", "aol."))
+
+
 def is_microsoft(email: str, host: str = "") -> bool:
     """True for consumer Outlook or a work/school Microsoft 365 host."""
     if is_outlook(email):
@@ -660,8 +670,12 @@ def init_template(email: str = "you@example.com", host: str = "imap.example.com"
     if transport not in {"imap", "graph"}:
         raise ConfigError("transport must be 'imap' or 'graph'")
     if transport == "graph":
-        if not is_microsoft(email, host):
-            raise ConfigError("Graph is only for Microsoft accounts")
+        # Naming Graph opts in any address that is not a known non-Microsoft provider, so a
+        # Microsoft 365 work account on its own domain works without --host.
+        if is_known_non_microsoft(email):
+            raise ConfigError("Graph is only for Microsoft accounts (Outlook.com or Microsoft 365)")
+        if host == "imap.example.com":
+            host = "outlook.office365.com"
         auth = "xoauth2"
     preset = IMAP_PRESETS.get(domain)
     if preset and host == "imap.example.com":
@@ -683,7 +697,7 @@ def init_template(email: str = "you@example.com", host: str = "imap.example.com"
         starttls = "true" if domain in {"proton.me", "protonmail.com"} else "false"
     else:
         starttls = "true" if security == "starttls" else "false"
-    microsoft = is_microsoft(email, host) and auth == "xoauth2"
+    microsoft = transport == "graph" or (is_microsoft(email, host) and auth == "xoauth2")
     if microsoft:
         intro = "# Microsoft sign-in is stored outside this file, never in it."
         secret_block = """oauth = "microsoft"
