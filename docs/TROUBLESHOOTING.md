@@ -83,7 +83,7 @@ rotate the secret if the file was ever shared.
 - Outlook/Microsoft 365 work accounts: basic auth is disabled. Run `python tools/mail.py connect
   outlook`; the CLI signs in with Microsoft, stores a refresh token and refreshes it automatically.
   Personal Outlook.com/Hotmail accounts sign in but Microsoft's IMAP servers refuse the session
-  today; they use `transport = "graph"` (2.0 in progress), see the Graph entries below.
+  today; they use `transport = "graph"` (2.0), see the Graph entries below.
 - Proton: use the Proton Bridge password, not the Proton login password, and make sure Bridge is
   running.
 - A work/school tenant may block IMAP. Stop and ask the administrator; do not bypass policy.
@@ -103,8 +103,8 @@ The command prints a Microsoft URL and a short code. Approve it in the browser. 
 
 ### `No Microsoft application ID configured`
 
-The device-code flow needs a public client ID. The project's ID is not published yet. A
-self-hoster sets `oauth_client_id` in `[account]` or the `CYM_MS_CLIENT_ID` environment variable. The
+The device-code flow needs a public client ID. The project's ID ships in `tools/oauth_ms.py`, so
+this appears only if a copy removed it. A self-hoster sets `oauth_client_id` in `[account]` or the `CYM_MS_CLIENT_ID` environment variable. The
 one-time registration is in [MICROSOFT-OAUTH.md](MICROSOFT-OAUTH.md).
 
 ### Microsoft sign-in says `invalid_grant`

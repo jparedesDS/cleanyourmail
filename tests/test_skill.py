@@ -561,10 +561,13 @@ class SkillTest(unittest.TestCase):
                                "`CleanYourMail/...`", parts["junk"]):
                     self.assertIn(phrase, start)
                 self.assertIn("skills/cleanyourmail/references/manual/", start)
-                # Microsoft sign-in needs the project's app ID: Outlook and Microsoft 365
-                # are marked 2.0 everywhere until it ships.
+                # Outlook works in 2.0 through the Microsoft sign-in; Microsoft 365 is not
+                # validated, so no row may call it unreleased or claim it is validated.
                 for line in text.splitlines():
                     if line.startswith(("| Outlook", "| Microsoft 365")):
+                        self.assertNotRegex(line, r"(?i)(?:validated|verified|tested)(?<!not yet validated)")
+                        self.assertNotIn("app ID", line)
+                    if line.startswith(("| Outlook.com / Hotmail (2.0)", "| Microsoft 365 (2.0)")):
                         self.assertIn("2.0", line)
                 lowered = text.lower()
                 for stale in ("do not work today", "does not work today", "no funcionan hoy",

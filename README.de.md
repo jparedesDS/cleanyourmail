@@ -44,8 +44,8 @@ rückgängig machen kannst.
 | Dein E-Mail-Konto | Funktioniert es? | Was du brauchst |
 |---|---|---|
 | Gmail, Yahoo, iCloud, Fastmail | **Funktioniert** | Ein App-Passwort, erstellt in deinen Kontoeinstellungen. Der Agent zeigt dir, wo. |
-| Outlook.com, Hotmail, Live | **Ein Schritt mehr:** Microsoft-Anmeldung (kommt mit CleanYourMail 2.0) | Du meldest dich in deinem Browser bei Microsoft an. Kein App-Passwort. |
-| Microsoft 365 (Arbeit oder Schule) | **Ein Schritt mehr:** Microsoft-Anmeldung (kommt mit CleanYourMail 2.0), wenn deine Organisation es erlaubt | Deine IT muss es eventuell zuerst freigeben. |
+| Outlook.com, Hotmail, Live | **Ein Schritt mehr:** Microsoft-Anmeldung | Du meldest dich in deinem Browser bei Microsoft an. Kein App-Passwort. |
+| Microsoft 365 (Arbeit oder Schule) | **Ein Schritt mehr:** Microsoft-Anmeldung, wenn deine Organisation es erlaubt | Deine IT muss es eventuell zuerst freigeben. |
 | Proton Mail | **Ein Schritt mehr:** Proton Mail Bridge | Bridge läuft auf deinem Computer (kostenpflichtige Proton-Tarife). |
 | Alles andere | **Manuelle Anleitung** | Eine [Schritt-für-Schritt-Anleitung](skills/cleanyourmail/references/manual/generic.md) zum Aufräumen von Hand. Dein eigener Mailserver kann auch funktionieren: Der Agent prüft das zuerst. |
 
@@ -200,8 +200,8 @@ Vollständiges Bedrohungsmodell: [docs/SAFETY.md](docs/SAFETY.md).
 | Anbieter | Authentifizierung | Hinweise |
 |---|---|---|
 | Gmail / Google Workspace | App-Passwort (2FA nötig) | IMAP aktivieren. Labels; Archiv; Junk; All Mail. |
-| Outlook.com / Hotmail (2.0) | Microsoft-Anmeldung (`connect outlook`) | Kommt mit CleanYourMail 2.0, das private Microsoft-Konten über Microsoft Graph (nur Header) statt über IMAP bereinigt. |
-| Microsoft 365 (2.0) | Microsoft-Anmeldung (`connect outlook`) | Kommt mit CleanYourMail 2.0: Die Microsoft-Anmeldung braucht die App-ID des Projekts, die noch nicht veröffentlicht ist. Danach können Arbeits- oder Schulkonten funktionieren, wenn der Tenant IMAP erlaubt und ein Administrator zustimmt; die Anmeldung speichert ein Refresh-Token und erneuert es automatisch. Der Tenant kann SMTP AUTH deaktivieren. |
+| Outlook.com / Hotmail (2.0) | Microsoft-Anmeldung (`connect outlook`) | Funktioniert mit CleanYourMail 2.0, das private Microsoft-Konten über Microsoft Graph (nur Header) statt über IMAP bereinigt. |
+| Microsoft 365 (2.0) | Microsoft-Anmeldung (`connect outlook`) | Noch nicht validiert. Es können Arbeits- oder Schulkonten funktionieren, wenn der Tenant IMAP erlaubt und ein Administrator zustimmt; die Anmeldung speichert ein Refresh-Token und erneuert es automatisch. Der Tenant kann SMTP AUTH deaktivieren. |
 | Yahoo | App-Passwort | Account Security → Generate app password. |
 | iCloud | App-spezifisches Passwort | Apple 2FA nötig. |
 | Fastmail | App-Passwort | Begrenztes IMAP/SMTP-Passwort; Sieve-Export. |

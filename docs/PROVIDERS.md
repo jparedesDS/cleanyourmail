@@ -14,7 +14,7 @@ them in `[account]`.
 | Provider | IMAP | SMTP | Auth | Notes |
 |---|---|---|---|---|
 | Gmail / Google Workspace | `imap.gmail.com:993` TLS | `smtp.gmail.com:587` STARTTLS | App Password | 2FA required; IMAP must be enabled. Labels, All Mail, Junk. |
-| Outlook.com | Microsoft Graph (`transport = "graph"`), no IMAP host | `Mail.Send` via Graph | OAuth2 (`oauth = "microsoft"`) | `connect outlook`; 2.0 in progress, not released yet. |
+| Outlook.com | Microsoft Graph (`transport = "graph"`), no IMAP host | `Mail.Send` via Graph | OAuth2 (`oauth = "microsoft"`) | `connect outlook`; works in 2.0 (validated 2026-11-30 on a personal account). |
 | Microsoft 365 (work/school) | `outlook.office365.com:993` TLS | `smtp.office365.com:587` STARTTLS | OAuth2 (`xoauth2`) | `connect outlook`; admin must consent and allow IMAP. |
 | Yahoo | `imap.mail.yahoo.com:993` TLS | `smtp.mail.yahoo.com:465` TLS | App Password | Generate in Account Security. |
 | iCloud | `imap.mail.me.com:993` TLS | `smtp.mail.me.com:587` STARTTLS | App-specific password | Apple 2FA required. |
@@ -51,8 +51,9 @@ authentication or "IMAP disabled", stop; do not try to bypass the administrator.
 **Outlook.com, Hotmail, Live and MSN (personal) use Microsoft Graph.** `init` writes
 `transport = "graph"` and `oauth = "microsoft"` for these domains, including regional ones.
 `init --transport graph` opts a work/school account in; a config without `transport` means IMAP.
-CleanYourMail 2.0 is in progress and Outlook is not released yet; the project's public client ID is
-not shipped yet. See [MICROSOFT-OAUTH.md](MICROSOFT-OAUTH.md) for the scopes and
+This works in CleanYourMail 2.0 with the project's Microsoft app (validated on a personal account on
+2026-11-30; the consent screen warns that the publisher is unverified, which is expected). Microsoft 365
+work/school accounts may work if your organization allows it; that is not validated yet. See [MICROSOFT-OAUTH.md](MICROSOFT-OAUTH.md) for the scopes and
 [SAFETY.md](SAFETY.md) for what Graph may and may not do.
 
 ```toml
@@ -116,7 +117,7 @@ are the maintainer or a self-hoster.
 - **Outlook.com/Hotmail/Live personal:** sign-in works, then Microsoft's IMAP servers refuse the
   session with `User is authenticated but not connected` (measured 2026-11-29; reported since October
   2026; Microsoft-side, no confirmed IMAP fix). Publisher verification does not apply to personal
-  accounts. CleanYourMail 2.0 (in progress) moves them to Microsoft Graph (above). Microsoft 365 work/school
+  accounts. CleanYourMail 2.0 moves them to Microsoft Graph (above). Microsoft 365 work/school
   accounts may need administrator consent; see [MICROSOFT-OAUTH.md](MICROSOFT-OAUTH.md).
 - SMTP AUTH is often disabled for Microsoft 365 tenants. A `mailto:` unsubscribe may fail; use the
   sender's manual preference page instead.

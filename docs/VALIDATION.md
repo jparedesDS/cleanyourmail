@@ -44,7 +44,7 @@ python tools/mail.py init --email you@outlook.com --secret-file ~/.secrets/clean
 python tools/mail.py connect outlook
 ```
 
-For Outlook.com through Graph (2.0; it needs `PROJECT_CLIENT_ID`, see RELEASING.md), use a throwaway
+For Outlook.com through Graph (2.0), use a throwaway
 mailbox and follow this order. `init` writes `transport = "graph"` for the address:
 
 1. `python tools/mail.py connect outlook`, then `doctor`: it shows the Graph scopes and whether
@@ -79,7 +79,7 @@ Mark a provider as tested only after `undo` succeeds. Record the result here wit
 | Proton Bridge | Bridge password | | | pending | |
 | Custom IMAP | Login / XOAUTH2 | | | pending | |
 | Gmail regression (2.0) | App Password | | | pending | Repeat the full sequence on 2.0; check the whole-inbox scan and that advertising moves after 3 days. |
-| Outlook.com personal via Graph (2.0) | Microsoft sign-in | | | pending | Needs `PROJECT_CLIENT_ID` set in `tools/oauth_ms.py` first. |
+| Outlook.com personal via Graph (2.0) | Microsoft sign-in | 2.0.0 | 2026-11-30 | pass | See the 2.0 live results below. |
 | Microsoft 365 work account (2.0) | Microsoft sign-in | | | pending | Record the consent behavior and whether the admin-consent message and link are clear. |
 | Yahoo / iCloud (2.0), if available | App Password | | | pending | |
 | Non-technical Spanish walkthrough (2.0) | Guided skill | | | pending | From a fresh profile, with someone who does not use a terminal. |
@@ -87,8 +87,32 @@ Mark a provider as tested only after `undo` succeeds. Record the result here wit
 
 `partial` for Outlook means the device-code flow, token refresh and IMAP XOAUTH2 code pass the offline
 suite, but no real mailbox completed the sequence. The test tenant requires administrator consent; the
-personal test accounts sign in, then Microsoft's IMAP servers refuse the session. Re-test personal
-accounts through Microsoft Graph in 2.0, and IMAP with an admin-consented Microsoft 365 mailbox.
+personal test accounts sign in, then Microsoft's IMAP servers refuse the session. Personal
+accounts were re-tested through Microsoft Graph in 2.0 (pass, below); still to test: IMAP with an admin-consented Microsoft 365 mailbox.
+
+### Outlook.com personal via Graph (2.0), live results (2026-11-30)
+
+A dedicated personal Hotmail test account, the project's Microsoft app. Counts only; no addresses or
+sender names are recorded.
+
+- **Sign-in:** device code with the project app. The consent screen warns that the publisher is unverified
+  (expected for personal accounts). Scopes granted: `email`, `Mail.ReadWrite`, `openid`, `profile`.
+  `Mail.Send` was not requested because `mailto` is `false` by default.
+- **doctor:** OK, after a fix this run found (commit 842c33b): the connection check used `GET /me`,
+  which needs `User.Read` and returned 403; it now checks the inbox. Special folders were found by
+  well-known name in a Spanish-localized mailbox (Correo no deseado, Archivo, Elementos eliminados).
+- **scan:** 784 inbox messages, headers only, about 28 s.
+- **Messages without headers:** 90 messages from 2018-2019 came with empty `internetMessageHeaders`.
+  After commit 97e17fa, 17 are classified from Graph properties; 73 are Outlook calendar agenda
+  notices with no sender address and stay protected (`no_headers`).
+- **plan --senders 3:** 124 messages from 3 newsletter senders. Social and account senders stayed
+  protected. 0 unsubscribe actions: those senders offer no one-click `List-Unsubscribe-Post`, and
+  plain links are manual by design.
+- **apply --limit 5:** 5 messages moved to `CleanYourMail/Boletines`; the owner verified it in Outlook
+  on the web, and the read state was unchanged.
+- **undo:** 5 restored, verified by `internetMessageId`; the owner verified it.
+- **Not yet validated:** a Microsoft 365 work account (consent behavior), `mailto:` unsubscribe through
+  Graph `sendMail` (needs `mailto = true`), and a one-click unsubscribe on Graph.
 
 Use `pending`, `pass`, `fail` or `partial` in **Result**. A failure is useful: open an issue with the
 redacted command and error, then add the regression test before changing the safety rules.

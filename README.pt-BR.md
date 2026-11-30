@@ -44,8 +44,8 @@ desfazer.
 | Seu e-mail | Funciona? | O que você precisa |
 |---|---|---|
 | Gmail, Yahoo, iCloud, Fastmail | **Funciona** | Uma senha de app, criada nas configurações da sua conta. O agente mostra onde. |
-| Outlook.com, Hotmail, Live | **Um passo a mais:** login da Microsoft (chega com o CleanYourMail 2.0) | Você entra com a Microsoft no seu navegador. Sem senha de app. |
-| Microsoft 365 (trabalho ou escola) | **Um passo a mais:** login da Microsoft (chega com o CleanYourMail 2.0), se a sua organização permitir | Talvez a equipe de TI precise aprovar antes. |
+| Outlook.com, Hotmail, Live | **Um passo a mais:** login da Microsoft | Você entra com a Microsoft no seu navegador. Sem senha de app. |
+| Microsoft 365 (trabalho ou escola) | **Um passo a mais:** login da Microsoft, se a sua organização permitir | Talvez a equipe de TI precise aprovar antes. |
 | Proton Mail | **Um passo a mais:** Proton Mail Bridge | Bridge rodando no seu computador (planos pagos do Proton). |
 | Qualquer outro | **Guia manual** | Um [guia passo a passo](skills/cleanyourmail/references/manual/generic.md) para limpar à mão. Seu próprio servidor de e-mail também pode funcionar: o agente verifica primeiro. |
 
@@ -197,8 +197,8 @@ Modelo de ameaças completo: [docs/SAFETY.md](docs/SAFETY.md).
 | Provedor | Autenticação | Notas |
 |---|---|---|
 | Gmail / Google Workspace | App Password (2FA obrigatória) | Ative IMAP. Marcadores; arquivo; Junk; All Mail. |
-| Outlook.com / Hotmail (2.0) | Login da Microsoft (`connect outlook`) | Chega com o CleanYourMail 2.0, que limpa contas pessoais da Microsoft pelo Microsoft Graph (só cabeçalhos) em vez de IMAP. |
-| Microsoft 365 (2.0) | Login da Microsoft (`connect outlook`) | Chega com o CleanYourMail 2.0: o login da Microsoft precisa do ID de aplicativo do projeto, que ainda não foi publicado. Depois, contas de trabalho ou escola podem funcionar se o tenant permitir IMAP e um administrador der consentimento; o login guarda um refresh token e o renova automaticamente. O tenant pode desativar SMTP AUTH. |
+| Outlook.com / Hotmail (2.0) | Login da Microsoft (`connect outlook`) | Funciona com o CleanYourMail 2.0, que limpa contas pessoais da Microsoft pelo Microsoft Graph (só cabeçalhos) em vez de IMAP. |
+| Microsoft 365 (2.0) | Login da Microsoft (`connect outlook`) | Ainda não validado. Contas de trabalho ou escola podem funcionar se o tenant permitir IMAP e um administrador der consentimento; o login guarda um refresh token e o renova automaticamente. O tenant pode desativar SMTP AUTH. |
 | Yahoo | Senha de app | Account Security → Generate app password. |
 | iCloud | Senha específica de app | Apple exige 2FA. |
 | Fastmail | Senha de app | Senha IMAP/SMTP com escopo; exportação Sieve. |

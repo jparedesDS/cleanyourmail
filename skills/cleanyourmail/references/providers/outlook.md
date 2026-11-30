@@ -8,17 +8,17 @@ One extra step. About 15 minutes. Microsoft sign-in with a code; no app password
 
 - The Outlook.com, Hotmail, Live or MSN address. The person types the Microsoft password only on
   Microsoft's own page, never in the chat.
-- A Microsoft application ID. The project's own ID is not shipped yet. Until CleanYourMail 2.0 is
-  released, `connect outlook` works only with a self-hosted application ID (the steps are in
-  `docs/MICROSOFT-OAUTH.md`, section "One-time application registration"). Never send the person to
-  register an app. If this copy has no ID, stop and offer the manual guide
+- A Microsoft application ID. The project's own ID ships in this copy. Never send the person to
+  register an app. A self-hosted ID is optional (`docs/MICROSOFT-OAUTH.md`, "One-time application
+  registration"). If this copy has no ID, stop and offer the manual guide
   ([Outlook guide](../manual/outlook.md)).
 
 ## 3. Click by click
 
 1. Run the commands in step 4. `connect outlook` prints a Microsoft link and a short code.
 2. Show the person the link and the code. They open the link, type the code and sign in.
-3. They press Accept on the permission screen (read and organize mail: `Mail.ReadWrite`).
+3. Microsoft may say the publisher is unverified; that is expected for personal accounts. They press
+   Accept on the permission screen (read and organize mail: `Mail.ReadWrite`).
 4. They say "done". You finish the sign-in.
 
 ## 4. The commands you run

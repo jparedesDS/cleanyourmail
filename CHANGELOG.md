@@ -8,7 +8,7 @@ All notable changes to CleanYourMail are documented here. The format is based on
 
 ## [2.0.0] - TBD
 
-CleanYourMail 2.0 adds Outlook through Microsoft Graph (it works once the project app ID ships), a
+CleanYourMail 2.0 adds Outlook.com/Hotmail through Microsoft Graph with the project's Microsoft sign-in, a
 guided skill you can install as a Claude Code plugin, advertising that actually moves out of the
 inbox, and a safety audit of the whole pipeline. The release date is set when the tag is made.
 
@@ -75,8 +75,8 @@ inbox, and a safety audit of the whole pipeline. The release date is set when th
   names they already have.
 - `init --port`, `--ssl` and `--starttls` choose the connection type; the matching port is picked
   for you.
-- Microsoft Graph transport for personal Outlook.com, Hotmail, Live and MSN accounts (Outlook
-  needs the project app ID, which is not shipped yet).
+- Microsoft Graph transport for personal Outlook.com, Hotmail, Live and MSN accounts (the
+  project's Microsoft app ID ships; validated on a personal Hotmail account on 2026-11-30).
   `[account] transport = "graph"` or `"imap"`; `init` writes `graph` for those domains and
   `init --transport graph` opts a work account in. It reads headers only, never sends `DELETE`,
   keeps Graph IDs in `graph-ids.sqlite3` (the journal also keeps them, so undo works without it),
@@ -142,7 +142,7 @@ inbox, and a safety audit of the whole pipeline. The release date is set when th
 ### Docs
 
 - A start-here README (with translations) and one short prompt to begin, and the READMEs say
-  Microsoft 365 arrives with 2.0.
+  Outlook.com/Hotmail work with 2.0 and Microsoft 365 may work if your organization allows it.
 
 ### Security
 

@@ -44,8 +44,8 @@ deshacerlo.
 | Tu correo | ¿Funciona? | Qué necesitas |
 |---|---|---|
 | Gmail, Yahoo, iCloud, Fastmail | **Funciona** | Una contraseña de aplicación, que se crea en los ajustes de tu cuenta. El agente te enseña dónde. |
-| Outlook.com, Hotmail, Live | **Un paso más:** inicio de sesión con Microsoft (llega con CleanYourMail 2.0) | Inicias sesión con Microsoft en tu navegador. Sin contraseña de aplicación. |
-| Microsoft 365 (trabajo o estudios) | **Un paso más:** inicio de sesión con Microsoft (llega con CleanYourMail 2.0), si tu organización lo permite | Puede que tu equipo de informática tenga que aprobarlo antes. |
+| Outlook.com, Hotmail, Live | **Un paso más:** inicio de sesión con Microsoft | Inicias sesión con Microsoft en tu navegador. Sin contraseña de aplicación. |
+| Microsoft 365 (trabajo o estudios) | **Un paso más:** inicio de sesión con Microsoft, si tu organización lo permite | Puede que tu equipo de informática tenga que aprobarlo antes. |
 | Proton Mail | **Un paso más:** Proton Mail Bridge | Bridge abierto en tu ordenador (planes de pago de Proton). |
 | Cualquier otro | **Guía manual** | Una [guía paso a paso](skills/cleanyourmail/references/manual/generic.md) para limpiar a mano. Tu propio servidor de correo también puede funcionar: el agente lo comprueba primero. |
 
@@ -197,8 +197,8 @@ Modelo de amenazas completo: [docs/SAFETY.md](docs/SAFETY.md).
 | Proveedor | Autenticación | Notas |
 |---|---|---|
 | Gmail / Google Workspace | App Password (2FA obligatoria) | Activa IMAP. Etiquetas; archivo; Junk; All Mail. |
-| Outlook.com / Hotmail (2.0) | Inicio de sesión de Microsoft (`connect outlook`) | Llega con CleanYourMail 2.0, que limpia las cuentas personales de Microsoft mediante Microsoft Graph (solo cabeceras) en lugar de IMAP. |
-| Microsoft 365 (2.0) | Inicio de sesión de Microsoft (`connect outlook`) | Llega con CleanYourMail 2.0: el inicio de sesión de Microsoft necesita el ID de aplicación del proyecto, que aún no está publicado. Después, las cuentas de trabajo o estudios pueden funcionar si el tenant permite IMAP y un administrador da su consentimiento; el inicio de sesión guarda un refresh token y lo renueva solo. El tenant puede bloquear SMTP AUTH. |
+| Outlook.com / Hotmail (2.0) | Inicio de sesión de Microsoft (`connect outlook`) | Funciona con CleanYourMail 2.0, que limpia las cuentas personales de Microsoft mediante Microsoft Graph (solo cabeceras) en lugar de IMAP. |
+| Microsoft 365 (2.0) | Inicio de sesión de Microsoft (`connect outlook`) | Aún sin validar. Las cuentas de trabajo o estudios pueden funcionar si el tenant permite IMAP y un administrador da su consentimiento; el inicio de sesión guarda un refresh token y lo renueva solo. El tenant puede bloquear SMTP AUTH. |
 | Yahoo | Contraseña de aplicación | Account Security → Generate app password. |
 | iCloud | Contraseña específica de app | Apple exige 2FA. |
 | Fastmail | Contraseña de aplicación | Contraseña IMAP/SMTP con permisos; exportación Sieve. |

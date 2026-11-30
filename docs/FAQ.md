@@ -22,14 +22,13 @@ Verification and IMAP enabled.
 
 ## Does it work with Outlook or Microsoft 365?
 
-Not released yet. Outlook support is part of CleanYourMail 2.0, which is in progress, and the
-project's Microsoft app ID is not shipped yet. Personal Outlook.com/Hotmail/Live accounts use
-Microsoft Graph (`transport = "graph"`), because Microsoft's IMAP servers refuse their sessions with
+Outlook.com, Hotmail and Live (personal) work in CleanYourMail 2.0 through the Microsoft sign-in.
+They use Microsoft Graph (`transport = "graph"`), because Microsoft's IMAP servers refuse their sessions with
 `User is authenticated but not connected` (measured 2026-11-29; Microsoft Q&A reports it since
 October 2026; no confirmed IMAP fix). Sign in with `python tools/mail.py connect outlook`: it opens
 a Microsoft page with a short code, stores only a refresh token on your machine, and renews the
 access token automatically. Graph reads headers only and never deletes mail.
-Microsoft 365 work/school: possibly, if the tenant allows IMAP (or approves the Graph permissions)
+Microsoft 365 work/school: not yet validated; it may work if your organization allows it, that is, if the tenant allows IMAP (or approves the Graph permissions)
 and an administrator grants consent. With IMAP, some tenants disable SMTP AUTH, so a `mailto:`
 unsubscribe may need to be done manually. See
 [PROVIDERS.md](PROVIDERS.md) and [MICROSOFT-OAUTH.md](MICROSOFT-OAUTH.md).

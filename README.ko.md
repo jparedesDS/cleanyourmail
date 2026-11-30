@@ -42,8 +42,8 @@
 | 내 메일 | 작동하나요? | 필요한 것 |
 |---|---|---|
 | Gmail, Yahoo, iCloud, Fastmail | **작동합니다** | 계정 설정에서 만드는 앱 비밀번호. 위치는 에이전트가 알려 줍니다. |
-| Outlook.com, Hotmail, Live | **한 단계 더:** Microsoft 로그인(CleanYourMail 2.0과 함께 제공) | 브라우저에서 Microsoft로 로그인합니다. 앱 비밀번호는 필요 없습니다. |
-| Microsoft 365(직장 또는 학교) | **한 단계 더:** Microsoft 로그인(CleanYourMail 2.0과 함께 제공), 조직이 허용하는 경우 | IT 팀이 먼저 승인해야 할 수 있습니다. |
+| Outlook.com, Hotmail, Live | **한 단계 더:** Microsoft 로그인 | 브라우저에서 Microsoft로 로그인합니다. 앱 비밀번호는 필요 없습니다. |
+| Microsoft 365(직장 또는 학교) | **한 단계 더:** Microsoft 로그인, 조직이 허용하는 경우 | IT 팀이 먼저 승인해야 할 수 있습니다. |
 | Proton Mail | **한 단계 더:** Proton Mail Bridge | 내 컴퓨터에서 Bridge 실행(Proton 유료 요금제). |
 | 그 밖의 메일 | **수동 가이드** | 직접 정리하는 [단계별 가이드](skills/cleanyourmail/references/manual/generic.md). 자체 메일 서버도 작동할 수 있습니다. 에이전트가 먼저 확인합니다. |
 
@@ -189,8 +189,8 @@ python tools/mail.py undo --run <run> --yes
 | 제공업체 | 인증 | 참고 |
 |---|---|---|
 | Gmail / Google Workspace | 앱 비밀번호(2FA 필요) | IMAP 활성화. 라벨, 보관, Junk, All Mail. |
-| Outlook.com / Hotmail (2.0) | Microsoft 로그인(`connect outlook`) | CleanYourMail 2.0과 함께 제공: 개인 Microsoft 계정을 IMAP 대신 Microsoft Graph(헤더만)로 정리합니다. |
-| Microsoft 365 (2.0) | Microsoft 로그인(`connect outlook`) | CleanYourMail 2.0과 함께 제공: Microsoft 로그인에는 프로젝트의 앱 ID가 필요하지만 아직 공개되지 않았습니다. 그 후 직장 또는 학교 계정은 테넌트가 IMAP을 허용하고 관리자가 동의하면 작동할 수 있습니다. 로그인은 refresh token을 저장하고 자동으로 갱신합니다. 테넌트가 SMTP AUTH를 막을 수 있습니다. |
+| Outlook.com / Hotmail (2.0) | Microsoft 로그인(`connect outlook`) | CleanYourMail 2.0에서 작동합니다: 개인 Microsoft 계정을 IMAP 대신 Microsoft Graph(헤더만)로 정리합니다. |
+| Microsoft 365 (2.0) | Microsoft 로그인(`connect outlook`) | 아직 검증되지 않았습니다. 직장 또는 학교 계정은 테넌트가 IMAP을 허용하고 관리자가 동의하면 작동할 수 있습니다. 로그인은 refresh token을 저장하고 자동으로 갱신합니다. 테넌트가 SMTP AUTH를 막을 수 있습니다. |
 | Yahoo | 앱 비밀번호 | Account Security → Generate app password. |
 | iCloud | 앱 전용 비밀번호 | Apple 2FA 필요. |
 | Fastmail | 앱 비밀번호 | 범위가 제한된 IMAP/SMTP 비밀번호, Sieve 내보내기. |

@@ -43,8 +43,8 @@ runs locally, reads headers only and journals every move, so you can undo it.
 | Your email | Does it work? | What you need |
 |---|---|---|
 | Gmail, Yahoo, iCloud, Fastmail | **Works** | An app password, made in your account settings. The agent shows you where. |
-| Outlook.com, Hotmail, Live | **One extra step:** Microsoft sign-in (arrives with CleanYourMail 2.0) | You sign in with Microsoft in your browser. No app password. |
-| Microsoft 365 (work or school) | **One extra step:** Microsoft sign-in (arrives with CleanYourMail 2.0), if your organization allows it | Your IT team may have to approve it first. |
+| Outlook.com, Hotmail, Live | **One extra step:** Microsoft sign-in | You sign in with Microsoft in your browser. No app password. |
+| Microsoft 365 (work or school) | **One extra step:** Microsoft sign-in, if your organization allows it | Your IT team may have to approve it first. |
 | Proton Mail | **One extra step:** Proton Mail Bridge | Bridge running on your computer (paid Proton plans). |
 | Anything else | **Manual guide** | A [step-by-step guide](skills/cleanyourmail/references/manual/generic.md) to clean up by hand. Your own mail server may also work: the agent checks first. |
 
@@ -194,8 +194,8 @@ Full threat model: [docs/SAFETY.md](docs/SAFETY.md).
 | Provider | Authentication | Notes |
 |---|---|---|
 | Gmail / Google Workspace | App Password (2FA required) | Enable IMAP. Labels; archive; Junk; All Mail. |
-| Outlook.com / Hotmail (2.0) | Microsoft sign-in (`connect outlook`) | Arrives with CleanYourMail 2.0, which cleans personal Microsoft accounts through Microsoft Graph (headers only) instead of IMAP. |
-| Microsoft 365 (2.0) | Microsoft sign-in (`connect outlook`) | Arrives with CleanYourMail 2.0: the Microsoft sign-in needs the project's app ID, which is not published yet. Then work/school accounts may work if the tenant allows IMAP and an administrator grants consent; the sign-in stores a refresh token and renews it automatically. SMTP AUTH may be disabled by the tenant. |
+| Outlook.com / Hotmail (2.0) | Microsoft sign-in (`connect outlook`) | Works in CleanYourMail 2.0, which cleans personal Microsoft accounts through Microsoft Graph (headers only) instead of IMAP. |
+| Microsoft 365 (2.0) | Microsoft sign-in (`connect outlook`) | Not yet validated. Work/school accounts may work if the tenant allows IMAP and an administrator grants consent; the sign-in stores a refresh token and renews it automatically. SMTP AUTH may be disabled by the tenant. |
 | Yahoo | App password | Account Security → Generate app password. |
 | iCloud | App-specific password | Apple 2FA required. |
 | Fastmail | App password | Scoped IMAP/SMTP password; Sieve export. |

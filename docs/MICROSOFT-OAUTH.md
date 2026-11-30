@@ -10,7 +10,7 @@ Microsoft accounts.
 
 ## Graph or IMAP
 
-CleanYourMail 2.0 (in progress, not released yet) has two transports for Microsoft accounts. The
+CleanYourMail 2.0 has two transports for Microsoft accounts. The
 `[account] transport` setting picks one: `"graph"` or `"imap"`. A config without it means `imap`.
 
 - **`graph` (Microsoft Graph)** is what `init` writes for personal Outlook.com, Hotmail, Live and
@@ -96,9 +96,9 @@ oauth_client_id = "00000000-0000-0000-0000-000000000000"
 
 `python tools/mail.py connect outlook --client-id ...` also accepts it for one run.
 
-The project's public client ID is pending. End users do
-not register an app; a self-hoster sets `CYM_MS_CLIENT_ID` or `oauth_client_id` until the project
-publishes one.
+The project's public client ID ships in `tools/oauth_ms.py`. End users do not register an app;
+a self-hoster may still set `CYM_MS_CLIENT_ID` or `oauth_client_id` to use their own registration.
+The consent screen warns that the publisher is unverified for personal accounts; that is expected.
 
 ## Consent and personal accounts
 
@@ -109,9 +109,10 @@ publishes one.
   accounts. Sign-in, consent and token succeed, then Microsoft's IMAP servers refuse the session with
   `User is authenticated but not connected` (measured 2026-11-29; Microsoft Q&A reports it since
   October 2026 and a Microsoft moderator calls it server-side; no confirmed IMAP fix).
-- **Direction:** CleanYourMail 2.0 (in progress) moves personal Microsoft accounts to Microsoft Graph
-  (`transport = "graph"`, see above); a throwaway test on 2026-11-29 confirmed Graph reads headers and
-  moves mail reversibly. Outlook is not released yet, and the project client ID is not shipped yet.
+- **Direction:** CleanYourMail 2.0 moves personal Microsoft accounts to Microsoft Graph
+  (`transport = "graph"`, see above). A live validation on a personal Hotmail test account on
+  2026-11-30 passed with the project's app: sign-in, scan, plan, move and undo (see
+  [VALIDATION.md](VALIDATION.md)). Microsoft 365 work/school accounts are not validated yet.
 - **Do not switch to application permissions** (`IMAP.AccessAsApp` / `SMTP.SendAsApp`) as a workaround.
   They require a client secret, the app-only client-credentials flow and Exchange service-principal
   registration; they do not support consumer Outlook.com.
@@ -174,7 +175,7 @@ Revoke access at any time:
 | `AADSTS50020` | The Microsoft account has no tenant, or the tenant does not allow it | Create a tenant at <https://azure.microsoft.com/free/> or with the Microsoft 365 Developer Program, or use an account from an existing tenant |
 | `AADSTS50020` when opening the Azure portal | A personal Microsoft account has no tenant yet | Sign up for Azure first; `entra.microsoft.com` alone does not create one |
 | `AADSTS70002` / "client application must be marked as 'mobile'" | Public client flows are disabled | **Authentication** -> **Allow public client flows** -> **Yes**, or set `"allowPublicClient": true` in the manifest |
-| `User is authenticated but not connected` | Personal accounts: Microsoft-side IMAP refusal since October 2026 (no confirmed fix). Work/school: consent incomplete, or IMAP is off | Personal: use the Graph transport (`transport = "graph"`, 2.0 in progress). Work/school: check the IMAP toggle and grant admin consent |
+| `User is authenticated but not connected` | Personal accounts: Microsoft-side IMAP refusal since October 2026 (no confirmed fix). Work/school: consent incomplete, or IMAP is off | Personal: use the Graph transport (`transport = "graph"`, 2.0). Work/school: check the IMAP toggle and grant admin consent |
 | `invalid_grant` | The refresh token expired or was revoked | Run `connect outlook` again |
 | `SMTP AUTH is disabled` | The tenant blocks outgoing SMTP (IMAP transport) | Use the sender's manual unsubscribe page; IMAP still works |
 

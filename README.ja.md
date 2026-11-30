@@ -42,8 +42,8 @@
 | あなたのメール | 使える？ | 必要なもの |
 |---|---|---|
 | Gmail, Yahoo, iCloud, Fastmail | **使えます** | アカウント設定で作るアプリパスワード。場所はエージェントが案内します。 |
-| Outlook.com, Hotmail, Live | **ひと手間必要**：Microsoft サインイン（CleanYourMail 2.0 で対応予定） | ブラウザーで Microsoft にサインインします。アプリパスワードは不要です。 |
-| Microsoft 365（職場・学校） | **ひと手間必要**：Microsoft サインイン（CleanYourMail 2.0 で対応予定）、組織が許可している場合 | 先に IT 部門の承認が必要な場合があります。 |
+| Outlook.com, Hotmail, Live | **ひと手間必要**：Microsoft サインイン | ブラウザーで Microsoft にサインインします。アプリパスワードは不要です。 |
+| Microsoft 365（職場・学校） | **ひと手間必要**：Microsoft サインイン、組織が許可している場合 | 先に IT 部門の承認が必要な場合があります。 |
 | Proton Mail | **ひと手間必要**：Proton Mail Bridge | お使いのコンピューターで Bridge を起動しておきます（Proton の有料プラン）。 |
 | その他 | **手動ガイド** | 手作業で整理するための[ステップごとのガイド](skills/cleanyourmail/references/manual/generic.md)。独自のメールサーバーでも使える場合があります。エージェントが先に確認します。 |
 
@@ -195,8 +195,8 @@ python tools/mail.py undo --run <run> --yes
 | プロバイダー | 認証 | メモ |
 |---|---|---|
 | Gmail / Google Workspace | アプリパスワード（2FA 必須） | IMAP を有効化。ラベル、アーカイブ、Junk、All Mail。 |
-| Outlook.com / Hotmail (2.0) | Microsoft サインイン（`connect outlook`） | CleanYourMail 2.0 で対応予定。個人の Microsoft アカウントを IMAP ではなく Microsoft Graph（ヘッダーのみ）で整理します。 |
-| Microsoft 365 (2.0) | Microsoft サインイン（`connect outlook`） | CleanYourMail 2.0 で対応予定。Microsoft サインインにはプロジェクトのアプリ ID が必要ですが、まだ公開されていません。その後、職場・学校アカウントは、テナントが IMAP を許可し管理者が同意すれば動作する場合があります。サインインは refresh token を保存し、自動で更新します。テナントが SMTP AUTH を無効化する場合があります。 |
+| Outlook.com / Hotmail (2.0) | Microsoft サインイン（`connect outlook`） | CleanYourMail 2.0 で利用できます。個人の Microsoft アカウントを IMAP ではなく Microsoft Graph（ヘッダーのみ）で整理します。 |
+| Microsoft 365 (2.0) | Microsoft サインイン（`connect outlook`） | まだ検証されていません。職場・学校アカウントは、テナントが IMAP を許可し管理者が同意すれば動作する場合があります。サインインは refresh token を保存し、自動で更新します。テナントが SMTP AUTH を無効化する場合があります。 |
 | Yahoo | アプリパスワード | Account Security → Generate app password。 |
 | iCloud | アプリ専用パスワード | Apple の 2FA が必要。 |
 | Fastmail | アプリパスワード | スコープ付き IMAP/SMTP パスワード。Sieve エクスポート。 |

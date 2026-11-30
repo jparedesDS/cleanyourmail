@@ -41,8 +41,8 @@
 | 你的邮箱 | 能用吗？ | 你需要什么 |
 |---|---|---|
 | Gmail, Yahoo, iCloud, Fastmail | **可以用** | 一个应用专用密码，在账户设置中创建。智能体会告诉你在哪里。 |
-| Outlook.com, Hotmail, Live | **多一步**：Microsoft 登录（随 CleanYourMail 2.0 推出） | 在浏览器中用 Microsoft 登录。不需要应用专用密码。 |
-| Microsoft 365（工作或学校） | **多一步**：Microsoft 登录（随 CleanYourMail 2.0 推出），前提是你的组织允许 | 可能需要你的 IT 团队先批准。 |
+| Outlook.com, Hotmail, Live | **多一步**：Microsoft 登录 | 在浏览器中用 Microsoft 登录。不需要应用专用密码。 |
+| Microsoft 365（工作或学校） | **多一步**：Microsoft 登录，前提是你的组织允许 | 可能需要你的 IT 团队先批准。 |
 | Proton Mail | **多一步**：Proton Mail Bridge | 在你的电脑上运行 Bridge（Proton 付费套餐）。 |
 | 其他邮箱 | **手动指南** | 一份手动清理的[分步指南](skills/cleanyourmail/references/manual/generic.md)。你自己的邮件服务器也可能可用：智能体会先检查。 |
 
@@ -184,8 +184,8 @@ python tools/mail.py undo --run <run> --yes
 | 服务商 | 认证 | 说明 |
 |---|---|---|
 | Gmail / Google Workspace | 应用专用密码（需 2FA） | 启用 IMAP。标签、归档、Junk、All Mail。 |
-| Outlook.com / Hotmail (2.0) | Microsoft 登录（`connect outlook`） | 随 CleanYourMail 2.0 推出：通过 Microsoft Graph（仅邮件头）而不是 IMAP 清理 Microsoft 个人账户。 |
-| Microsoft 365 (2.0) | Microsoft 登录（`connect outlook`） | 随 CleanYourMail 2.0 推出：Microsoft 登录需要本项目的应用 ID，目前尚未发布。之后，工作或学校账户在租户允许 IMAP 且管理员同意时可能可用；登录会保存 refresh token 并自动续期。租户可能禁用 SMTP AUTH。 |
+| Outlook.com / Hotmail (2.0) | Microsoft 登录（`connect outlook`） | CleanYourMail 2.0 已支持：通过 Microsoft Graph（仅邮件头）而不是 IMAP 清理 Microsoft 个人账户。 |
+| Microsoft 365 (2.0) | Microsoft 登录（`connect outlook`） | 尚未验证。工作或学校账户在租户允许 IMAP 且管理员同意时可能可用；登录会保存 refresh token 并自动续期。租户可能禁用 SMTP AUTH。 |
 | Yahoo | 应用密码 | Account Security → Generate app password。 |
 | iCloud | App 专用密码 | 需要 Apple 2FA。 |
 | Fastmail | 应用密码 | 有范围的 IMAP/SMTP 密码；Sieve 导出。 |

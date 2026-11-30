@@ -44,8 +44,8 @@ annullarlo.
 | La tua email | Funziona? | Cosa ti serve |
 |---|---|---|
 | Gmail, Yahoo, iCloud, Fastmail | **Funziona** | Una password per le app, creata nelle impostazioni del tuo account. L’agente ti mostra dove. |
-| Outlook.com, Hotmail, Live | **Un passaggio in più:** accesso Microsoft (arriva con CleanYourMail 2.0) | Accedi con Microsoft nel tuo browser. Nessuna password per le app. |
-| Microsoft 365 (lavoro o scuola) | **Un passaggio in più:** accesso Microsoft (arriva con CleanYourMail 2.0), se la tua organizzazione lo consente | Il tuo reparto IT potrebbe doverlo approvare prima. |
+| Outlook.com, Hotmail, Live | **Un passaggio in più:** accesso Microsoft | Accedi con Microsoft nel tuo browser. Nessuna password per le app. |
+| Microsoft 365 (lavoro o scuola) | **Un passaggio in più:** accesso Microsoft, se la tua organizzazione lo consente | Il tuo reparto IT potrebbe doverlo approvare prima. |
 | Proton Mail | **Un passaggio in più:** Proton Mail Bridge | Bridge in esecuzione sul tuo computer (piani Proton a pagamento). |
 | Qualsiasi altra | **Guida manuale** | Una [guida passo passo](skills/cleanyourmail/references/manual/generic.md) per pulire a mano. Anche il tuo server di posta potrebbe funzionare: l’agente lo verifica prima. |
 
@@ -197,8 +197,8 @@ Modello di minaccia completo: [docs/SAFETY.md](docs/SAFETY.md).
 | Provider | Autenticazione | Note |
 |---|---|---|
 | Gmail / Google Workspace | App Password (2FA richiesta) | Attiva IMAP. Etichette; archivio; Junk; All Mail. |
-| Outlook.com / Hotmail (2.0) | Accesso Microsoft (`connect outlook`) | Arriva con CleanYourMail 2.0, che pulisce gli account Microsoft personali tramite Microsoft Graph (solo intestazioni) invece di IMAP. |
-| Microsoft 365 (2.0) | Accesso Microsoft (`connect outlook`) | Arriva con CleanYourMail 2.0: l’accesso Microsoft richiede l’ID applicazione del progetto, che non è ancora pubblicato. Dopo, gli account di lavoro o scuola possono funzionare se il tenant consente IMAP e un amministratore dà il consenso; l’accesso salva un refresh token e lo rinnova automaticamente. Il tenant può disabilitare SMTP AUTH. |
+| Outlook.com / Hotmail (2.0) | Accesso Microsoft (`connect outlook`) | Funziona con CleanYourMail 2.0, che pulisce gli account Microsoft personali tramite Microsoft Graph (solo intestazioni) invece di IMAP. |
+| Microsoft 365 (2.0) | Accesso Microsoft (`connect outlook`) | Non ancora validato. Gli account di lavoro o scuola possono funzionare se il tenant consente IMAP e un amministratore dà il consenso; l’accesso salva un refresh token e lo rinnova automaticamente. Il tenant può disabilitare SMTP AUTH. |
 | Yahoo | Password per app | Account Security → Generate app password. |
 | iCloud | Password specifica per app | Apple richiede 2FA. |
 | Fastmail | Password per app | Password IMAP/SMTP con permessi; export Sieve. |

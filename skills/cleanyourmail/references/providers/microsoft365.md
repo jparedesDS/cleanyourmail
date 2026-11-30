@@ -10,9 +10,10 @@ approve.
 - The work or school address.
 - Permission from the organization. Some block mail access for apps, or need an administrator to
   approve CleanYourMail. Never try to get around it.
-- A Microsoft application ID. The project's own ID is not shipped yet; until CleanYourMail 2.0 is
-  released this needs a self-hosted ID (`docs/MICROSOFT-OAUTH.md`). If this copy has none, stop and
-  offer the manual guide ([Outlook guide](../manual/outlook.md)).
+- A Microsoft application ID. The project's own ID ships in this copy; a self-hosted ID is optional
+  (`docs/MICROSOFT-OAUTH.md`). Work accounts are not validated yet: it may work if the organization
+  allows it. If this copy has no ID, stop and offer the manual guide
+  ([Outlook guide](../manual/outlook.md)).
 
 ## 3. Click by click
 

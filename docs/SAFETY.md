@@ -187,7 +187,7 @@ but the plan offers no unsubscribe for that sender.
 ## Microsoft Graph transport
 
 Personal Outlook.com accounts use Microsoft Graph (`[account] transport = "graph"`), implemented in
-`tools/graph.py`. This is part of 2.0, which is in progress; Outlook is not released yet. The same
+`tools/graph.py`. This is part of 2.0. The same
 rules apply, enforced by the Graph client itself:
 
 - **Headers only.** One constant, `HEADER_SELECT`, lists every field a message read may select:
@@ -251,7 +251,7 @@ repo, shell history, screenshots, JSON output, issue reports or chat. On Unix, `
 be mode 600. The state directory is created with private permissions where supported.
 
 Outlook accounts use Microsoft sign-in instead of `password_*` (personal accounts through Graph,
-2.0 in progress). `connect outlook` stores only a refresh token
+2.0). `connect outlook` stores only a refresh token
 in `~/.secrets/cleanyourmail-oauth.json`; access tokens are memory-only. The file is private and can
 be revoked from the Microsoft account.
 
