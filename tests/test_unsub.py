@@ -455,3 +455,57 @@ class MailtoRecipientsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class _FakeGraphSender:
+    def __init__(self, error=None):
+        self.sent = []
+        self.error = error
+
+    def send_mail(self, to, subject, body):
+        if self.error:
+            raise self.error
+        self.sent.append((to, subject, body))
+
+
+class GraphMailtoTest(unittest.TestCase):
+    def setUp(self):
+        self.account = Account(email="me@outlook.com", transport="graph", oauth="microsoft",
+                               auth="xoauth2", smtp_host="smtp.example.com")
+
+    def perform(self, address, graph, scopes=("mail.send", "mail.readwrite")):
+        chosen = {"mode": "mailto", "address": address, "sender": "deals@shop.example"}
+        with patch("unsub.oauth_ms.granted_scopes", return_value=set(scopes)),                 patch("unsub.smtplib.SMTP", side_effect=AssertionError("SMTP used")),                 patch("unsub.smtplib.SMTP_SSL", side_effect=AssertionError("SMTP used")):
+            return perform(self.account, "token", chosen, UnsubscribeOptions(), graph=graph)
+
+    def test_graph_mailto_sends_through_graph(self):
+        graph = _FakeGraphSender()
+        result = self.perform("unsub@shop.example,bounce@mail.shop.example", graph)
+        self.assertEqual(result.status, "sent")
+        self.assertEqual(graph.sent, [(["unsub@shop.example", "bounce@mail.shop.example"],
+                                       "unsubscribe", "unsubscribe")])
+
+    def test_graph_mailto_keeps_recipient_checks(self):
+        graph = _FakeGraphSender()
+        result = self.perform("someone@unrelated.example,unsub@shop.example", graph)
+        self.assertEqual(result.status, "manual")
+        self.assertEqual(graph.sent, [])
+
+    def test_graph_mailto_without_send_scope_is_manual(self):
+        graph = _FakeGraphSender()
+        result = self.perform("unsub@shop.example", graph, scopes=("mail.readwrite",))
+        self.assertEqual(result.status, "manual")
+        self.assertIn("needs permission to send mail", result.note)
+        self.assertEqual(graph.sent, [])
+
+    def test_graph_never_opens_smtp(self):
+        # No client at all: still manual, and the SMTP patches in perform() would raise.
+        result = self.perform("unsub@shop.example", None)
+        self.assertEqual(result.status, "manual")
+
+    def test_graph_send_error_is_failed_without_secrets(self):
+        from imap import MailError
+        result = self.perform("unsub@shop.example",
+                              _FakeGraphSender(MailError("Microsoft Graph POST failed: HTTP 500")))
+        self.assertEqual(result.status, "failed")
+        self.assertNotIn("token", result.note.lower())

@@ -200,6 +200,29 @@ class GraphCliTest(unittest.TestCase):
             self.assertEqual(self.where(message_id), "folder-inbox")
         self.assertEqual(len(self.fake.messages), 9)
 
+    def test_unsubscribe_after_moves_on_graph(self):
+        self.config.write_text(config_text(str(self.state_dir)).replace(
+            "mailto = false", "mailto = true"), encoding="utf-8")
+        for index in range(3):
+            self.fake.add_message(headers=[
+                ("From", "Letters <news@letters.example>"), ("To", "tester@outlook.com"),
+                ("Subject", f"Weekly digest {index}"),
+                ("Message-ID", f"<mt-{index}@letters.example>"),
+                ("List-Unsubscribe", "<mailto:unsub@letters.example?subject=stop>"),
+            ], received=iso(10 + index))
+        plan = self.scan_and_plan()
+        self.assertTrue([a for a in plan["actions"] if a["type"] == "unsubscribe"])
+        with patch("oauth_ms.granted_scopes", return_value={"mail.send", "mail.readwrite"}):
+            code, out, err = self.cli("unsubscribe", str(self.temp / "plan.json"), "--yes",
+                                      "--json")
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(len(self.fake.sent), 1)
+        message = self.fake.sent[0]["message"]
+        self.assertEqual(message["toRecipients"],
+                         [{"emailAddress": {"address": "unsub@letters.example"}}])
+        self.assertEqual(message["body"]["contentType"], "Text")
+        self.assertTrue(self.fake.sent[0]["saveToSentItems"])
+
     def test_undo_after_id_map_lost(self):
         news, _plan, code, out, err = self.moved_round()
         self.assertEqual(code, 0, err)

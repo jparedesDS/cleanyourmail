@@ -14,7 +14,9 @@ import urllib.request
 from dataclasses import dataclass
 from email.message import EmailMessage
 
+import oauth_ms
 from config import Account
+from imap import MailError
 from util import domain_of
 
 USER_AGENT = "CleanYourMail/1.0 (local unsubscribe)"
@@ -177,7 +179,7 @@ def checked_target(url: str, allow_http: bool = False) -> tuple[str, str]:
 
 
 def perform(account: Account, secret: str, chosen: dict, options,
-            dry_run: bool = False) -> UnsubResult:
+            dry_run: bool = False, graph=None) -> UnsubResult:
     mode = chosen.get("mode") or "manual"
     if mode in {"one-click", "http"}:
         url = chosen.get("url") or ""
@@ -204,9 +206,11 @@ def perform(account: Account, secret: str, chosen: dict, options,
                                manual_url="mailto:" + address)
         if dry_run:
             return UnsubResult("skipped", "mailto", address, note="dry run")
-        return mailto_unsubscribe(account, secret, address,
-                                  subject=chosen.get("subject") or "unsubscribe",
-                                  body=chosen.get("body") or "unsubscribe",
+        subject = chosen.get("subject") or "unsubscribe"
+        body = chosen.get("body") or "unsubscribe"
+        if account.transport == "graph":
+            return _graph_mailto(graph, address, recipients, subject, body)
+        return mailto_unsubscribe(account, secret, address, subject=subject, body=body,
                                   timeout=int(options.timeout_seconds))
     return UnsubResult("manual", mode, chosen.get("url") or chosen.get("address") or "",
                        note=chosen.get("reason") or "manual confirmation required",
@@ -310,6 +314,25 @@ def http_unsubscribe(url: str, one_click: bool = True, timeout: int = 15,
                            code=int(code), note="request accepted")
     return UnsubResult("failed", "one-click" if one_click else "http", url,
                        code=int(code), note=f"HTTP {code}")
+
+
+NEEDS_SEND_PERMISSION = ("Email unsubscribe needs permission to send mail. Run "
+                         "`python tools/mail.py connect outlook` again, or open the link yourself.")
+
+
+def _graph_mailto(graph, address: str, recipients: list[str], subject: str,
+                  body: str) -> UnsubResult:
+    """Send the mailto request through Graph. Never falls back to SMTP."""
+    manual = "mailto:" + address
+    if graph is None or "mail.send" not in oauth_ms.granted_scopes("graph"):
+        return UnsubResult("manual", "mailto", address, note=NEEDS_SEND_PERMISSION,
+                           manual_url=manual)
+    try:
+        graph.send_mail(recipients, _clean_header(subject) or "unsubscribe",
+                        _clean_body(body) or "unsubscribe")
+    except MailError as exc:
+        return UnsubResult("failed", "mailto", address, note=f"Graph send error: {exc}")
+    return UnsubResult("sent", "mailto", address, note="email sent")
 
 
 def mailto_unsubscribe(account: Account, secret: str, address: str, subject: str,

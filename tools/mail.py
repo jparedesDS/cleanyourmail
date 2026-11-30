@@ -1092,107 +1092,115 @@ def _execute_unsubs(config: Config, store: Store, journal: Journal, run: str,
         if not quiet:
             say(f"  skip   {domain:<34} {truncate(note, 60)}")
 
-    for action in actions:
-        if len(results) >= maximum:
-            warn(f"Unsubscribe limit reached ({maximum}); remaining targets were skipped.")
-            break
-        target = action.get("target") or ""
-        mode = action.get("mode") or "manual"
-        domain = action.get("domain") or ""
-        sender = action.get("sender") or ""
-        if not target:
-            skip(action, "empty target")
-            continue
-        if not config.unsubscribe.enabled:
-            skip(action, "unsubscribe is disabled by config")
-            continue
-        if action.get("category") == "spam":
-            skip(action, "spam is never unsubscribed")
-            continue
-        senders = sources.get(target)
-        if not senders:
-            skip(action, "target is not in the cached List-Unsubscribe headers; re-scan and plan")
-            continue
-        if sender.strip().lower() not in senders:
-            skip(action, "this sender did not send that List-Unsubscribe header; "
-                 "re-scan and plan")
-            continue
-        # Every sender of the list, not only the first one in the plan.
-        reason = next((found for found in (
-            sender_protected(address, config.policy.protect_domains,
-                             config.policy.protect_addresses)
-            for address in [sender, *sorted(senders)]) if found), None)
-        if reason:
-            skip(action, reason)
-            continue
-        target_domain = _unsub_domain(target)
-        if _domain_blocked(domain, config.policy.never_unsubscribe_domains) or \
-                _domain_blocked(target_domain, config.policy.never_unsubscribe_domains):
-            skip(action, "domain is on never_unsubscribe_domains")
-            continue
-        categories, cached_protected = store.sender_state(domain, sender)
-        for other in sorted({address.rsplit("@", 1)[-1] for address in senders
-                             if "@" in address} - {domain.lower()}):
-            more, protected = store.sender_state(other)
-            categories |= more
-            cached_protected = cached_protected or protected
-        if not categories:
-            skip(action, "no cached metadata for this sender; re-scan")
-            continue
-        if cached_protected:
-            skip(action, "sender/domain is protected in the current cache")
-            continue
-        if categories & {"transactional", "personal", "spam"}:
-            skip(action, "sender is now classified as " +
-                 ", ".join(sorted(categories & {"transactional", "personal", "spam"})))
-            continue
-        if mode == "one-click" and not config.unsubscribe.one_click:
-            skip(action, "one-click unsubscribe is disabled by config")
-            continue
-        if mode == "mailto" and not config.unsubscribe.mailto:
-            skip(action, "mailto unsubscribe is disabled by config")
-            continue
-        if mode == "http" and not config.unsubscribe.http_get:
-            skip(action, "HTTP GET unsubscribe is disabled by config")
-            continue
-        if mode not in {"one-click", "http", "mailto", "manual"}:
-            skip(action, f"unknown unsubscribe mode {mode!r}")
-            continue
-        previous = store.last_sent_unsub_for(domain, target)
-        if previous and previous.get("ts"):
-            previous_at = from_iso(previous.get("ts"))
-            if previous_at and (utcnow() - previous_at).days < 30:
-                result = UnsubResult("skipped", mode, target,
-                                     note=f"already requested on {previous.get('ts')}")
-                results.append(result.to_dict())
-                if not quiet:
-                    say(f"  skip   {domain} (already requested)")
+    graph_client = None
+    try:
+        for action in actions:
+            if len(results) >= maximum:
+                warn(f"Unsubscribe limit reached ({maximum}); remaining targets were skipped.")
+                break
+            target = action.get("target") or ""
+            mode = action.get("mode") or "manual"
+            domain = action.get("domain") or ""
+            sender = action.get("sender") or ""
+            if not target:
+                skip(action, "empty target")
                 continue
-        chosen = {"mode": mode, "sender": sender, "url": None, "address": None}
-        if mode == "mailto":
-            chosen["address"] = target
-            chosen["subject"] = "unsubscribe"
-            chosen["body"] = "unsubscribe"
-        else:
-            chosen["url"] = target
-        result = perform(config.account, secret, chosen, config.unsubscribe,
-                         dry_run=dry_run)
-        store.record_unsub(run=run, domain=domain, sender=sender, target=target,
-                           mode=mode, status=result.status, code=result.code,
-                           note=result.note)
-        journal.append({
-            "run": run, "account": config.account.email, "op": "unsubscribe",
-            "domain": domain, "sender": sender, "target": target, "mode": mode,
-            "status": result.status, "code": result.code, "note": result.note,
-        })
-        results.append(result.to_dict())
-        if not quiet:
-            label = result.status
-            say(f"  {label:<6} {domain:<34} {truncate(result.note, 60)}")
-            if result.manual_url:
-                say(f"  manual {truncate(result.manual_url, 90)}")
-        if result.status in {"sent", "failed"}:
-            polite_delay(config.unsubscribe.delay_seconds)
+            if not config.unsubscribe.enabled:
+                skip(action, "unsubscribe is disabled by config")
+                continue
+            if action.get("category") == "spam":
+                skip(action, "spam is never unsubscribed")
+                continue
+            senders = sources.get(target)
+            if not senders:
+                skip(action, "target is not in the cached List-Unsubscribe headers; re-scan and plan")
+                continue
+            if sender.strip().lower() not in senders:
+                skip(action, "this sender did not send that List-Unsubscribe header; "
+                     "re-scan and plan")
+                continue
+            # Every sender of the list, not only the first one in the plan.
+            reason = next((found for found in (
+                sender_protected(address, config.policy.protect_domains,
+                                 config.policy.protect_addresses)
+                for address in [sender, *sorted(senders)]) if found), None)
+            if reason:
+                skip(action, reason)
+                continue
+            target_domain = _unsub_domain(target)
+            if _domain_blocked(domain, config.policy.never_unsubscribe_domains) or \
+                    _domain_blocked(target_domain, config.policy.never_unsubscribe_domains):
+                skip(action, "domain is on never_unsubscribe_domains")
+                continue
+            categories, cached_protected = store.sender_state(domain, sender)
+            for other in sorted({address.rsplit("@", 1)[-1] for address in senders
+                                 if "@" in address} - {domain.lower()}):
+                more, protected = store.sender_state(other)
+                categories |= more
+                cached_protected = cached_protected or protected
+            if not categories:
+                skip(action, "no cached metadata for this sender; re-scan")
+                continue
+            if cached_protected:
+                skip(action, "sender/domain is protected in the current cache")
+                continue
+            if categories & {"transactional", "personal", "spam"}:
+                skip(action, "sender is now classified as " +
+                     ", ".join(sorted(categories & {"transactional", "personal", "spam"})))
+                continue
+            if mode == "one-click" and not config.unsubscribe.one_click:
+                skip(action, "one-click unsubscribe is disabled by config")
+                continue
+            if mode == "mailto" and not config.unsubscribe.mailto:
+                skip(action, "mailto unsubscribe is disabled by config")
+                continue
+            if mode == "http" and not config.unsubscribe.http_get:
+                skip(action, "HTTP GET unsubscribe is disabled by config")
+                continue
+            if mode not in {"one-click", "http", "mailto", "manual"}:
+                skip(action, f"unknown unsubscribe mode {mode!r}")
+                continue
+            previous = store.last_sent_unsub_for(domain, target)
+            if previous and previous.get("ts"):
+                previous_at = from_iso(previous.get("ts"))
+                if previous_at and (utcnow() - previous_at).days < 30:
+                    result = UnsubResult("skipped", mode, target,
+                                         note=f"already requested on {previous.get('ts')}")
+                    results.append(result.to_dict())
+                    if not quiet:
+                        say(f"  skip   {domain} (already requested)")
+                    continue
+            chosen = {"mode": mode, "sender": sender, "url": None, "address": None}
+            if mode == "mailto":
+                chosen["address"] = target
+                chosen["subject"] = "unsubscribe"
+                chosen["body"] = "unsubscribe"
+            else:
+                chosen["url"] = target
+            if (mode == "mailto" and not dry_run and graph_client is None
+                    and config.account.transport == "graph"):
+                graph_client, _ = _connect(config)  # opened only when a mailto is really sent
+            result = perform(config.account, secret, chosen, config.unsubscribe,
+                             dry_run=dry_run, graph=graph_client)
+            store.record_unsub(run=run, domain=domain, sender=sender, target=target,
+                               mode=mode, status=result.status, code=result.code,
+                               note=result.note)
+            journal.append({
+                "run": run, "account": config.account.email, "op": "unsubscribe",
+                "domain": domain, "sender": sender, "target": target, "mode": mode,
+                "status": result.status, "code": result.code, "note": result.note,
+            })
+            results.append(result.to_dict())
+            if not quiet:
+                label = result.status
+                say(f"  {label:<6} {domain:<34} {truncate(result.note, 60)}")
+                if result.manual_url:
+                    say(f"  manual {truncate(result.manual_url, 90)}")
+            if result.status in {"sent", "failed"}:
+                polite_delay(config.unsubscribe.delay_seconds)
+    finally:
+        if graph_client is not None:
+            graph_client.close()
     return results
 
 

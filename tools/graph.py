@@ -671,6 +671,17 @@ class GraphClient:
                 moved[uid] = self.ids.uid(new_id) if new_id else uid
         return moved
 
+    def send_mail(self, to: list[str], subject: str, body: str) -> None:
+        """Send one plain-text message as the signed-in user (Graph answers 202, empty body)."""
+        self._request("POST", "/me/sendMail", {
+            "message": {
+                "subject": subject,
+                "body": {"contentType": "Text", "content": body},
+                "toRecipients": [{"emailAddress": {"address": item}} for item in to],
+            },
+            "saveToSentItems": True,
+        })
+
     def unmark_deleted(self, uids: list[int]) -> None:
         """Graph has no Deleted flag, so there is nothing to undo."""
 

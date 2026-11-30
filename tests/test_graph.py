@@ -694,6 +694,16 @@ class GraphClientTest(GraphTestCase):
         # The same key syntax with a header $select is fine.
         graph._check_request("GET", "/me/messages('x')?$select=id,subject")
 
+    def test_send_mail_posts_plain_text_and_saves_to_sent(self):
+        self.client.send_mail(["a@shop.example", "b@shop.example"], "unsubscribe", "hello")
+        self.assertIn(("POST", "/me/sendMail"), self.state.requests)
+        self.assertEqual(self.state.sent, [{
+            "message": {"subject": "unsubscribe",
+                        "body": {"contentType": "Text", "content": "hello"},
+                        "toRecipients": [{"emailAddress": {"address": "a@shop.example"}},
+                                         {"emailAddress": {"address": "b@shop.example"}}]},
+            "saveToSentItems": True}])
+
     def test_nan_retry_after_waits_the_default(self):
         self.assertEqual(graph._wait("nan"), graph.DEFAULT_WAIT)
         self.assertEqual(graph._wait("inf"), graph.DEFAULT_WAIT)
