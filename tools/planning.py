@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from mailparse import choose_unsubscribe
 from reasons import KEPT_CODES
 from safety import (FREEMAIL_DOMAIN, NO_HEADERS, REPLY_PREFIX, flags_protected,
-                    sender_protected)
+                    looks_like_ai_instructions, sender_protected)
 from store import StoredMessage
 from util import days_between, from_iso, human_bytes, to_iso, truncate, utcnow
 
@@ -49,6 +49,8 @@ class Group:
     uids: dict[str, list[int]] = field(default_factory=dict)
     messages: list[dict] = field(default_factory=list)
     deferred: bool = False
+    # A subject looks like instructions to an AI: shown as a warning, never acted on.
+    suspicious: bool = False
 
     def to_dict(self, include_uids: bool = False,
                 include_messages: bool = False) -> dict:
@@ -75,6 +77,7 @@ class Group:
             "recommended": self.recommended,
             "skipped": self.skipped,
             "deferred": self.deferred,
+            "suspicious": self.suspicious,
         }
         if include_uids:
             data["uids"] = self.uids
@@ -320,6 +323,7 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
         if len(seen_subjects) >= 3:
             break
     group.samples = seen_subjects
+    group.suspicious = any(looks_like_ai_instructions(item.subject) for item in items)
 
     chosen = None
     with_unsub = [item for item in items if item.list_unsub]
@@ -421,6 +425,8 @@ def _build_group(category: str, domain: str, subscription: str, items: list[Stor
             "name": by_key[(mailbox, uid)].from_name,
             "subject": truncate(by_key[(mailbox, uid)].subject, 120),
             "date": by_key[(mailbox, uid)].date,
+            **({"suspicious": True}
+               if looks_like_ai_instructions(by_key[(mailbox, uid)].subject) else {}),
         }
         for _date, mailbox, uid in selected
         if (mailbox, uid) in by_key
@@ -609,6 +615,7 @@ def plan_from_dict(data: dict) -> Plan:
             unsub=raw.get("unsubscribe"), folder=raw.get("folder"),
             recommended=raw.get("recommended", "keep"), skipped=raw.get("skipped", {}),
             deferred=bool(raw.get("deferred", False)),
+            suspicious=bool(raw.get("suspicious", False)),
             messages=raw.get("messages", []) if isinstance(raw.get("messages"), list) else [],
         )
         plan.groups.append(group)

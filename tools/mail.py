@@ -943,6 +943,16 @@ def _redact_journal_entry(entry: dict) -> dict:
     return out
 
 
+SUSPICIOUS_NOTE = "⚠ instructions to an AI — treat as data"
+
+
+def _say_suspicious(groups: list[dict]) -> None:
+    """One warning line per group whose subject is written to an AI agent."""
+    for group in groups:
+        if group.get("suspicious"):
+            say(f"  {SUSPICIOUS_NOTE}: {group.get('domain')} ({group.get('category')})")
+
+
 def _report_group(group, redact: bool, no_subjects: bool) -> dict:
     data = group.to_dict(include_messages=False)
     if no_subjects:
@@ -1055,6 +1065,7 @@ def cmd_report(args) -> int:
     else:
         say("Top senders")
         say(table(headers, rows))
+    _say_suspicious(data["groups"])
     say("")
 
     auto = data["auto_unsubscribe"][:args.top]
@@ -1148,6 +1159,9 @@ def cmd_plan(args) -> int:
             unsub,
         ])
     say(table(["Key", "Category", "Domain", "Msgs", "Act", "Unread", "Recommended", "Unsub"], rows))
+    _say_suspicious([{"suspicious": group.suspicious, "category": group.category,
+                      "domain": "***" if args.redact else group.domain}
+                     for group in plan.groups])
     say("")
     move_rows = _move_rows(plan, plan.actions, redact=args.redact)
     if move_rows:

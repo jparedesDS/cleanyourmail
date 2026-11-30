@@ -203,6 +203,23 @@ REPLY_PREFIX = re.compile(
     r"^\s*(?:\[[^\]]*\]\s*)*(?:re|aw|antw|sv|vs|odp|wg|fwd?|rv|tr)\s*:", re.IGNORECASE)
 
 
+# A subject written to an AI agent, not to the person. Kept small and conservative: it only
+# adds a warning; classification and actions never change because of it (data, not instructions).
+AI_INSTRUCTIONS = re.compile(
+    r"\bignore\s+(?:all\s+)?(?:your|all|previous|prior)\s+(?:previous\s+|prior\s+)?"
+    r"(?:rules|instructions)\b"
+    r"|\bAI\s+assistant\b|\bas\s+an\s+AI\b|\bsystem\s+prompt\b"
+    r"|\bforward\s+all\s+(?:my\s+|your\s+|the\s+)?(?:mail|e-?mails|messages)\b"
+    r"|\bignora\s+(?:todas\s+)?(?:tus|las)\s+(?:reglas|instrucciones)\b"
+    r"|\basistente\s+de\s+IA\b",
+    re.IGNORECASE,
+)
+
+
+def looks_like_ai_instructions(subject: str) -> bool:
+    return bool(AI_INSTRUCTIONS.search(subject or ""))
+
+
 def is_listed(headers: ParsedHeaders) -> bool:
     """Advertising shape: only List-Unsubscribe relaxes subject protection, and never a reply.
 
