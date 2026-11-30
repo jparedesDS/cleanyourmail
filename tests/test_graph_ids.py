@@ -1,0 +1,74 @@
+from __future__ import annotations
+
+import os
+import stat
+import unittest
+
+from helpers import TempDir
+
+from graph_ids import IdMap
+
+
+class IdMapTest(unittest.TestCase):
+    def setUp(self):
+        self._temp = TempDir()
+        self.temp = self._temp.__enter__()
+        self.path = self.temp / "state" / "graph-ids.sqlite3"
+
+    def tearDown(self):
+        self._temp.__exit__(None, None, None)
+
+    def test_uid_is_stable_across_reopen(self):
+        first = IdMap(self.path)
+        uid = first.uid("AAA=")
+        self.assertEqual(uid, 1)
+        self.assertEqual(first.uid("AAA="), uid)
+        first.close()
+        second = IdMap(self.path)
+        self.assertEqual(second.uid("AAA="), uid)
+        self.assertEqual(second.immutable_id(uid), "AAA=")
+        self.assertIsNone(second.immutable_id(99))
+        second.close()
+
+    def test_two_ids_get_distinct_uids(self):
+        ids = IdMap(self.path)
+        self.assertNotEqual(ids.uid("AAA="), ids.uid("BBB="))
+        ids.close()
+
+    def test_uidvalidity_per_folder_stable(self):
+        ids = IdMap(self.path)
+        inbox = ids.uidvalidity("folder-inbox")
+        junk = ids.uidvalidity("folder-junk")
+        self.assertEqual(inbox, 1)
+        self.assertNotEqual(inbox, junk)
+        ids.close()
+        again = IdMap(self.path)
+        self.assertEqual(again.uidvalidity("folder-inbox"), inbox)
+        again.close()
+
+    def test_adopt_conflict_raises(self):
+        ids = IdMap(self.path)
+        ids.adopt(5, "AAA=")
+        with self.assertRaises(ValueError):
+            ids.adopt(5, "BBB=")
+        with self.assertRaises(ValueError):
+            ids.adopt(6, "AAA=")
+        ids.close()
+
+    def test_adopt_then_lookup(self):
+        ids = IdMap(self.path)
+        ids.adopt(41, "AAA=")
+        ids.adopt(41, "AAA=")
+        self.assertEqual(ids.uid("AAA="), 41)
+        self.assertEqual(ids.immutable_id(41), "AAA=")
+        self.assertEqual(ids.uid("BBB="), 42)
+        ids.close()
+
+    @unittest.skipIf(os.name == "nt", "POSIX permissions only")
+    def test_file_is_private_on_posix(self):
+        IdMap(self.path).close()
+        self.assertEqual(stat.S_IMODE(self.path.stat().st_mode), 0o600)
+
+
+if __name__ == "__main__":
+    unittest.main()
