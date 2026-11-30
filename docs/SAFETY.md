@@ -192,7 +192,9 @@ rules apply, enforced by the Graph client itself:
 - **Immutable IDs and a local map.** The plan and journal use integer UIDs, so Graph's immutable IDs
   are mapped to local UIDs in `graph-ids.sqlite3` under the state folder. It is separate from
   `cache.sqlite3`, which is unchanged. Undo still works if that file is lost: the journal keeps the
-  Graph IDs, and the `internetMessageId` is verified before a message is moved back.
+  Graph IDs, and the `internetMessageId` is verified before a message is moved back. Each map file
+  carries a random number drawn when it is created, so a new map (file deleted, another computer)
+  always reports a new UIDVALIDITY: the next scan drops the old cache and `apply` refuses older plans.
 - **Batches and throttling.** `$batch` carries at most 4 requests (Outlook allows 4 concurrent
   requests per mailbox). On a 429, 503 or 504 the client honors `Retry-After` up to 3 retries of at
   most 60 seconds each, then says to wait a few minutes and run the same command again. A move cut

@@ -3,9 +3,16 @@
 The IMAP-shaped plan and journal code needs integer UIDs and UIDVALIDITY values. Graph has
 neither, so this keeps a private SQLite file that assigns them. It is a separate file from
 cache.sqlite3 so the shared metadata cache is never changed.
+
+Each map file draws a random epoch when it is created. UIDVALIDITY is
+`epoch * 1000 + folder number`, so a recreated or different map file (deleted, or another
+machine) always reports a new UIDVALIDITY: the scan then drops cached rows and apply refuses
+plans made against the old numbering. The epoch is 1..2**20, so the value stays below 2**31
+and fits both a signed SQLite INTEGER and IMAP's 32-bit unsigned UIDVALIDITY.
 """
 from __future__ import annotations
 
+import secrets
 import sqlite3
 from pathlib import Path
 
@@ -20,7 +27,13 @@ CREATE TABLE IF NOT EXISTS folders (
     uidvalidity INTEGER PRIMARY KEY AUTOINCREMENT,
     folder_id TEXT UNIQUE NOT NULL
 );
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value INTEGER NOT NULL
+);
 """
+EPOCH_LIMIT = 2 ** 20
+FOLDERS_PER_EPOCH = 1000
 
 
 class IdMap:
@@ -30,7 +43,11 @@ class IdMap:
         self.connection = sqlite3.connect(str(self.path), timeout=30)
         self.connection.execute("PRAGMA busy_timeout = 30000")
         self.connection.executescript(SCHEMA)
+        self.connection.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('epoch', ?)",
+                                (secrets.randbelow(EPOCH_LIMIT) + 1,))
         self.connection.commit()
+        self.epoch = int(self.connection.execute(
+            "SELECT value FROM meta WHERE key = 'epoch'").fetchone()[0])
         ensure_private_file(self.path)
 
     def uid(self, immutable_id: str) -> int:
@@ -64,14 +81,19 @@ class IdMap:
         self.connection.commit()
 
     def uidvalidity(self, folder_id: str) -> int:
+        """This file's epoch folded with the folder's number (see the module docstring)."""
         row = self.connection.execute(
             "SELECT uidvalidity FROM folders WHERE folder_id = ?", (folder_id,)).fetchone()
         if row:
-            return int(row[0])
-        cursor = self.connection.execute(
-            "INSERT INTO folders (folder_id) VALUES (?)", (folder_id,))
-        self.connection.commit()
-        return int(cursor.lastrowid)
+            number = int(row[0])
+        else:
+            cursor = self.connection.execute(
+                "INSERT INTO folders (folder_id) VALUES (?)", (folder_id,))
+            self.connection.commit()
+            number = int(cursor.lastrowid)
+        # A folder number above 999 runs into the next epoch's range; it only collides when
+        # a recreated map also drew that neighbouring epoch.
+        return self.epoch * FOLDERS_PER_EPOCH + number
 
     def close(self) -> None:
         try:

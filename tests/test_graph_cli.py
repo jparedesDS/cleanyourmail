@@ -260,6 +260,46 @@ class GraphCliTest(unittest.TestCase):
             self.assertEqual(self.where(message_id), "folder-inbox")
         self.assertEqual(len(self.fake.messages), 12)  # 9 seeded + 3 new, no duplicates
 
+    def add_sender(self, name: str, count: int, days: float) -> list[str]:
+        return [self.fake.add_message(headers=[
+            ("From", f"{name.title()} <news@{name}.example>"), ("To", "tester@outlook.com"),
+            ("Subject", f"{name.title()} digest {index}"),
+            ("Message-ID", f"<{name}-{index}@{name}.example>"),
+            ("List-Unsubscribe", f"<https://{name}.example/u>"),
+        ], received=iso(days + index)) for index in range(count)]
+
+    def test_recreated_id_map_refuses_old_plan(self):
+        alpha = self.add_sender("alpha", 3, 40)
+        plan = self.scan_and_plan()
+        self.assertTrue([g for g in plan["groups"] if g["domain"] == "alpha.example"])
+        (self.state_path / "graph-ids.sqlite3").unlink()
+        beta = self.add_sender("beta", 3, 35)
+        code, out, err = self.cli("scan")
+        self.assertEqual(code, 0, err)
+        self.assertIn("UIDVALIDITY changed", err)
+        code, out, err = self.apply()
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("UIDVALIDITY changed", out + err)
+        for message_id in alpha + beta:
+            self.assertEqual(self.where(message_id), "folder-inbox")
+
+    def test_recreated_id_map_resets_stale_cache(self):
+        self.add_sender("alpha", 5, 200)
+        code, out, err = self.cli("scan")
+        self.assertEqual(code, 0, err)
+        (self.state_path / "graph-ids.sqlite3").unlink()
+        self.add_sender("beta", 2, 35)  # takes UIDs 1-2; alpha's rows 3-5 sit outside the window
+        code, out, err = self.cli("scan", "--days", "60")
+        self.assertEqual(code, 0, err)
+        import store
+        cache = store.Store(self.state_path / "cache.sqlite3")
+        try:
+            senders = {row[0] for row in cache.connection.execute(
+                "SELECT from_addr FROM messages")}
+        finally:
+            cache.close()
+        self.assertEqual(senders, {"news@beta.example"})
+
     def test_undo_ignores_conflicting_id_map(self):
         news, _plan, code, out, err = self.moved_round()
         self.assertEqual(code, 0, err)

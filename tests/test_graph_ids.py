@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import stat
 import unittest
+from unittest.mock import patch
 
 from helpers import TempDir
 
@@ -39,11 +40,31 @@ class IdMapTest(unittest.TestCase):
         ids = IdMap(self.path)
         inbox = ids.uidvalidity("folder-inbox")
         junk = ids.uidvalidity("folder-junk")
-        self.assertEqual(inbox, 1)
         self.assertNotEqual(inbox, junk)
+        self.assertTrue(0 < inbox < 2 ** 31 and 0 < junk < 2 ** 31)
         ids.close()
         again = IdMap(self.path)
         self.assertEqual(again.uidvalidity("folder-inbox"), inbox)
+        again.close()
+
+    def test_recreated_map_changes_uidvalidity(self):
+        seen = set()
+        for _ in range(5):
+            ids = IdMap(self.path)
+            seen.add(ids.uidvalidity("folder-inbox"))
+            ids.close()
+            self.path.unlink()
+        self.assertEqual(len(seen), 5)
+
+    def test_uidvalidity_includes_file_epoch(self):
+        with patch("graph_ids.secrets.randbelow", return_value=41):
+            ids = IdMap(self.path)
+        self.assertEqual(ids.uidvalidity("folder-inbox"), 42 * 1000 + 1)
+        self.assertEqual(ids.uidvalidity("folder-junk"), 42 * 1000 + 2)
+        ids.close()
+        with patch("graph_ids.secrets.randbelow", return_value=7):
+            again = IdMap(self.path)  # the epoch is read from the file, not drawn again
+        self.assertEqual(again.uidvalidity("folder-inbox"), 42 * 1000 + 1)
         again.close()
 
     def test_adopt_conflict_raises(self):
