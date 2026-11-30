@@ -44,6 +44,18 @@ python tools/mail.py init --email you@outlook.com --secret-file ~/.secrets/clean
 python tools/mail.py connect outlook
 ```
 
+For Outlook.com through Graph (2.0, in progress; Outlook is not released yet), use a throwaway
+mailbox and follow this order. `init` writes `transport = "graph"` for the address:
+
+1. `python tools/mail.py connect outlook`, then `doctor`: it shows the Graph scopes and whether
+   `Mail.Send` is granted.
+2. `scan` and `report`: headers only; protected and header-less mail is kept.
+3. `plan`, then `apply <plan.json> --yes --action move --limit 5`. Keep `--limit 5`.
+4. `journal`, then `undo --run <run> --yes`. Confirm the five messages are back in the inbox.
+5. Only after undo works, run `unsubscribe <plan.json> --yes --limit 1`. Undo comes before
+   unsubscribe because an unsubscribe cannot be reversed.
+6. Check that `rules --format sieve` is refused on the Graph account.
+
 For Gmail, save the App Password locally before the sequence:
 
 ```bash
@@ -58,7 +70,7 @@ Mark a provider as tested only after `undo` succeeds. Record the result here wit
 | Provider | Auth | Version | Date | Result | Notes |
 |---|---|---|---|---|---|
 | Gmail / Google Workspace | App Password | 1.2.0 | 2026-11-10 | pass | Folders and archive verified; undo restored both. One-click tested against a synthetic target; no real sender was unsubscribed. |
-| Outlook.com / Microsoft 365 | Microsoft sign-in (`connect outlook`) | 1.2.0 | 2026-11-10 | partial | Implementation and offline tests pass. Real IMAP is blocked: Microsoft 365 may need tenant admin consent; for Outlook.com personal, sign-in succeeds but Microsoft's IMAP servers refuse the session (`User is authenticated but not connected`, measured 2026-11-29, reported since October 2026, no confirmed fix). 2.0 moves personal accounts to Microsoft Graph. |
+| Outlook.com / Microsoft 365 | Microsoft sign-in (`connect outlook`) | 1.2.0 | 2026-11-10 | partial | Implementation and offline tests pass. Real IMAP is blocked: Microsoft 365 may need tenant admin consent; for Outlook.com personal, sign-in succeeds but Microsoft's IMAP servers refuse the session (`User is authenticated but not connected`, measured 2026-11-29, reported since October 2026, no confirmed fix). 2.0 moves personal accounts to Microsoft Graph (in progress; not yet validated on a real mailbox). |
 | Yahoo | App Password | | | pending | |
 | iCloud | App-specific password | | | pending | |
 | Fastmail | App Password | | | pending | |

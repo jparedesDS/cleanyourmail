@@ -173,6 +173,42 @@ can contain a shell command, and an unsubscribe URL can point at a private servi
 The CLI itself does not interpret email text as instructions. The risk is the agent reading a
 subject/sample and following it. Keep the plan review human.
 
+## Microsoft Graph transport
+
+Personal Outlook.com accounts use Microsoft Graph (`[account] transport = "graph"`), implemented in
+`tools/graph.py`. This is part of 2.0, which is in progress; Outlook is not released yet. The same
+rules apply, enforced by the Graph client itself:
+
+- **Headers only.** One constant, `HEADER_SELECT`, lists every field a message read may select:
+  `id,parentFolderId,receivedDateTime,isRead,flag,internetMessageId,conversationId,from,sender,toRecipients,subject,internetMessageHeaders`.
+  The client refuses any `GET` on a messages path without `$select`, any `$select` outside the
+  header fields, and any path with `body`, `bodyPreview`, `uniqueBody`, `attachments`, `$value` or
+  `mime`.
+- **Method allowlist.** Only `GET` and `POST`. A `POST` goes only to `/move`, `/mailFolders`,
+  `/childFolders`, `/$batch` or `/sendMail`, and every sub-request inside a `$batch` is checked the
+  same way. Everything else is refused: never `DELETE`, never `permanentDelete`, never the beta
+  `/unsubscribe` action. Moves go to a folder, so Graph mail is never permanently deleted by this tool.
+- **Every request** sends `Prefer: IdType="ImmutableId"`, so a message keeps its ID when it moves.
+- **Immutable IDs and a local map.** The plan and journal use integer UIDs, so Graph's immutable IDs
+  are mapped to local UIDs in `graph-ids.sqlite3` under the state folder. It is separate from
+  `cache.sqlite3`, which is unchanged. Undo still works if that file is lost: the journal keeps the
+  Graph IDs, and the `internetMessageId` is verified before a message is moved back.
+- **Batches and throttling.** `$batch` carries at most 4 requests (Outlook allows 4 concurrent
+  requests per mailbox). On a 429, 503 or 504 the client honors `Retry-After` up to 3 retries of at
+  most 60 seconds each, then says to wait a few minutes and run the same command again. A move cut
+  short journals what already moved.
+- **No proxy, no redirects.** The Graph client ignores the system proxy and follows no redirect, so
+  the bearer token cannot be sent to another host.
+- **Special folders by well-known name only** (`inbox`, `junkemail`, `archive`, `deleteditems`,
+  `sentitems`). A missing one means refuse; a display name is never guessed.
+- **No headers, no move.** A message with neither From nor Message-ID is kept as personal
+  (`no_headers`). This applies to IMAP too.
+- **Answered.** Replied or forwarded mail is detected through the `0x1081` extended property. If
+  that is unavailable, the fallback is a conversation present in Sent Items.
+- **Unsubscribe.** A `mailto:` request goes through Graph `sendMail`, only with `Mail.Send`; never SMTP.
+- **Work tenants.** If access or consent is denied, every command prints a message to forward to
+  your IT team with the client ID and the permissions.
+
 ## Secrets
 
 Recommended: a private file filled by `python tools/mail.py secret`:
@@ -193,8 +229,8 @@ Inline `password = "..."` works but produces a warning. Do not use it. Do not pu
 repo, shell history, screenshots, JSON output, issue reports or chat. On Unix, `password_file` should
 be mode 600. The state directory is created with private permissions where supported.
 
-Outlook/Microsoft 365 work accounts use Microsoft sign-in instead of `password_*` (personal
-Outlook.com/Hotmail accounts do not work today). `connect outlook` stores only a refresh token
+Outlook accounts use Microsoft sign-in instead of `password_*` (personal accounts through Graph,
+2.0 in progress). `connect outlook` stores only a refresh token
 in `~/.secrets/cleanyourmail-oauth.json`; access tokens are memory-only. The file is private and can
 be revoked from the Microsoft account.
 
@@ -242,6 +278,15 @@ These are known and accepted in 2.0. Each errs on the safe side or is documented
   shape cannot be used.
 - **Slow DNS.** The address lookup for an unsubscribe URL has no timeout of its own, so a slow
   resolver can exceed `timeout_seconds`.
+- **Graph: answered detection.** If the reply marker is unavailable, a message counts as answered
+  when its conversation is in Sent Items. That can protect a few more messages, or miss one answered
+  outside Sent Items.
+- **Graph: read state.** A moved message keeps its read or unread state.
+- **Graph: Junk retention.** Outlook decides how long Junk is kept, as with any provider.
+- **Graph: twice the requests.** Graph checks each message's folder before moving it, so a move uses
+  about twice the requests.
+- **Graph: no system proxy or redirects.** A network that only allows a proxy cannot reach Graph.
+  This is deliberate: it keeps the token from leaving for another host.
 - **Proton with `--ssl`.** `init --ssl` for Proton keeps Bridge's STARTTLS port 1143 with implicit
   TLS, which does not match. Remove `--ssl` or fix `imap_port` and `imap_starttls` by hand.
 

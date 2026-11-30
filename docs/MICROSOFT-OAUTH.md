@@ -8,6 +8,30 @@ The CLI stores only a refresh token, in `~/.secrets/cleanyourmail-oauth.json`, a
 access token when a command needs it. Gmail still uses an App Password; this page is only for
 Microsoft accounts.
 
+## Graph or IMAP
+
+CleanYourMail 2.0 (in progress, not released yet) has two transports for Microsoft accounts. The
+`[account] transport` setting picks one: `"graph"` or `"imap"`. A config without it means `imap`.
+
+- **`graph` (Microsoft Graph)** is what `init` writes for personal Outlook.com, Hotmail, Live and
+  MSN addresses, including regional domains. IMAP does not work for these accounts: sign-in, consent
+  and token succeed, then Microsoft refuses the session with `User is authenticated but not
+  connected`. Graph does not use IMAP, so it does not hit that failure. It requires `oauth =
+  "microsoft"`.
+- **`imap`** stays available as `transport = "imap"` and is what work/school accounts keep by
+  default. `init --transport graph` opts a work/school account in to Graph.
+
+The Graph sign-in asks for these delegated scopes:
+
+- `openid profile email offline_access`
+- `https://graph.microsoft.com/Mail.ReadWrite` reads headers and files mail.
+- `https://graph.microsoft.com/Mail.Send` only when `unsubscribe.mailto` is `true`. Without it, a
+  `mailto:` unsubscribe is shown as a manual step. Graph never falls back to SMTP.
+
+The refresh token store keeps a separate entry per transport: `microsoft` for IMAP and
+`microsoft-graph` for Graph. An IMAP sign-in is not reused for Graph; run `connect outlook` again
+after switching.
+
 ## Creating a tenant
 
 If <https://entra.microsoft.com> returns `AADSTS50020`, the Microsoft account has no tenant yet.
@@ -39,8 +63,11 @@ anything: they only sign in and consent. This page is for the maintainer or a se
    **Yes**. Save.
 8. Open **API permissions** -> **Add a permission** -> **Microsoft Graph** -> **Delegated
    permissions** and add:
-   - `IMAP.AccessAsUser.All`
-   - `SMTP.Send` (only needed for `mailto:` unsubscribe requests)
+   - `Mail.ReadWrite` (Graph transport)
+   - `Mail.Send` (Graph transport; only used for `mailto:` unsubscribe requests)
+   - `offline_access`
+   - `IMAP.AccessAsUser.All` and `SMTP.Send` only if you also want the IMAP fallback
+     (`transport = "imap"`; `SMTP.Send` is only for `mailto:` unsubscribe requests)
 
    In some tenants these appear under **Office 365 Exchange Online** instead. Either location exposes
    the delegated permission; use the one your tenant shows. Do **not** add the application
@@ -80,8 +107,9 @@ publishes one.
   accounts. Sign-in, consent and token succeed, then Microsoft's IMAP servers refuse the session with
   `User is authenticated but not connected` (measured 2026-11-29; Microsoft Q&A reports it since
   October 2026 and a Microsoft moderator calls it server-side; no confirmed IMAP fix).
-- **Direction:** CleanYourMail 2.0 (in progress) moves personal Microsoft accounts to Microsoft Graph;
-  a throwaway test on 2026-11-29 confirmed Graph reads headers and moves mail reversibly.
+- **Direction:** CleanYourMail 2.0 (in progress) moves personal Microsoft accounts to Microsoft Graph
+  (`transport = "graph"`, see above); a throwaway test on 2026-11-29 confirmed Graph reads headers and
+  moves mail reversibly. Outlook is not released yet, and the project client ID is not shipped yet.
 - **Do not switch to application permissions** (`IMAP.AccessAsApp` / `SMTP.SendAsApp`) as a workaround.
   They require a client secret, the app-only client-credentials flow and Exchange service-principal
   registration; they do not support consumer Outlook.com.
@@ -94,7 +122,8 @@ python tools/mail.py connect outlook
 python tools/mail.py doctor
 ```
 
-`init` writes `auth = "xoauth2"` and `oauth = "microsoft"` automatically for Outlook domains.
+For Outlook.com, Hotmail, Live and MSN addresses, `init` writes `transport = "graph"` and
+`oauth = "microsoft"`. `init --transport imap` keeps IMAP instead (`auth = "xoauth2"`).
 For a work/school Microsoft 365 account with a custom domain, pass the host and auth explicitly:
 
 ```bash
@@ -113,6 +142,10 @@ python tools/mail.py connect outlook --no-wait
 python tools/mail.py connect outlook --wait
 ```
 
+If a work/school tenant denies access or consent, every command prints a plain-words message to
+forward to your IT team. It names the application ID and the delegated permissions to approve
+(`Mail.ReadWrite`, and `Mail.Send` for `mailto:` unsubscribe). There is no admin-consent link yet.
+
 ## Token storage
 
 - Default path: `~/.secrets/cleanyourmail-oauth.json`.
@@ -120,6 +153,7 @@ python tools/mail.py connect outlook --wait
 - On macOS and Linux the file and its directory are restricted to the owner (`0600`/`0700`).
 - On Windows it lives under the user profile. You can tighten it further with
   `icacls "%USERPROFILE%\.secrets" /inheritance:r /grant:r "%USERNAME%:F"`.
+- It holds one entry per transport (`microsoft` for IMAP, `microsoft-graph` for Graph).
 - The file contains a refresh token, never the account password and never an access token.
 
 Revoke access at any time:
@@ -133,13 +167,13 @@ Revoke access at any time:
 |---|---|---|
 | `No Microsoft application ID configured` | No client ID in the config or environment | Set `oauth_client_id` or `CYM_MS_CLIENT_ID` |
 | `AADSTS700016` | The client ID does not exist in that tenant | Copy the Application (client) ID again |
-| `AADSTS65001` / consent required | The work/school tenant has not granted consent | Ask the administrator to grant consent for `IMAP.AccessAsUser.All` |
+| `AADSTS65001` / consent required | The work/school tenant has not granted consent | Ask the administrator to grant consent for `Mail.ReadWrite` (Graph) or `IMAP.AccessAsUser.All` (IMAP) |
 | `AADSTS50020` | The Microsoft account has no tenant, or the tenant does not allow it | Create a tenant at <https://azure.microsoft.com/free/> or with the Microsoft 365 Developer Program, or use an account from an existing tenant |
 | `AADSTS50020` when opening the Azure portal | A personal Microsoft account has no tenant yet | Sign up for Azure first; `entra.microsoft.com` alone does not create one |
 | `AADSTS70002` / "client application must be marked as 'mobile'" | Public client flows are disabled | **Authentication** -> **Allow public client flows** -> **Yes**, or set `"allowPublicClient": true` in the manifest |
-| `User is authenticated but not connected` | Personal accounts: Microsoft-side IMAP refusal since October 2026 (no confirmed fix). Work/school: consent incomplete, or IMAP is off | Personal: wait for CleanYourMail 2.0 (Microsoft Graph). Work/school: check the IMAP toggle and grant admin consent |
+| `User is authenticated but not connected` | Personal accounts: Microsoft-side IMAP refusal since October 2026 (no confirmed fix). Work/school: consent incomplete, or IMAP is off | Personal: use the Graph transport (`transport = "graph"`, 2.0 in progress). Work/school: check the IMAP toggle and grant admin consent |
 | `invalid_grant` | The refresh token expired or was revoked | Run `connect outlook` again |
-| `SMTP AUTH is disabled` | The tenant blocks outgoing SMTP | Use the sender's manual unsubscribe page; IMAP still works |
+| `SMTP AUTH is disabled` | The tenant blocks outgoing SMTP (IMAP transport) | Use the sender's manual unsubscribe page; IMAP still works |
 
 `connect outlook` never asks for the account password. If a page asks for it, it is the normal
 Microsoft sign-in page; the password stays between the person and Microsoft.

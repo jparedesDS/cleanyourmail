@@ -24,6 +24,15 @@ All notable changes to CleanYourMail are documented here. The format is based on
   names they already have.
 - `init --port`, `--ssl` and `--starttls` choose the connection type; the matching port is picked
   for you.
+- Microsoft Graph transport for personal Outlook.com, Hotmail, Live and MSN accounts (2.0 in
+  progress; Outlook is not released yet and the project app ID is not shipped yet).
+  `[account] transport = "graph"` or `"imap"`; `init` writes `graph` for those domains and
+  `init --transport graph` opts a work account in. It reads headers only, never sends `DELETE`,
+  keeps Graph IDs in `graph-ids.sqlite3` (the journal also keeps them, so undo works without it),
+  and sends `mailto:` unsubscribe only with the `Mail.Send` permission. `rules --format sieve` is
+  refused on a Graph account. If a work tenant denies consent, commands print a message to forward
+  to your IT team.
+- A message with neither From nor Message-ID is kept as personal (`no_headers`), on IMAP too.
 
 ### Changed
 

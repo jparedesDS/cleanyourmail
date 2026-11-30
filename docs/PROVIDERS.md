@@ -1,6 +1,7 @@
 # Providers
 
-CleanYourMail speaks IMAP for reading and SMTP for `mailto:` unsubscribe. It uses the provider's
+CleanYourMail speaks IMAP for reading and SMTP for `mailto:` unsubscribe. Personal Outlook.com
+accounts use Microsoft Graph instead (see below). It uses the provider's
 special-use folders for Junk and Archive; if a folder is missing and cannot be resolved by a known
 name, it refuses rather than guessing. It resolves the Trash only to report it in `doctor` and never
 moves mail there.
@@ -13,7 +14,7 @@ them in `[account]`.
 | Provider | IMAP | SMTP | Auth | Notes |
 |---|---|---|---|---|
 | Gmail / Google Workspace | `imap.gmail.com:993` TLS | `smtp.gmail.com:587` STARTTLS | App Password | 2FA required; IMAP must be enabled. Labels, All Mail, Junk. |
-| Outlook.com | `outlook.office365.com:993` TLS | `smtp.office365.com:587` STARTTLS | OAuth2 (`xoauth2`) | `connect outlook`; tenant may disable SMTP AUTH. |
+| Outlook.com | Microsoft Graph (`transport = "graph"`), no IMAP host | `Mail.Send` via Graph | OAuth2 (`oauth = "microsoft"`) | `connect outlook`; 2.0 in progress, not released yet. |
 | Microsoft 365 (work/school) | `outlook.office365.com:993` TLS | `smtp.office365.com:587` STARTTLS | OAuth2 (`xoauth2`) | `connect outlook`; admin must consent and allow IMAP. |
 | Yahoo | `imap.mail.yahoo.com:993` TLS | `smtp.mail.yahoo.com:465` TLS | App Password | Generate in Account Security. |
 | iCloud | `imap.mail.me.com:993` TLS | `smtp.mail.me.com:587` STARTTLS | App-specific password | Apple 2FA required. |
@@ -46,6 +47,32 @@ Google Workspace administrators can disable IMAP or app passwords. If `doctor` f
 authentication or "IMAP disabled", stop; do not try to bypass the administrator.
 
 ## Outlook.com / Microsoft 365
+
+**Outlook.com, Hotmail, Live and MSN (personal) use Microsoft Graph.** `init` writes
+`transport = "graph"` and `oauth = "microsoft"` for these domains, including regional ones.
+`init --transport graph` opts a work/school account in; a config without `transport` means IMAP.
+CleanYourMail 2.0 is in progress and Outlook is not released yet; the project's public client ID is
+not shipped yet. See [MICROSOFT-OAUTH.md](MICROSOFT-OAUTH.md) for the scopes and
+[SAFETY.md](SAFETY.md) for what Graph may and may not do.
+
+```toml
+[account]
+email = "you@outlook.com"
+transport = "graph"
+oauth = "microsoft"
+```
+
+Graph differences:
+
+- Special folders are found by Graph's well-known names only (`inbox`, `junkemail`, `archive`,
+  `deleteditems`, `sentitems`); localized display names are fine. If one is missing, the CLI
+  refuses. Trash (Deleted Items) is only reported, never used.
+- `mailto:` unsubscribe is sent through Graph `sendMail` and only when the `Mail.Send` permission was
+  granted; otherwise it is a manual step. SMTP is never used with Graph.
+- `rules --format sieve` is refused on a Graph account (an Outlook rules guide comes later). Gmail
+  XML is unaffected.
+
+The IMAP settings below apply to `transport = "imap"` (work/school accounts by default).
 
 Microsoft has retired basic authentication for IMAP/POP/SMTP. Use the built-in Microsoft sign-in:
 
@@ -87,7 +114,7 @@ are the maintainer or a self-hoster.
 - **Outlook.com/Hotmail/Live personal:** sign-in works, then Microsoft's IMAP servers refuse the
   session with `User is authenticated but not connected` (measured 2026-11-29; reported since October
   2026; Microsoft-side, no confirmed IMAP fix). Publisher verification does not apply to personal
-  accounts. CleanYourMail 2.0 (in progress) moves them to Microsoft Graph. Microsoft 365 work/school
+  accounts. CleanYourMail 2.0 (in progress) moves them to Microsoft Graph (above). Microsoft 365 work/school
   accounts may need administrator consent; see [MICROSOFT-OAUTH.md](MICROSOFT-OAUTH.md).
 - SMTP AUTH is often disabled for Microsoft 365 tenants. A `mailto:` unsubscribe may fail; use the
   sender's manual preference page instead.

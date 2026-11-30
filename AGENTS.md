@@ -36,6 +36,8 @@ longer without making it safer or clearer is probably a bad change.
 | `tools/config.py` | TOML loading, provider presets, secrets, validation. |
 | `tools/oauth_ms.py` | Microsoft device-code sign-in and local refresh-token store. |
 | `tools/imap.py` | Minimal IMAP client, special folders, moves, Gmail archive, UIDPLUS guards. |
+| `tools/graph.py` | Microsoft Graph transport: headers-only `$select`, GET/POST allowlist, `$batch`, throttling. Never `DELETE`. |
+| `tools/graph_ids.py` | Local map from Graph immutable IDs to integer UIDs (`graph-ids.sqlite3`). |
 | `tools/mailparse.py` | Header parsing and `List-Unsubscribe` selection. |
 | `tools/safety.py` | Classification and protected-mail rules. |
 | `tools/planning.py` | Groups, plan JSON, action generation. |

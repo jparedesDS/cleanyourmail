@@ -83,7 +83,7 @@ rotate the secret if the file was ever shared.
 - Outlook/Microsoft 365 work accounts: basic auth is disabled. Run `python tools/mail.py connect
   outlook`; the CLI signs in with Microsoft, stores a refresh token and refreshes it automatically.
   Personal Outlook.com/Hotmail accounts sign in but Microsoft's IMAP servers refuse the session
-  today.
+  today; they use `transport = "graph"` (2.0 in progress), see the Graph entries below.
 - Proton: use the Proton Bridge password, not the Proton login password, and make sure Bridge is
   running.
 - A work/school tenant may block IMAP. Stop and ask the administrator; do not bypass policy.
@@ -112,9 +112,28 @@ one-time registration is in [MICROSOFT-OAUTH.md](MICROSOFT-OAUTH.md).
 The refresh token expired or was revoked. Run `connect outlook` again. Changing the account password,
 revoking the app in Microsoft, or an administrator policy can invalidate it.
 
+### Graph: `Microsoft refused the sign-in token` (401)
+
+The Graph access token was rejected. Run `python tools/mail.py connect outlook` to sign in again.
+An IMAP sign-in is not reused for Graph (separate `microsoft` and `microsoft-graph` entries), so
+sign in again after switching `transport`.
+
+### Graph: `Your organization has not approved CleanYourMail`
+
+A work/school tenant denied access or consent. Forward the message the command printed to your IT
+team: it names the application ID and the delegated permissions (`Mail.ReadWrite`, and `Mail.Send`
+for `mailto:` unsubscribe). Do not try to bypass tenant policy.
+
+### Graph: `Microsoft is limiting requests right now`
+
+Outlook throttled the mailbox. The client already waited and retried up to 3 times (honoring
+`Retry-After`, 60 seconds at most each). Wait a few minutes and run the same command again. If a
+move was cut short, the journal lists what moved; `undo --run <run> --yes` still works.
+
 ### Microsoft sign-in says `AADSTS65001` or asks for admin consent
 
-A work/school tenant has not granted consent for `IMAP.AccessAsUser.All`. Ask the administrator to
+A work/school tenant has not granted consent for `IMAP.AccessAsUser.All` (IMAP) or
+`Mail.ReadWrite` (Graph). Ask the administrator to
 grant consent for the CleanYourMail application. Do not try to bypass tenant policy.
 
 ### Microsoft sign-in says `AADSTS50020`

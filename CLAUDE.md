@@ -22,7 +22,8 @@ landing page is a separate static repository: `jparedesDS/cleanyourmail-web`.
 ## Non-negotiable safety rules
 
 1. **No permanent deletion.** The only deletion is `UID EXPUNGE` of the exact UIDs just copied,
-   after a successful COPY. Never run a mailbox-wide `EXPUNGE`; never empty Trash or Junk.
+   after a successful COPY. Never run a mailbox-wide `EXPUNGE`; never empty Trash or Junk. The Graph
+   transport never deletes: it only moves (no `DELETE`, no `permanentDelete`).
 2. **Headers only.** Fetch with `BODY.PEEK[HEADER.FIELDS (...)]`. Do not add body, attachment,
    full-message export or content indexing.
 3. **Protected mail stays put.** Transactional, personal, security, banking, invoice, travel,
@@ -39,7 +40,8 @@ landing page is a separate static repository: `jparedesDS/cleanyourmail-web`.
    Message-IDs from a real mailbox do not belong in code, tests, docs, issues or commits.
 9. **Microsoft OAuth only.** The device-code flow in `tools/oauth_ms.py` may acquire and refresh a
    Microsoft token with a public client. No client secret, browser callback or Google OAuth. The
-   refresh token stays local and is never logged.
+   refresh token stays local and is never logged. The Graph transport asks for the delegated scopes
+   `Mail.ReadWrite` and, only for `mailto:` unsubscribe, `Mail.Send`.
 10. **No filter upload.** Export Gmail XML or Sieve; the person reviews and imports it.
 11. **No policy bypass.** Do not work around tenant IMAP restrictions, 2FA, conditional access or
     Proton Bridge requirements.
@@ -55,6 +57,9 @@ If a change weakens one of these rules, stop and open an issue before writing co
   `scripts/feedback.py` is a separate opt-in helper and is never imported by `tools/mail.py`.
 - `tools/config.py` — TOML config, provider presets and secret lookup.
 - `tools/imap.py` — minimal IMAP client, special folders, moves, Gmail archive, UIDPLUS guards.
+- `tools/graph.py` — Microsoft Graph transport (headers-only `$select`, GET/POST allowlist,
+  `$batch`, throttling) for personal Outlook.com accounts.
+- `tools/graph_ids.py` — local map from Graph immutable IDs to integer UIDs (`graph-ids.sqlite3`).
 - `tools/mailparse.py` — header parsing and `List-Unsubscribe` selection.
 - `tools/safety.py` — classification and protected-mail policy.
 - `tools/planning.py` — groups, plan JSON and action generation.

@@ -234,6 +234,20 @@ class SkillTest(unittest.TestCase):
                 self.assertNotIn("TODO", text)
                 self.assertNotIn("FIXME", text)
 
+    def test_graph_docs_state_headers_only_select(self):
+        from graph import HEADER_SELECT
+
+        text = (ROOT / "docs/SAFETY.md").read_text(encoding="utf-8")
+        self.assertIn("internetMessageHeaders", text)
+        self.assertIn("never `DELETE`", text)
+        # The documented field list is the one the client enforces.
+        self.assertIn(HEADER_SELECT, text)
+
+    def test_claude_md_lists_graph_modules(self):
+        text = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+        self.assertIn("tools/graph.py", text)
+        self.assertIn("tools/graph_ids.py", text)
+
 
 if __name__ == "__main__":
     unittest.main()
