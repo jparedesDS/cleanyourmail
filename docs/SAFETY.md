@@ -278,6 +278,11 @@ These are known and accepted in 2.0. Each errs on the safe side or is documented
 - **Over-protection.** Some mail stays in the inbox on purpose: phone fragments such as `900-123`
   next to "código", "Your next order ships free", "Login alert: 20% off antivirus". Salon, clinic,
   hotel and ticket ads that use appointment, ticket, results or tax wording also stay protected.
+- **Wording lists are not complete.** The words and phrases that protect payment, delivery, bank
+  and security notices are examples, not a guarantee: a notice worded in another way can be
+  treated as advertising and filed (it is always reversible), and booking ads ("Your next booking:
+  20% off") stay protected on purpose (A3-05). Review the plan and add senders you care about to the
+  protected list.
 - **Only the newest unsubscribe header.** If the newest `List-Unsubscribe` header is unusable, older
   valid ones are not tried; they could be stale.
 - **Reserved folder names.** A destination shaped like `__name__` is refused, so a folder with that

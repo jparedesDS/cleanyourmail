@@ -139,6 +139,41 @@ class SafetyTest(unittest.TestCase):
             with self.subTest(subject=subject):
                 self.assertTrue(classify(headers("ana@gmail.com", subject, **both)).protected)
 
+    def test_free_mail_list_post_is_personal(self):
+        for sender in ("ana@gmail.com", "bob@outlook.com", "eva@hotmail.es", "li@yahoo.com"):
+            with self.subTest(sender=sender):
+                result = classify(headers(sender, "Cena del sábado",
+                                          list_id="<familia.groups.example>"))
+                self.assertEqual(result.category, "personal")
+        # A company sender, a List-Unsubscribe post and a promotion are not rewritten.
+        self.assertNotEqual(classify(headers("news@company.example", "Cena del sábado",
+                                             list_id="<x.example>")).category, "personal")
+        self.assertNotEqual(classify(headers("ana@gmail.com", "Cena del sábado",
+                                             list_id="<x.example>",
+                                             list_unsub="<https://x.example/u>")).category,
+                            "personal")
+
+    def test_payment_and_delivery_notices_protected(self):
+        subjects = ("You sent $50.00 to John", "Has recibido 20,00 € de Ana",
+                    "Your Uber receipt",
+                    "Tu suscripción se renovará el 3 de enero por 9,99 €",
+                    "Your package is on its way", "Tu pedido está en camino")
+        for subject in subjects:
+            with self.subTest(subject=subject):
+                result = classify(headers(subject=subject, list_unsub="<https://x.example/u>"))
+                self.assertTrue(result.protected)
+
+    def test_payment_and_delivery_phrases_do_not_protect_lookalike_ads(self):
+        ads = ("Envío gratis en tu primer pedido", "Order now: 20% off", "Reserva tu mesa hoy con 20%",
+              "Your package of deals is on its way: 30% off",
+              "Tu pedido favorito con 20% de descuento",
+              "You sent us your love: 50% off", "Has recibido un regalo: 20% de descuento",
+              "Tu suscripción por solo 9,99 €", "Your subscription: from $4.99 only")
+        for subject in ads:
+            with self.subTest(subject=subject):
+                result = classify(headers(subject=subject, list_unsub="<https://x.example/u>"))
+                self.assertFalse(result.protected)
+
     def test_security_notice_from_social_sender_is_transactional(self):
         result = classify(headers("security@facebookmail.com", "New login to Facebook from Chrome",
                                   list_unsub="<https://x.example/u>"))

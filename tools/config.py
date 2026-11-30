@@ -168,7 +168,7 @@ class Account:
 @dataclass
 class ScanOptions:
     mailboxes: list[str] = field(default_factory=lambda: ["INBOX"])
-    days: int = 365
+    days: int = 0
     batch_size: int = 200
 
 

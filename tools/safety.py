@@ -51,6 +51,10 @@ TRANSACTIONAL = re.compile(
     re.IGNORECASE,
 )
 
+# A sum of money as the notice quotes it ("$50.00", "20,00 €"); only used inside person and
+# payment phrases, never alone (a bare amount is not a marketing cue nor a protection word).
+_MONEY = r"(?:[€$£]\s?\d[\d.,]*|\d[\d.,]*\s?(?:[€$£]|eur\b|euros?\b|usd\b))"
+
 # Bulk mail (List-Unsubscribe or List-Id) is protected only by words that almost never appear
 # in advertising, or by explicit transactional phrases. Single commerce words (order, envío,
 # reserva, tarjeta, seguro...) protect direct mail only.
@@ -73,6 +77,10 @@ BULK_SAFE_SUBJECT = re.compile(
     r"(?:were|was|been|has been|have been|you've been) charged|charged (?=to\b|on\b|\d|[€$£])|"
     r"\d[\d.,]* charged|"
     r"transfer (?:of \S+ )?(?:received|sent|completed|confirmed)|new transaction|"
+    # Person-to-person payments and delivery progress (possessive or "you" forms only).
+    r"you (?:sent|paid) " + _MONEY + r"(?: \w+)? to|you(?:'ve)? received " + _MONEY + r" from|"
+    r"(?:your|the) (?:package|parcel|order|shipment|delivery) (?:is |has )?(?:on (?:its|the) way|"
+    r"arriving|been dispatched)|"
     r"payment\s+(?:\S+\s+){0,5}(?:successful|processed|received|failed|declined)|"
     # Not "no payment due", "payment due until March", "payment due for 6 months", "payment due?".
     r"(?<!no )payment\s+(?:is\s+)?due(?!\?|\s+until\b|\s+for\s+\d+\s+(?:days?|weeks?|months?)\b)|"
@@ -89,6 +97,8 @@ BULK_SAFE_SUBJECT = re.compile(
     r"\b(?:(?<!\bsin )(?<!\ba )(?<!\bhazte )(?<!\bhacerse )(?<!\bse hace )(?<!\bhacerte )"
     r"cargo (?:de|en|por)|cargo a (?:tu|su) (?:tarjeta|cuenta)|"
     r"transferencia (?:de \S+ \S+ )?(?:recibida|enviada|realizada|emitida|programada)|"
+    r"has (?:recibido|enviado) " + _MONEY + r" (?:de|a)(?= \w)|"
+    r"(?:tu|su) suscripci[oó]n (?:se )?(?:ha )?renov(?:ar[aá]|ada)|"
     r"bizum (?:de \S+ \S+ )?(?:recibido|enviado)|movimiento (?:de [\d.,]+|en (?:tu|su) cuenta)|"
     r"nuevo movimiento|(?:hemos recibido|recibimos) (?:tu|su) pago|"
     r"pago con tarjeta de \d[\d.,]*\s?(?:€|eur|euros)?\s?en|"
@@ -327,6 +337,8 @@ class Classification:
         }
 
 
+FREEMAIL_POST_CATEGORIES = {"newsletter", "promotion", "notification", "cold"}
+
 NO_HEADERS = "no_headers"
 NO_HEADERS_TEXT = "has no sender headers, so CleanYourMail cannot tell what it is"
 
@@ -433,6 +445,12 @@ def classify(headers: ParsedHeaders, mailbox: str = "INBOX", policy=None) -> Cla
     best = max(scores, key=lambda name: (scores[name], PRIORITY[name]))
     if is_listed(headers) and security_hits(subject):
         best = "transactional"
+    elif (best in FREEMAIL_POST_CATEGORIES and headers.list_id and not headers.list_unsub
+          and FREEMAIL_DOMAIN.match(headers.from_domain)):
+        # A person writing from a free-mail address through a group (no List-Unsubscribe) is
+        # personal mail, not a newsletter. Replies already score as personal.
+        best = "personal"
+        reasons[best].insert(0, "post from a free-mail address to a group")
     if scores[best] <= 0:
         best = "personal"
         scores[best] = 10

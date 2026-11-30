@@ -259,6 +259,10 @@ class ConfigTest(unittest.TestCase):
             self.assertEqual(config.scan.days, 0)
             self.assertEqual(config.policy.min_age_days_bulk, 3)
 
+    def test_scan_days_default_is_whole_inbox(self):
+        with TempDir() as temp:
+            self.assertEqual(load_config(str(write_config(temp, MINIMAL))).scan.days, 0)
+
     def test_init_template_is_valid(self):
         with TempDir() as temp:
             content = init_template(email="Me@Example.com", name='My "Mail"')
