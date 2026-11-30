@@ -566,6 +566,7 @@ class GraphCliTest(unittest.TestCase):
         self.assertTrue(moves)
         for entry in moves:
             self.assertTrue(entry["graph_ids"])
+            self.assertEqual(entry["dest_kind"], "folder")
             self.assertEqual({item["from"] for item in entry["messages"]},
                              {"news@letters.example"})
 
@@ -580,6 +581,22 @@ class GraphCliTest(unittest.TestCase):
         code, out, err = self.cli("rules", "--from-journal", "--format", "gmail")
         self.assertEqual(code, 0, err)
         self.assertIn("news@letters.example", out)
+
+    def test_rules_from_journal_localized_junk_graph(self):
+        self.seed()
+        self.scan_and_plan()
+        code, out, err = self.apply()
+        self.assertEqual(code, 0, err)
+        entry = {"run": "junkrun", "ts": "2026-01-01T00:00:00Z", "account": "tester@outlook.com",
+                 "op": "move", "src": "INBOX", "dst": "Courrier indésirable",
+                 "dest_kind": "junk", "uids": [1], "mapping": {},
+                 "messages": [{"uid": 1, "message_id": "j", "from": "spam@bad.example"}]}
+        with open(self.state_path / "journal.jsonl", "a", encoding="utf-8") as handle:
+            handle.write(json.dumps(entry) + "\n")
+        code, out, err = self.cli("rules", "--from-journal", "--format", "gmail")
+        self.assertEqual(code, 0, err)
+        self.assertIn("news@letters.example", out)
+        self.assertNotIn("bad.example", out)
 
     def test_scan_marks_not_gmail(self):
         self.seed()

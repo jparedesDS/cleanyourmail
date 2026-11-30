@@ -1455,6 +1455,8 @@ def _execute_moves(config: Config, client: MailClient | GraphClient, store: Stor
                     })
                 else:
                     messages = _journal_messages(store, mailbox, batch)
+                    dest_kind = ("junk" if dest == JUNK
+                                 else "archive" if dest == ARCHIVE else "folder")
                     # Graph: the local UID map can be lost; undo re-seeds it from here.
                     extra = ({"graph_ids": {str(uid): client.id_for(uid) for uid in batch}}
                              if getattr(client, "transport", "imap") == "graph" else {})
@@ -1469,14 +1471,14 @@ def _execute_moves(config: Config, client: MailClient | GraphClient, store: Stor
                             "run": run, "account": config.account.email, "op": "move",
                             "src": mailbox, "dst": destination, "uids": batch,
                             "mapping": {}, "messages": messages, "incomplete": True,
-                            **extra,
+                            "dest_kind": dest_kind, **extra,
                         })
                         raise
                     entry = {
                         "run": run, "account": config.account.email, "op": "move",
                         "src": mailbox, "dst": destination, "uids": batch,
                         "mapping": {str(key): value for key, value in mapping.items()},
-                        "messages": messages, **extra,
+                        "messages": messages, "dest_kind": dest_kind, **extra,
                     }
                     try:
                         leftovers = client.fetch_flags(batch)
@@ -2077,8 +2079,15 @@ def cmd_undo(args) -> int:
 # --- rules ----------------------------------------------------------------
 
 def _rules_from_journal(config: Config, args) -> int:
-    rules = journal_rules(open_journal(config), config)
-    count = sum(len(senders) for _folder, senders in rules)
+    store = open_store(config)
+    try:
+        # Senders with protected mail in the cache: a From filter would hide it too.
+        blocked = set(build_plan(store.messages(), config).protected_senders)
+    finally:
+        store.close()
+    rules = journal_rules(open_journal(config), config, blocked)
+    count = sum(len(senders) for folder, senders in rules
+                if folder is not None or args.format == "gmail")
     if not count:
         message = ("No moved senders recorded yet; journals from CleanYourMail 1.x "
                    "do not include senders.")

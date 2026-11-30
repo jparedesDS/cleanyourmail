@@ -139,6 +139,12 @@ senders, free-mail senders, Junk destinations and empty senders. Journals writte
 version do not record senders; if none is found the command says so and writes no file. Outlook
 accounts can export Gmail XML this way but not Sieve.
 
+Also skipped: senders with protected, transactional or personal mail in the scan cache (a From
+filter would hide that mail too) and senders ever moved to Junk (journals record the destination kind;
+older journals fall back to the folder name). A sender moved to several folders gets the folder of its
+most recent run. A run with any undo is skipped as a whole, and an incomplete entry (a move that may
+not have happened) still counts.
+
 ### Gmail filters
 
 The XML is a Gmail filter import file:

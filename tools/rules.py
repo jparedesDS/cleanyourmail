@@ -124,14 +124,19 @@ def _is_junk_destination(dst: str, config) -> bool:
     return leaf in _JUNK_NAMES or dst.strip().lower() == spam
 
 
-def journal_rules(journal, config) -> list[tuple[str | None, list[str]]]:
+def journal_rules(journal, config,
+                  blocked: set[str] | None = None) -> list[tuple[str | None, list[str]]]:
     """(folder, senders) from every journal run that moved or archived mail and
     was not undone. ``folder`` is None for a Gmail archive. Same exclusions as
-    the plan exporter; entries without a recorded sender add nothing."""
+    the plan exporter; entries without a recorded sender add nothing. ``blocked``
+    holds senders with protected mail in the cache (see ``build_plan``). A sender
+    moved to several folders gets the folder of the most recent run; a sender that
+    was ever moved to Junk gets no rule."""
     policy = config.policy
     protected = {item.strip().lower() for item in policy.protect_addresses}
-    order: list[str | None] = []
-    found: dict[str | None, list[str]] = {}
+    protected |= {item.strip().lower() for item in blocked or ()}
+    latest: dict[str, str | None] = {}
+    junked: set[str] = set()
     undone: dict[str, bool] = {}
     for entry in journal.entries():
         run = entry.get("run")
@@ -143,19 +148,31 @@ def journal_rules(journal, config) -> list[tuple[str | None, list[str]]]:
         if undone[run]:
             continue
         folder = None if op == "label_remove" else str(entry.get("dst") or "")
-        if op == "move" and (not folder or _is_junk_destination(folder, config)):
+        if op == "move" and not folder:
             continue
+        # dest_kind is recorded since 2.0; the name heuristic covers older journals.
+        is_junk = op == "move" and (entry.get("dest_kind") == "junk" or (
+            "dest_kind" not in entry and _is_junk_destination(folder or "", config)))
         for item in entry.get("messages") or []:
             sender = str(item.get("from") or "").strip().lower()
-            if (not sender or sender in protected or _free_mail(sender)
-                    or sender_protected(sender, policy.protect_domains,
-                                        policy.protect_addresses)):
+            if not sender:
                 continue
-            if folder not in found:
-                found[folder] = []
-                order.append(folder)
-            if sender not in found[folder]:
-                found[folder].append(sender)
+            if is_junk:
+                junked.add(sender)
+                continue
+            latest.pop(sender, None)  # keep dict order = order of the latest move
+            latest[sender] = folder
+    order: list[str | None] = []
+    found: dict[str | None, list[str]] = {}
+    for sender, folder in latest.items():
+        if (sender in junked or sender in protected or _free_mail(sender)
+                or sender_protected(sender, policy.protect_domains,
+                                    policy.protect_addresses)):
+            continue
+        if folder not in found:
+            found[folder] = []
+            order.append(folder)
+        found[folder].append(sender)
     return [(folder, found[folder]) for folder in order]
 
 

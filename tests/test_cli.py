@@ -786,6 +786,53 @@ class RulesFromJournalTest(unittest.TestCase):
         self.assertEqual(out.count("fileinto"), 2 + 1)  # two rules, plus the require line
         self.assertIn("s29@shop.example", out)
 
+    def test_rules_from_journal_junk_dest_kind_beats_folder_name(self):
+        junk = self.move_entry("j1", ["spammer@bad.example"], dst="Courrier indésirable")
+        junk["dest_kind"] = "junk"
+        junk2 = self.move_entry("j2", ["ok@shop.example"])
+        junk2["dest_kind"] = "folder"
+        self.write_entries([junk, junk2])
+        code, out, err = self.cli("rules", "--from-journal", "--format", "sieve")
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("bad.example", out)
+        self.assertNotIn("sind", out)
+        self.assertIn("ok@shop.example", out)
+
+    def test_journal_records_dest_kind(self):
+        self.apply_round()
+        moves = [entry for entry in self.journal_entries() if entry["op"] == "move"]
+        self.assertEqual({entry["dest_kind"] for entry in moves}, {"folder"})
+
+    def test_rules_from_journal_skips_sender_with_protected_mail_in_cache(self):
+        self.state.add_message("INBOX", raw_message(
+            "orders@letters.example", "Your order confirmation #4821 receipt", OLD,
+            message_id="order-1"), imap_date(OLD))
+        self.write_entries([self.move_entry("p1", [
+            "orders@letters.example", "plain@letters.example"])])
+        code, out, err = self.cli("rules", "--from-journal", "--format", "sieve")
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("orders@letters.example", out)
+        self.assertIn("plain@letters.example", out)
+
+    def test_rules_from_journal_latest_folder_wins(self):
+        self.write_entries([
+            self.move_entry("a", ["x@shop.example"], dst="CleanYourMail/Promotions"),
+            self.move_entry("b", ["x@shop.example"], dst="CleanYourMail/Newsletters")])
+        code, out, err = self.cli("rules", "--from-journal", "--format", "sieve")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out.count("x@shop.example"), 1)
+        self.assertIn("CleanYourMail/Newsletters", out)
+        self.assertNotIn("Promotions", out)
+
+    def test_rules_from_journal_archive_only_has_nothing_for_sieve(self):
+        self.write_entries([self.move_entry("g", ["gm@shop.example"], op="label_remove")])
+        target = self.temp / "never.sieve"
+        code, out, err = self.cli("rules", "--from-journal", "--format", "sieve",
+                                  "--out", str(target))
+        self.assertEqual(code, 0, err)
+        self.assertIn("No moved senders recorded yet", out)
+        self.assertFalse(target.exists())
+
     def test_rules_without_flag_unchanged(self):
         self.assertEqual(self.cli("scan")[0], 0)
         self.assertEqual(self.cli("plan")[0], 0)
