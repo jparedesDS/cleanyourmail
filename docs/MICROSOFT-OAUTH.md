@@ -144,7 +144,8 @@ python tools/mail.py connect outlook --no-wait
 python tools/mail.py connect outlook --wait
 ```
 
-If a work/school tenant denies access or consent, every command prints a plain-words message to
+If a work/school tenant denies access or consent, `connect outlook` (when the sign-in is declined or needs admin approval) and every other command
+print a plain-words message to
 forward to your IT team. It names the application ID and the delegated permissions to approve
 (`Mail.ReadWrite`, and `Mail.Send` for `mailto:` unsubscribe). There is no admin-consent link yet.
 

@@ -476,6 +476,25 @@ class GraphCliTest(unittest.TestCase):
         self.assertTrue(payload["ok"])
         self.assertIn("account", payload)
 
+    def _connect_fails(self, error: str, *extra: str):
+        device = oauth_ms.DeviceCode(
+            "device-code", "ABCD-EFGH", "https://microsoft.com/devicelogin", 900, 5, "")
+        with patch("oauth_ms.start_device_flow", return_value=device),                 patch("oauth_ms.poll_for_token", side_effect=oauth_ms.OAuthError(error)):
+            return self.cli("connect", "outlook", *extra)
+
+    def test_connect_declined_or_admin_approval_prints_the_it_hint(self):
+        for error in ("Microsoft sign-in was declined.",
+                      "Microsoft sign-in failed (invalid_grant, HTTP 400): AADSTS65001: The user "
+                      "or administrator has not consented to use the application."):
+            code, out, err = self._connect_fails(error)
+            self.assertEqual(code, 2, err)
+            self.assertIn(error, err)
+            self.assertIn("Your organization has not approved CleanYourMail. Forward this to "
+                          "your IT team: approve the app with ID `client-123`", err)
+        code, out, err = self._connect_fails("The Microsoft sign-in code expired.")
+        self.assertEqual(code, 2)
+        self.assertNotIn("IT team", err)
+
     def test_doctor_graph(self):
         oauth_ms.save_token("client-123", oauth_ms.Token(
             "a", "r", 3600, scope="openid offline_access https://graph.microsoft.com/Mail.ReadWrite"),

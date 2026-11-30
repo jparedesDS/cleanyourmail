@@ -126,16 +126,27 @@ def open_journal(config: Config) -> Journal:
 CONSENT_DENIED_CODES = {"ErrorAccessDenied", "Authorization_RequestDenied"}
 
 
-def _consent_message(config: Config) -> str:
+def _consent_message(config: Config, client_id: str = "") -> str:
     try:
         stored = oauth_ms.stored_token(transport="graph") or {}
     except oauth_ms.OAuthError:
         stored = {}
-    client_id = (config.account.oauth_client_id.strip() or str(stored.get("client_id") or "")
-                 or oauth_ms.client_id_from_env())
+    client_id = (client_id.strip() or config.account.oauth_client_id.strip()
+                 or str(stored.get("client_id") or "") or oauth_ms.client_id_from_env())
     return ("Your organization has not approved CleanYourMail. Forward this to your IT team: "
             f"approve the app with ID `{client_id}` and the delegated permissions "
             "Mail.ReadWrite (and Mail.Send) — Entra admin center → Enterprise applications.")
+
+
+def _consent_hint(exc: Exception, config: Config, client_id: str) -> str:
+    """The sign-in failure text, plus the IT-forward hint when consent looks blocked."""
+    text = str(exc)
+    lowered = text.lower()
+    if config.account.transport == "graph" and (
+            "declined" in lowered or "aadsts65001" in lowered or "admin approval" in lowered
+            or "administrator" in lowered):
+        return text + chr(10) + _consent_message(config, client_id)
+    return text
 
 
 def _connect(config: Config) -> tuple[MailClient | GraphClient, str]:
@@ -340,7 +351,7 @@ def cmd_connect(args) -> int:
             token = oauth_ms.poll_for_token(str(pending["device_code"]), client_id,
                                             int(pending.get("interval") or 5), remaining)
         except oauth_ms.OAuthError as exc:
-            raise ConfigError(str(exc)) from exc
+            raise ConfigError(_consent_hint(exc, config, client_id)) from exc
         return _finish_connect(args, email, client_id, token, transport)
     client_id = (args.client_id or config.account.oauth_client_id
                  or oauth_ms.client_id_from_env()).strip()
@@ -404,7 +415,7 @@ def cmd_connect(args) -> int:
         token = oauth_ms.poll_for_token(device.device_code, client_id,
                                         device.interval, device.expires_in)
     except oauth_ms.OAuthError as exc:
-        raise ConfigError(str(exc)) from exc
+        raise ConfigError(_consent_hint(exc, config, client_id)) from exc
     return _finish_connect(args, config.account.email, client_id, token, transport)
 
 
