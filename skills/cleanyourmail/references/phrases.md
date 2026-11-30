@@ -109,6 +109,8 @@ ES:
   banco, del trabajo y de contraseñas?
 - EN: If anything is wrong, I put it back with one command. Every move can be undone.
 - ES: Si algo no está bien, lo devuelvo con un solo comando. Cada movimiento se puede deshacer.
+- EN: Moved mail keeps its read or unread state.
+- ES: El correo movido conserva su estado de leído o no leído.
 
 ## 6. More
 

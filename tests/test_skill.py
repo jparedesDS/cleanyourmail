@@ -223,6 +223,11 @@ class SkillTest(unittest.TestCase):
         self.assertIn("Every move can be undone", text)
         self.assertIn("until the provider empties Junk", text)
         self.assertIn("esto no se puede deshacer", text)
+        # Spec G10: the agent's summary says that moving leaves read state alone.
+        self.assertIn("moved mail keeps its read or unread state", text.lower())
+        phrases = (SKILL_DIR / "references" / "phrases.md").read_text(encoding="utf-8")
+        self.assertIn("EN: Moved mail keeps its read or unread state.", phrases)
+        self.assertIn("ES: El correo movido conserva su estado de leído o no leído.", phrases)
 
     def test_glossary_has_both_languages_and_taxonomy_names(self):
         text = (SKILL_DIR / "references" / "glossary.md").read_text(encoding="utf-8")
