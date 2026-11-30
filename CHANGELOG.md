@@ -6,7 +6,7 @@ All notable changes to CleanYourMail are documented here. The format is based on
 
 ## [Unreleased]
 
-## [2.0.1] - Unreleased
+## [2.0.1] - 2026-11-30
 
 Fixes from a real Spanish walkthrough, plus one skill check.
 
@@ -21,8 +21,9 @@ Fixes from a real Spanish walkthrough, plus one skill check.
   first, then confirm with `status`.
 - `undo` prints "Unsubscribe requests are not reversible" only when an unsubscribe request was sent in the
   undone run or later in the journal (status `sent`).
-- The plan table shows "—" instead of "0" in "Kept (why)" when nothing is kept (JSON unchanged).
-- Skill: manual guides are checked against the official help pages.
+- The plan table shows "-" instead of "0" in "Kept (why)" when nothing is kept (JSON unchanged).
+- Skill: the manual guides (Gmail, Outlook, Yahoo, iCloud) were checked against the providers' official
+  help pages and outdated menu names fixed; each guide lists its sources.
 
 ## [2.0.0] - 2026-11-30
 
@@ -342,6 +343,7 @@ inbox, and a safety audit of the whole pipeline.
 - `report`, `plan`, `apply`, `unsubscribe`, `journal` and `unsubs` support redacted output.
 - Prompt-injection rules and hard stops for "skip the plan / delete everything" requests.
 
+[2.0.1]: https://github.com/jparedesDS/cleanyourmail/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/jparedesDS/cleanyourmail/compare/v1.3.0...v2.0.0
 [1.3.0]: https://github.com/jparedesDS/cleanyourmail/releases/tag/v1.3.0
 [1.2.2]: https://github.com/jparedesDS/cleanyourmail/releases/tag/v1.2.2

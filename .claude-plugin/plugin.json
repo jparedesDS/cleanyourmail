@@ -1,6 +1,6 @@
 {
   "name": "cleanyourmail",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Guided mailbox cleanup over IMAP or Microsoft Graph: scan, plan, move into folders, unsubscribe, undo. Runs locally and never deletes.",
   "author": {
     "name": "jparedesDS"
