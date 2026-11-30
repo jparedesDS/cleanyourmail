@@ -321,6 +321,12 @@ caixa real; use `tests/fakeimap.py`. Não adicione exclusão permanente, leitura
 Google, telemetria ou EXPUNGE geral. O login da Microsoft se limita ao fluxo device code em
 `tools/oauth_ms.py`; nunca adicione um client secret.
 
+## ❤️ Apoie
+
+Se este projeto for útil para você, você pode apoiar meu trabalho no Ko-fi ou no Buy Me a Coffee ☕
+
+<a href="https://ko-fi.com/jparedesds" target="_blank"><img src="https://storage.ko-fi.com/cdn/kofi2.png?v=6" alt="Support me on Ko-fi" width="222"/></a> <a href="https://buymeacoffee.com/jparedesds" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" width="200"/></a>
+
 ## Licença
 
 MIT. Veja [LICENSE](LICENSE).
@@ -331,3 +337,9 @@ MIT. Veja [LICENSE](LICENSE).
 [Français](README.fr.md) · [Deutsch](README.de.md) · [Italiano](README.it.md) ·
 [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) ·
 [한국어](README.ko.md)
+
+---
+
+<div align="center">
+  <sub>Built and maintained by <a href="https://github.com/jparedesDS">jparedesDS</a> · <a href="https://huggingface.co/jparedesDS">Hugging Face</a> · <a href="https://jparedesds.com/">jparedesds.com</a></sub>
+</div>

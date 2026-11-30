@@ -299,6 +299,12 @@ python -m unittest discover -s tests -v
 情况下通过；使用 `tests/fakeimap.py`。不要添加永久删除、正文读取、Google OAuth、遥测或全邮箱
 EXPUNGE。Microsoft 登录仅限于 `tools/oauth_ms.py` 中的 device code 流程；不得添加 client secret。
 
+## ❤️ 支持
+
+如果这个项目对你有帮助，可以通过 Ko-fi 或 Buy Me a Coffee 支持我的工作 ☕
+
+<a href="https://ko-fi.com/jparedesds" target="_blank"><img src="https://storage.ko-fi.com/cdn/kofi2.png?v=6" alt="Support me on Ko-fi" width="222"/></a> <a href="https://buymeacoffee.com/jparedesds" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" width="200"/></a>
+
 ## 许可证
 
 MIT。参见 [LICENSE](LICENSE)。
@@ -309,3 +315,9 @@ MIT。参见 [LICENSE](LICENSE)。
 [Français](README.fr.md) · [Deutsch](README.de.md) · [Italiano](README.it.md) ·
 [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) ·
 [한국어](README.ko.md)
+
+---
+
+<div align="center">
+  <sub>Built and maintained by <a href="https://github.com/jparedesDS">jparedesDS</a> · <a href="https://huggingface.co/jparedesDS">Hugging Face</a> · <a href="https://jparedesds.com/">jparedesds.com</a></sub>
+</div>

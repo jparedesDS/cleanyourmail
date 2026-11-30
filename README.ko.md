@@ -309,6 +309,12 @@ CLI 흐름, 스킬 문서를 다룹니다.
 전체 메일함 EXPUNGE를 추가하지 마세요. Microsoft 로그인은 `tools/oauth_ms.py`의 device code
 흐름으로 제한되며 client secret을 추가해서는 안 됩니다.
 
+## ❤️ 후원
+
+이 프로젝트가 도움이 되었다면 Ko-fi 또는 Buy Me a Coffee에서 제 작업을 후원할 수 있습니다 ☕
+
+<a href="https://ko-fi.com/jparedesds" target="_blank"><img src="https://storage.ko-fi.com/cdn/kofi2.png?v=6" alt="Support me on Ko-fi" width="222"/></a> <a href="https://buymeacoffee.com/jparedesds" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" width="200"/></a>
+
 ## 라이선스
 
 MIT. [LICENSE](LICENSE)를 참고하세요.
@@ -319,3 +325,9 @@ MIT. [LICENSE](LICENSE)를 참고하세요.
 [Français](README.fr.md) · [Deutsch](README.de.md) · [Italiano](README.it.md) ·
 [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) ·
 [한국어](README.ko.md)
+
+---
+
+<div align="center">
+  <sub>Built and maintained by <a href="https://github.com/jparedesDS">jparedesDS</a> · <a href="https://huggingface.co/jparedesDS">Hugging Face</a> · <a href="https://jparedesds.com/">jparedesds.com</a></sub>
+</div>
