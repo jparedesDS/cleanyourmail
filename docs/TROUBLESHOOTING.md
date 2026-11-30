@@ -154,7 +154,8 @@ provider's documented port and TLS mode. For Proton Bridge, use the Bridge certi
 ### `The cache is empty`
 
 Run `scan` before `report` or `plan`. If `scan` found 0 messages, check `--days`, `--mailbox`, and
-whether the mailbox is empty. `--all` scans the whole mailbox.
+whether the mailbox is empty. A plain `scan` covers the whole inbox unless your config sets
+`[scan] days` (1.x configs often do); `--all` scans the whole mailbox.
 
 ### `UIDVALIDITY changed`
 

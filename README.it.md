@@ -136,7 +136,7 @@ Valida, scansiona, rivedi e pianifica:
 ```bash
 python tools/mail.py validate
 python tools/mail.py doctor
-python tools/mail.py scan --days 365
+python tools/mail.py scan            # the whole inbox; --days N narrows it to recent mail
 python tools/mail.py report --top 30
 python tools/mail.py plan --mode folders
 ```

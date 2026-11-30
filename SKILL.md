@@ -230,8 +230,8 @@ the INBOX count. If it fails, read `docs/TROUBLESHOOTING.md`; do not guess.
 ## Phase 1 — Scan (read-only)
 
 ```bash
-python tools/mail.py scan --days 365
-# or, for a smaller first pass:
+python tools/mail.py scan
+# the whole inbox with a config from `init` (`days = 0`); to narrow it to recent mail only:
 python tools/mail.py scan --days 90
 # or specific folders (repeat --mailbox):
 python tools/mail.py scan --mailbox INBOX --mailbox "CleanYourMail/Newsletters"
@@ -584,7 +584,7 @@ python tools/mail.py secret --clipboard --provider gmail
 python tools/mail.py validate
 python tools/mail.py doctor
 python tools/mail.py folders --create
-python tools/mail.py scan --days 365
+python tools/mail.py scan
 python tools/mail.py report --top 30
 python tools/mail.py plan --mode folders
 python tools/mail.py plan --mode archive
