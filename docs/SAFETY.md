@@ -198,7 +198,8 @@ rules apply, enforced by the Graph client itself:
 - **Batches and throttling.** `$batch` carries at most 4 requests (Outlook allows 4 concurrent
   requests per mailbox). On a 429, 503 or 504 the client honors `Retry-After` up to 3 retries of at
   most 60 seconds each, then says to wait a few minutes and run the same command again. A move cut
-  short journals what already moved.
+  short journals what already moved. An unsubscribe email (`sendMail`) is retried only on a 429: a
+  503 or 504 can come after Microsoft accepted it, so it is reported as failed, never sent twice.
 - **No proxy, no redirects.** The Graph client ignores the system proxy and follows no redirect, so
   the bearer token cannot be sent to another host.
 - **Special folders by well-known name only** (`inbox`, `junkemail`, `archive`, `deleteditems`,

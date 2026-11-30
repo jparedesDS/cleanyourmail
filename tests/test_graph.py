@@ -628,6 +628,27 @@ class GraphClientTest(GraphTestCase):
             self.client.fetch_headers(uids)
         self.assertEqual(self.sleeps, [1, 1, 1])
 
+    def send_requests(self) -> int:
+        return sum(1 for _m, p in self.state.requests if p.endswith("/sendMail"))
+
+    def test_send_mail_not_retried_on_server_errors(self):
+        for status in (503, 504):
+            self.state.throttle_next(1, status, retry_after=1)
+            before = self.send_requests()
+            with self.assertRaises(MailError) as caught:
+                self.client.send_mail(["unsub@example.com"], "unsubscribe", "unsubscribe")
+            self.assertEqual(self.send_requests() - before, 1, status)
+            self.assertIn("not sent again", str(caught.exception))
+            self.assertIn("Sent Items", str(caught.exception))
+        self.assertEqual(self.sleeps, [])
+        self.assertEqual(self.state.sent, [])
+
+    def test_send_mail_retried_on_429(self):
+        self.state.throttle_next(1, 429, retry_after=2)
+        self.client.send_mail(["unsub@example.com"], "unsubscribe", "unsubscribe")
+        self.assertEqual(self.sleeps, [2])
+        self.assertEqual(len(self.state.sent), 1)
+
     def test_connect_401_says_sign_in_again(self):
         self.state.deny_all_status = 401
         client = self.make_client(connect=False)

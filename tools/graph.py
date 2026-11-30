@@ -40,6 +40,11 @@ LIST_TOP = "50"
 BATCH_SIZE = 4
 FOLDER_DEPTH = 4
 RETRY_STATUSES = {429, 503, 504}
+# A 503/504 can arrive after Exchange accepted the email, so sendMail is retried only on 429.
+SEND_PATH = "/me/sendMail"
+SEND_RETRY_STATUSES = {429}
+SEND_UNCONFIRMED = ("Microsoft did not confirm the unsubscribe email (HTTP {status}). It was not "
+                    "sent again, so check Sent Items before trying it by hand.")
 MAX_RETRIES = 3
 MAX_WAIT = 60
 DEFAULT_WAIT = 5
@@ -212,6 +217,8 @@ class GraphClient:
         if not self._connected:
             raise MailError("Not connected. Call connect() first.")
         data = json.dumps(body).encode("utf-8") if body is not None else None
+        sending = path == SEND_PATH
+        retry_statuses = SEND_RETRY_STATUSES if sending else RETRY_STATUSES
         for attempt in range(MAX_RETRIES + 1):
             request = urllib.request.Request(self.base + path, data=data, method=method)
             request.add_header("Authorization", f"Bearer {self._token}")
@@ -234,7 +241,10 @@ class GraphClient:
             except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
                 reason = getattr(exc, "reason", exc)
                 raise MailError(f"Cannot reach Microsoft Graph: {reason}") from None
-            if status in RETRY_STATUSES:
+            if sending and status in RETRY_STATUSES - retry_statuses:
+                raise GraphError(SEND_UNCONFIRMED.format(status=status), status,
+                                 _clean_code(payload))
+            if status in retry_statuses:
                 if attempt < MAX_RETRIES:
                     self.sleep(_wait(retry_after))
                     continue
@@ -673,7 +683,7 @@ class GraphClient:
 
     def send_mail(self, to: list[str], subject: str, body: str) -> None:
         """Send one plain-text message as the signed-in user (Graph answers 202, empty body)."""
-        self._request("POST", "/me/sendMail", {
+        self._request("POST", SEND_PATH, {
             "message": {
                 "subject": subject,
                 "body": {"contentType": "Text", "content": body},
