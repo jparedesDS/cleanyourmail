@@ -55,6 +55,11 @@ TRANSACTIONAL = re.compile(
 # payment phrases, never alone (a bare amount is not a marketing cue nor a protection word).
 _MONEY = r"(?:[€$£]\s?\d[\d.,]*|\d[\d.,]*\s?(?:[€$£]|eur\b|euros?\b|usd\b))"
 
+# The other side of a person-to-person payment: one or two words ending the subject ("a Ana",
+# "John Smith"), never a commerce noun ("de descuento", "from Nike: shop now").
+_PERSON = (r"(?!(?:descuento|dto|regalo|saldo|bono|cup[oó]n|ahorro|credit|discount|gift|"
+           r"rewards?|points|cashback|us|our)\b)\w+(?: \w+)?(?=\s*$)")
+
 # Bulk mail (List-Unsubscribe or List-Id) is protected only by words that almost never appear
 # in advertising, or by explicit transactional phrases. Single commerce words (order, envío,
 # reserva, tarjeta, seguro...) protect direct mail only.
@@ -78,7 +83,9 @@ BULK_SAFE_SUBJECT = re.compile(
     r"\d[\d.,]* charged|"
     r"transfer (?:of \S+ )?(?:received|sent|completed|confirmed)|new transaction|"
     # Person-to-person payments and delivery progress (possessive or "you" forms only).
-    r"you (?:sent|paid) " + _MONEY + r"(?: \w+)? to|you(?:'ve)? received " + _MONEY + r" from|"
+    r"you (?:sent|paid) " + _MONEY + r"(?: \w+)? to " + _PERSON + r"|"
+    r"you(?:'ve)? received " + _MONEY + r" from " + _PERSON + r"|"
+    r"(?:your|the) (?:package|parcel) (?:has |have )?arrived|"
     r"(?:your|the) (?:package|parcel|order|shipment|delivery) (?:is |has )?(?:on (?:its|the) way|"
     r"arriving|been dispatched)|"
     r"payment\s+(?:\S+\s+){0,5}(?:successful|processed|received|failed|declined)|"
@@ -97,8 +104,10 @@ BULK_SAFE_SUBJECT = re.compile(
     r"\b(?:(?<!\bsin )(?<!\ba )(?<!\bhazte )(?<!\bhacerse )(?<!\bse hace )(?<!\bhacerte )"
     r"cargo (?:de|en|por)|cargo a (?:tu|su) (?:tarjeta|cuenta)|"
     r"transferencia (?:de \S+ \S+ )?(?:recibida|enviada|realizada|emitida|programada)|"
-    r"has (?:recibido|enviado) " + _MONEY + r" (?:de|a)(?= \w)|"
-    r"(?:tu|su) suscripci[oó]n (?:se )?(?:ha )?renov(?:ar[aá]|ada)|"
+    r"has (?:recibido|enviado) " + _MONEY + r" (?:de|a) " + _PERSON + r"|"
+    r"(?:tu|su) paquete (?:est[aá] )?en camino|"
+    r"(?:tu|su) suscripci[oó]n (?:se )?(?:ha )?renov(?:ar[aá]|ada)(?!.*(?:\d\s?%|descuento|"
+    r"oferta|gratis|\boff\b))|"
     r"bizum (?:de \S+ \S+ )?(?:recibido|enviado)|movimiento (?:de [\d.,]+|en (?:tu|su) cuenta)|"
     r"nuevo movimiento|(?:hemos recibido|recibimos) (?:tu|su) pago|"
     r"pago con tarjeta de \d[\d.,]*\s?(?:€|eur|euros)?\s?en|"

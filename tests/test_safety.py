@@ -145,7 +145,7 @@ class SafetyTest(unittest.TestCase):
                 result = classify(headers(sender, "Cena del sábado",
                                           list_id="<familia.groups.example>"))
                 self.assertEqual(result.category, "personal")
-        # A company sender, a List-Unsubscribe post and a promotion are not rewritten.
+        # A company sender and a List-Unsubscribe post are not rewritten.
         self.assertNotEqual(classify(headers("news@company.example", "Cena del sábado",
                                              list_id="<x.example>")).category, "personal")
         self.assertNotEqual(classify(headers("ana@gmail.com", "Cena del sábado",
@@ -157,7 +157,8 @@ class SafetyTest(unittest.TestCase):
         subjects = ("You sent $50.00 to John", "Has recibido 20,00 € de Ana",
                     "Your Uber receipt",
                     "Tu suscripción se renovará el 3 de enero por 9,99 €",
-                    "Your package is on its way", "Tu pedido está en camino")
+                    "Your package is on its way", "Tu pedido está en camino",
+                    "Tu paquete está en camino", "Your package has arrived")
         for subject in subjects:
             with self.subTest(subject=subject):
                 result = classify(headers(subject=subject, list_unsub="<https://x.example/u>"))
@@ -168,7 +169,11 @@ class SafetyTest(unittest.TestCase):
               "Your package of deals is on its way: 30% off",
               "Tu pedido favorito con 20% de descuento",
               "You sent us your love: 50% off", "Has recibido un regalo: 20% de descuento",
-              "Tu suscripción por solo 9,99 €", "Your subscription: from $4.99 only")
+              "Tu suscripción por solo 9,99 €", "Has recibido 10 € de descuento",
+              "Has recibido 10 € de regalo", "Has recibido 20 € de saldo",
+              "You've received $10 from Nike: shop now", "You've received $10 from us",
+              "Tu suscripción se renovará con 20% de descuento",
+              "Tu suscripción renovada: 30% off", "Your subscription: from $4.99 only")
         for subject in ads:
             with self.subTest(subject=subject):
                 result = classify(headers(subject=subject, list_unsub="<https://x.example/u>"))
