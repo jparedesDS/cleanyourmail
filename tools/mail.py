@@ -21,7 +21,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import (ACTIONABLE_CATEGORIES, CATEGORIES, DEFAULT_FILENAME, Config,
                     ConfigError, init_template, is_microsoft, load_config,
                     resolve_secret)
+import graph
 import oauth_ms
+from graph import GraphClient, GraphError
+from graph_ids import IdMap
 from imap import MailClient, MailError, SafetyError
 from journal import UNDOABLE_OPS, Journal
 from mailparse import parse_headers, unsubscribe_targets
@@ -120,9 +123,37 @@ def open_journal(config: Config) -> Journal:
     return Journal(config.state_path())
 
 
-def _connect(config: Config) -> tuple[MailClient, str]:
+CONSENT_DENIED_CODES = {"ErrorAccessDenied", "Authorization_RequestDenied"}
+
+
+def _consent_message(config: Config) -> str:
+    try:
+        stored = oauth_ms.stored_token(transport="graph") or {}
+    except oauth_ms.OAuthError:
+        stored = {}
+    client_id = (config.account.oauth_client_id.strip() or str(stored.get("client_id") or "")
+                 or oauth_ms.client_id_from_env())
+    return ("Your organization has not approved CleanYourMail. Forward this to your IT team: "
+            f"approve the app with ID `{client_id}` and the delegated permissions "
+            "Mail.ReadWrite (and Mail.Send) — Entra admin center → Enterprise applications.")
+
+
+def _connect(config: Config) -> tuple[MailClient | GraphClient, str]:
     secret = resolve_secret(config.account)
-    client = MailClient(config.account, secret, verbose=False).connect()
+    if config.account.transport != "graph":
+        return MailClient(config.account, secret, verbose=False).connect(), secret
+    ids = IdMap(config.state_path() / "graph-ids.sqlite3")
+    try:
+        # GRAPH_BASE is read now, not bound at definition time, so tests can point it at a fake.
+        client = GraphClient(config.account, secret, ids, base=graph.GRAPH_BASE).connect()
+    except GraphError as exc:
+        ids.close()
+        if exc.status == 403 and exc.code in CONSENT_DENIED_CODES:
+            raise MailError(_consent_message(config)) from None
+        raise
+    except BaseException:
+        ids.close()
+        raise
     return client, secret
 
 
@@ -456,7 +487,9 @@ def cmd_validate(args) -> int:
 
 def cmd_doctor(args) -> int:
     config = load_config(args.config)
-    payload = {"ok": False, "config": config.safe_summary()}
+    graph_transport = config.account.transport == "graph"
+    payload = {"ok": False, "config": config.safe_summary(),
+               "transport": config.account.transport}
 
     def out(text: str = "") -> None:
         if not args.json:
@@ -465,8 +498,10 @@ def cmd_doctor(args) -> int:
     out(f"CleanYourMail {_version()}")
     out(f"Config ...... {config.path}")
     out(f"Account ..... {config.account.email}")
-    out(f"IMAP ........ {config.account.imap_host}:{config.account.imap_port}"
-        f" ({'TLS' if config.account.imap_ssl else ('STARTTLS' if config.account.imap_starttls else 'no TLS')})")
+    out(f"Transport ... {config.account.transport}")
+    if not graph_transport:
+        out(f"IMAP ........ {config.account.imap_host}:{config.account.imap_port}"
+            f" ({'TLS' if config.account.imap_ssl else ('STARTTLS' if config.account.imap_starttls else 'no TLS')})")
     out(f"Secret ...... {config.account.secret_status()}")
     out(f"State ....... {config.state_path()}")
     from config import provider_note
@@ -496,10 +531,23 @@ def cmd_doctor(args) -> int:
         client, _secret = _connect(config)
         payload["ok"] = True
         out("Connection .. OK")
+        if graph_transport:
+            out("Your Microsoft sign-in works. Headers only: CleanYourMail cannot read "
+                "message bodies.")
+            granted = oauth_ms.granted_scopes("graph")
+            mail_send = "mail.send" in granted
+            payload["scopes"] = sorted(name for name in granted if "/" not in name)
+            payload["mail_send"] = mail_send
+            out("Scopes ...... " + (", ".join(payload["scopes"]) or "none recorded"))
+            out("Mail.Send ... " + ("granted (mailto unsubscribe can send)" if mail_send else
+                                    "Mail.Send is not granted (only mailto unsubscribe needs it)"))
         out(f"Caps ........ {' '.join(sorted(client.capabilities)) or '(none advertised)'}")
         special = {}
-        for flag, label in (("\\Trash", "Trash"), ("\\Junk", "Junk"),
-                            ("\\All", "All"), ("\\Archive", "Archive")):
+        specials = (("\\Trash", "Trash"), ("\\Junk", "Junk"),
+                    ("\\All", "All"), ("\\Archive", "Archive"))
+        if graph_transport:
+            specials = (("\\Inbox", "Inbox"),) + specials
+        for flag, label in specials:
             folder = client.special(flag)
             if folder:
                 special[label] = folder.name
@@ -580,7 +628,11 @@ def cmd_scan(args) -> int:
     days = args.days if args.days is not None else config.scan.days
     since = None if args.all or not days else (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days))
     store = open_store(config)
-    client, _secret = _connect(config)
+    try:
+        client, _secret = _connect(config)
+    except BaseException:
+        store.close()
+        raise
     results = {}
     try:
         # The planner keeps mail without a Message-ID except on Gmail (X-GM-MSGID).
@@ -1152,8 +1204,8 @@ def _journal_messages(store: Store, mailbox: str, uids: list[int]) -> list[dict]
     return out
 
 
-def _execute_moves(config: Config, client: MailClient, store: Store, journal: Journal,
-                   plan: Plan, run: str, actions: list[dict],
+def _execute_moves(config: Config, client: MailClient | GraphClient, store: Store,
+                   journal: Journal, plan: Plan, run: str, actions: list[dict],
                    dry_run: bool = False, quiet: bool = False,
                    limit: int | None = None) -> tuple[int, list[str], int]:
     moved_total = 0
@@ -1299,6 +1351,9 @@ def _execute_moves(config: Config, client: MailClient, store: Store, journal: Jo
                     })
                 else:
                     messages = _journal_messages(store, mailbox, batch)
+                    # Graph: the local UID map can be lost; undo re-seeds it from here.
+                    extra = ({"graph_ids": {str(uid): client.id_for(uid) for uid in batch}}
+                             if getattr(client, "transport", "imap") == "graph" else {})
                     try:
                         mapping = client.move(batch, destination)
                     except (MailError, SafetyError):
@@ -1309,13 +1364,14 @@ def _execute_moves(config: Config, client: MailClient, store: Store, journal: Jo
                             "run": run, "account": config.account.email, "op": "move",
                             "src": mailbox, "dst": destination, "uids": batch,
                             "mapping": {}, "messages": messages, "incomplete": True,
+                            **extra,
                         })
                         raise
                     entry = {
                         "run": run, "account": config.account.email, "op": "move",
                         "src": mailbox, "dst": destination, "uids": batch,
                         "mapping": {str(key): value for key, value in mapping.items()},
-                        "messages": messages,
+                        "messages": messages, **extra,
                     }
                     try:
                         leftovers = client.fetch_flags(batch)
@@ -1634,12 +1690,19 @@ def cmd_journal(args) -> int:
     return EXIT_OK
 
 
-def _undo_move(client: MailClient, entry: dict) -> tuple[int, int]:
+def _undo_move(client: MailClient | GraphClient, entry: dict) -> tuple[int, int]:
     src = entry.get("src") or "INBOX"
     dst = entry.get("dst") or ""
     if not dst:
         return 0, 0
     uids = [int(uid) for uid in entry.get("uids") or []]
+    if getattr(client, "transport", "imap") == "graph" and entry.get("graph_ids"):
+        try:
+            client.remember(entry["graph_ids"])
+        except (MailError, ValueError) as exc:
+            # The local map says these UIDs are other messages: do not guess which is right.
+            warn(f"Cannot match {len(uids)} journaled messages to Outlook; left in {dst}: {exc}")
+            return 0, len(uids)
     mapping = entry.get("mapping") or {}
     wanted_ids = {int(item.get("uid")): _norm_message_id(item.get("message_id", ""))
                   for item in entry.get("messages") or []
@@ -1901,6 +1964,8 @@ def cmd_undo(args) -> int:
 
 def cmd_rules(args) -> int:
     config = load_config(args.config)
+    if args.format == "sieve" and config.account.transport == "graph":
+        raise ConfigError("Outlook does not use Sieve. Use the Outlook rules guide")
     plan_path = _plan_path(config, args.plan)
     plan = _load_plan(plan_path)
     _check_plan_account(plan, config)

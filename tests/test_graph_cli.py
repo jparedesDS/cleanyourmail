@@ -1,0 +1,351 @@
+"""The commands over Microsoft Graph, end to end against tests/fakegraph.py. No real mailbox."""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import unittest
+from unittest.mock import patch
+
+from helpers import TempDir, run_cli
+import fakegraph
+from fakegraph import FakeGraphServer, FakeGraphState
+import graph
+import oauth_ms
+from config import load_config
+from graph_ids import IdMap
+
+NOW = dt.datetime.now(dt.timezone.utc)
+
+
+def iso(days: float) -> str:
+    return (NOW - dt.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def config_text(state_dir: str) -> str:
+    return f"""
+state_dir = "{state_dir.replace(chr(92), '/')}"
+
+[account]
+name = "test"
+email = "tester@outlook.com"
+imap_host = "outlook.office365.com"
+auth = "xoauth2"
+oauth = "microsoft"
+transport = "graph"
+oauth_client_id = "client-123"
+
+[scan]
+mailboxes = ["INBOX"]
+days = 365
+batch_size = 50
+
+[policy]
+min_age_days = 30
+max_messages_per_run = 500
+max_messages_per_group = 100
+
+[unsubscribe]
+enabled = true
+one_click = true
+mailto = false
+http_get = false
+delay_seconds = 0
+
+[folders]
+root = "CleanYourMail"
+create = true
+"""
+
+
+class GraphCliTest(unittest.TestCase):
+    def setUp(self):
+        self._temp = TempDir()
+        self.temp = self._temp.__enter__()
+        self.state_dir = self.temp / "state"
+        self.config = self.temp / "cleanyourmail.toml"
+        self.config.write_text(config_text(str(self.state_dir)), encoding="utf-8")
+        self.fake = FakeGraphState()
+        self.server = FakeGraphServer(self.fake).__enter__()
+        env = {"CYM_OAUTH_STORE": str(self.temp / "oauth.json")}
+        self._patches = [patch.dict(os.environ, env),
+                         patch.object(graph, "GRAPH_BASE", self.server.base),
+                         patch("oauth_ms.access_token", return_value="t")]
+        for item in self._patches:
+            item.start()
+        self.state_path = load_config(str(self.config)).state_path()
+
+    def tearDown(self):
+        for item in reversed(self._patches):
+            item.stop()
+        self.server.__exit__(None, None, None)
+        self._temp.__exit__(None, None, None)
+
+    def cli(self, *args):
+        return run_cli(*args, "--config", str(self.config))
+
+    # --- helpers ---------------------------------------------------------
+
+    def seed(self) -> list[str]:
+        """6 newsletters (index 0 newest), a bank notice, a starred promo, a header-less item."""
+        news = []
+        for index in range(6):
+            news.append(self.fake.add_message(headers=[
+                ("From", "Letters <news@letters.example>"),
+                ("To", "tester@outlook.com"),
+                ("Subject", f"Weekly digest {index}"),
+                ("Message-ID", f"<news-{index}@letters.example>"),
+                ("List-Unsubscribe", "<https://letters.example/u>"),
+                ("List-Unsubscribe-Post", "List-Unsubscribe=One-Click"),
+            ], received=iso(10 + index)))
+        self.bank = self.fake.add_message(headers=[
+            ("From", "alerts@bank.example"), ("To", "tester@outlook.com"),
+            ("Subject", "Your statement is ready"), ("Message-ID", "<bank-1@bank.example>"),
+        ], received=iso(40))
+        self.promo = self.fake.add_message(headers=[
+            ("From", "deals@shop.example"), ("To", "tester@outlook.com"),
+            ("Subject", "Big sale this weekend"), ("Message-ID", "<promo-1@shop.example>"),
+            ("List-Unsubscribe", "<https://shop.example/u>"),
+        ], received=iso(40), flagged=True)
+        self.bare = self.fake.add_message(headers=[], received=iso(40))
+        return news
+
+    def folder_id(self, name: str) -> str:
+        return next(key for key, folder in self.fake.folders.items()
+                    if folder["displayName"] == name)
+
+    def where(self, message_id: str) -> str:
+        return self.fake.messages[message_id]["parentFolderId"]
+
+    def scan_and_plan(self, *plan_args):
+        code, out, err = self.cli("scan")
+        self.assertEqual(code, 0, err)
+        code, out, err = self.cli("plan", "--save", str(self.temp / "plan.json"), *plan_args)
+        self.assertEqual(code, 0, err)
+        return json.loads((self.temp / "plan.json").read_text(encoding="utf-8"))
+
+    def apply(self, *extra):
+        return self.cli("apply", str(self.temp / "plan.json"), "--yes", "--action", "move",
+                        "--json", *extra)
+
+    def journal_moves(self, run: str) -> list[dict]:
+        lines = (self.state_path / "journal.jsonl").read_text(encoding="utf-8").splitlines()
+        entries = [json.loads(line) for line in lines if line.strip()]
+        return [entry for entry in entries if entry.get("run") == run and entry["op"] == "move"]
+
+    def moved_round(self):
+        news = self.seed()
+        plan = self.scan_and_plan()
+        code, out, err = self.apply("--limit", "5")
+        return news, plan, code, out, err
+
+    # --- tests -----------------------------------------------------------
+
+    def test_scan_plan_apply_undo_round_trip(self):
+        news, plan, code, out, err = self.moved_round()
+        groups = [g for g in plan["groups"] if g["category"] == "newsletter"]
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(groups[0]["count"], 6)
+        stays = plan["stats"]["stays"]
+        self.assertEqual(stays.get("protected"), 1)
+        self.assertEqual(stays.get("starred"), 1)
+        self.assertEqual(stays.get("no_headers"), 1)
+
+        self.assertEqual(code, 0, err)
+        result = json.loads(out)
+        self.assertEqual(result["moved"], 5)
+        folder = self.folder_id("Newsletters")
+        parent = self.fake.folders[folder]["parentFolderId"]
+        self.assertEqual(self.fake.folders[parent]["displayName"], "CleanYourMail")
+        # Oldest first: the newest newsletter (index 0) stays.
+        self.assertEqual(self.where(news[0]), "folder-inbox")
+        for message_id in news[1:]:
+            self.assertEqual(self.where(message_id), folder)
+        for message_id in (self.bank, self.promo, self.bare):
+            self.assertEqual(self.where(message_id), "folder-inbox")
+        self.assertIn(("POST", "/me/mailFolders"), self.fake.requests)
+
+        entries = self.journal_moves(result["run"])
+        self.assertEqual(sorted(entries[0]["graph_ids"].values()), sorted(news[1:]))
+
+        code, out, err = self.cli("undo", "--run", result["run"], "--yes")
+        self.assertEqual(code, 0, out + err)
+        for message_id in news:
+            self.assertIn(message_id, self.fake.messages)  # same immutable IDs
+            self.assertEqual(self.where(message_id), "folder-inbox")
+        self.assertEqual(len(self.fake.messages), 9)
+
+    def test_undo_after_id_map_lost(self):
+        news, _plan, code, out, err = self.moved_round()
+        self.assertEqual(code, 0, err)
+        run = json.loads(out)["run"]
+        (self.state_path / "graph-ids.sqlite3").unlink()
+        code, out, err = self.cli("undo", "--run", run, "--yes")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("5 messages restored", out)
+        for message_id in news:
+            self.assertEqual(self.where(message_id), "folder-inbox")
+
+    def test_undo_skips_entry_when_id_map_conflicts(self):
+        news, _plan, code, out, err = self.moved_round()
+        self.assertEqual(code, 0, err)
+        run = json.loads(out)["run"]
+        uid = next(iter(self.journal_moves(run)[0]["graph_ids"]))
+        (self.state_path / "graph-ids.sqlite3").unlink()
+        ids = IdMap(self.state_path / "graph-ids.sqlite3")
+        try:
+            ids.adopt(int(uid), "AAMk-another-message=")
+        finally:
+            ids.close()
+        code, out, err = self.cli("undo", "--run", run, "--yes", "--json")
+        self.assertEqual(code, 1, err)
+        self.assertEqual(json.loads(out)["restored"], 0)
+        self.assertIn("Cannot match 5 journaled messages", err)
+        for message_id in news[1:]:
+            self.assertEqual(self.where(message_id), self.folder_id("Newsletters"))
+
+    def test_undo_refuses_wrong_message_id(self):
+        news, _plan, code, out, err = self.moved_round()
+        self.assertEqual(code, 0, err)
+        run = json.loads(out)["run"]
+        self.fake.messages[news[3]]["internetMessageId"] = "<someone-else@other.example>"
+        code, out, err = self.cli("undo", "--run", run, "--yes", "--json")
+        self.assertEqual(code, 1, err)
+        result = json.loads(out)
+        self.assertEqual(result["restored"], 4)
+        self.assertEqual(result["failed"], 1)
+        self.assertEqual(self.where(news[3]), self.folder_id("Newsletters"))
+        for message_id in (news[1], news[2], news[4], news[5]):
+            self.assertEqual(self.where(message_id), "folder-inbox")
+
+    def test_partial_move_journal_incomplete(self):
+        news = self.seed()
+        self.scan_and_plan()
+        self.fake.fail_move_ids = {news[2]}
+        code, out, err = self.apply("--limit", "5")
+        self.assertEqual(code, 1, err)
+        run = json.loads(out)["run"]
+        entries = self.journal_moves(run)
+        self.assertEqual(len(entries), 1)
+        self.assertTrue(entries[0]["incomplete"])
+        self.assertEqual(len(entries[0]["graph_ids"]), 5)
+        self.assertEqual(sorted(entries[0]["graph_ids"].values()), sorted(news[1:]))
+        self.assertEqual(self.where(news[2]), "folder-inbox")
+
+        self.fake.fail_move_ids = set()
+        code, out, err = self.cli("undo", "--run", run, "--yes", "--json")
+        result = json.loads(out)
+        self.assertEqual(result["restored"], 4, err)
+        for message_id in news:
+            self.assertEqual(self.where(message_id), "folder-inbox")
+        self.assertEqual(len(self.fake.messages), 9)  # no duplicates
+
+    def test_spam_goes_to_well_known_junk(self):
+        spam = self.fake.add_message(headers=[
+            ("From", "winner@prize.example"), ("To", "tester@outlook.com"),
+            ("Subject", "You are a winner of a lottery prize"),
+            ("Message-ID", "<spam-1@prize.example>"),
+            ("Authentication-Results", "mx.example; spf=fail; dkim=fail; dmarc=fail"),
+        ], received=iso(40))
+        self.scan_and_plan()
+        code, out, err = self.apply()
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.where(spam), "folder-junkemail")
+        self.assertEqual(self.fake.folders["folder-junkemail"]["displayName"],
+                         "Correo no deseado")
+
+    def test_archive_mode_uses_well_known_archive(self):
+        news = self.seed()
+        self.scan_and_plan("--mode", "archive")
+        code, out, err = self.apply()
+        self.assertEqual(code, 0, err)
+        for message_id in news:
+            self.assertEqual(self.where(message_id), "folder-archive")
+        self.assertEqual(self.where(self.bank), "folder-inbox")
+
+    def test_archive_missing_refuses(self):
+        news = self.seed()
+        del self.fake.folders["folder-archive"]
+        self.fake.add_folder("Archive")  # a display name is never a match
+        self.scan_and_plan("--mode", "archive")
+        code, out, err = self.apply()
+        self.assertEqual(code, 2)
+        self.assertIn("no Archive folder", err)
+        for message_id in news:
+            self.assertEqual(self.where(message_id), "folder-inbox")
+
+    def test_doctor_graph(self):
+        oauth_ms.save_token("client-123", oauth_ms.Token(
+            "a", "r", 3600, scope="openid offline_access https://graph.microsoft.com/Mail.ReadWrite"),
+            email="tester@outlook.com", transport="graph")
+        code, out, err = self.cli("doctor")
+        self.assertEqual(code, 0, err)
+        self.assertRegex(out, r"Transport \.+ graph")
+        self.assertIn("Inbox=INBOX", out)
+        self.assertIn("Junk=Correo no deseado", out)
+        self.assertIn("Archive=Archivo", out)
+        self.assertIn("Your Microsoft sign-in works. Headers only: CleanYourMail cannot read "
+                      "message bodies.", out)
+        self.assertIn("mail.readwrite", out)
+        self.assertIn("Mail.Send is not granted", out)
+
+        code, out, err = self.cli("doctor", "--json")
+        self.assertEqual(code, 0, err)
+        payload = json.loads(out)
+        self.assertEqual(payload["transport"], "graph")
+        for key in ("ok", "config", "cache", "server"):
+            self.assertIn(key, payload)
+        for key in ("capabilities", "special", "inbox"):
+            self.assertIn(key, payload["server"])
+        self.assertTrue(payload["ok"])
+        self.assertFalse(payload["mail_send"])
+
+        self.fake.deny_all_status = 401
+        code, out, err = self.cli("doctor")
+        self.assertEqual(code, 2)
+        self.assertIn("connect outlook", err)
+
+        message = ("Your organization has not approved CleanYourMail. Forward this to your IT "
+                   "team: approve the app with ID `client-123` and the delegated permissions "
+                   "Mail.ReadWrite (and Mail.Send) — Entra admin center → Enterprise "
+                   "applications.")
+        self.fake.deny_all_status = 403
+        code, out, err = self.cli("doctor")
+        self.assertEqual(code, 2)
+        self.assertIn(message, err)
+        with patch.dict(fakegraph.ERROR_CODES, {403: "Authorization_RequestDenied"}):
+            code, out, err = self.cli("doctor", "--json")
+        self.assertEqual(code, 2)
+        self.assertEqual(json.loads(out)["error"], message)
+
+    def test_folders_create(self):
+        code, out, err = self.cli("folders", "--create", "--json")
+        self.assertEqual(code, 0, err)
+        payload = json.loads(out)
+        self.assertIn("CleanYourMail/Newsletters", payload["created"])
+        self.folder_id("Newsletters")
+
+    def test_rules_sieve_refused_on_graph(self):
+        self.seed()
+        self.scan_and_plan()
+        code, out, err = self.cli("rules", "--format", "sieve", "--plan",
+                                  str(self.temp / "plan.json"))
+        self.assertEqual(code, 2)
+        self.assertIn("Outlook does not use Sieve. Use the Outlook rules guide", err)
+        code, out, err = self.cli("rules", "--format", "gmail", "--plan",
+                                  str(self.temp / "plan.json"))
+        self.assertEqual(code, 0, err)
+
+    def test_scan_marks_not_gmail(self):
+        self.seed()
+        self.scan_and_plan()
+        import store
+        cache = store.Store(self.state_path / "cache.sqlite3")
+        try:
+            self.assertEqual(cache.get_meta("gmail"), "0")
+        finally:
+            cache.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
