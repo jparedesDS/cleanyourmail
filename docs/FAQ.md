@@ -69,6 +69,18 @@ never fetched.
 Yes. The CLI is the product. `skills/cleanyourmail/SKILL.md` and `PROMPT.md` teach an agent to use it safely, but every
 command works directly from a terminal. Start with `README.md` or `README.es.md`.
 
+## How do I install it in Claude Code?
+
+Run these two commands inside Claude Code:
+
+```
+/plugin marketplace add jparedesDS/cleanyourmail
+/plugin install cleanyourmail@cleanyourmail
+```
+
+Then start the guided skill with `/cleanyourmail:cleanyourmail`. The plugin only holds the skill
+and the CLI; your config, cache and journal stay in your own user folders, not in the plugin.
+
 ## What should I do before applying a plan?
 
 Read the plan with the person. Check protected senders, categories, destinations and unsubscribe

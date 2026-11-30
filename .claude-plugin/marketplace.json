@@ -1,0 +1,12 @@
+{
+  "name": "cleanyourmail",
+  "owner": {"name": "jparedesDS"},
+  "description": "CleanYourMail: a guided, local-first skill that cleans a mailbox by moving mail into folders and unsubscribing. It never deletes.",
+  "plugins": [
+    {
+      "name": "cleanyourmail",
+      "source": "./",
+      "description": "Guided mailbox cleanup over IMAP or Microsoft Graph: scan, plan, move into folders, unsubscribe, undo. Runs locally."
+    }
+  ]
+}
