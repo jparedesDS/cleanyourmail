@@ -4,6 +4,68 @@ All notable changes to CleanYourMail are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Advertising actually moves now. Advertising becomes eligible after 3 days
+  (`policy.min_age_days_bulk`, default 3) instead of the general 30-day minimum, and the first scan
+  covers the whole inbox (`scan.days = 0`).
+- Every message CleanYourMail keeps in place now has a plain-words reason in the plan.
+- `plan --senders N` limits a plan to N senders, and batches stop between senders so one sender is
+  never split across two runs.
+- Folder names in the person's language: `init --lang es` (and the other supported languages).
+  New configs call the cold-outreach folder `Outreach` instead of `Cold`; existing configs keep the
+  names they already have.
+- `init --port`, `--ssl` and `--starttls` choose the connection type; the matching port is picked
+  for you.
+
+### Changed
+
+- One subscription is one group. Messages are grouped by the subscription (its `List-Id`, or the
+  sender address when there is none), not by the unsubscribe link. Before, a sender that put a unique
+  token in every unsubscribe link became dozens of groups and dozens of repeated unsubscribe
+  requests.
+- Generic and commerce words ("account", "order", "verification", "offer" and similar) stop
+  protecting a message only when the subject is clearly advertising. Bills, payments, card charges,
+  appointments, results, tickets, tax, security notices and replies stay protected.
+- CleanYourMail never uses the Trash. Spam you are unsure about is kept where it is; clear spam goes
+  to Junk. Plans made with 1.3.0 that move mail to the Trash must be re-planned.
+- `apply --limit 0` (and `undo --limit 0`) and `scan --days -N` are now refused with exit code 2 instead of being accepted.
+- `secret` keeps spaces inside a non-Gmail password (Gmail app passwords still lose the spaces
+  Google adds for readability).
+- Cached message dates are stored in UTC; older rows are converted on the next scan.
+- Docs: the 1.2.0 explanation that personal Outlook.com needed a "verified publisher" was wrong.
+  Personal Microsoft accounts are refused by Microsoft's own IMAP servers, which CleanYourMail cannot
+  change. 2.0 is moving them to Microsoft Graph (in progress).
+
+### Fixed
+
+- Undo reads the new UID from the tagged `COPY` response (`COPYUID`), so it finds the moved copy on
+  servers that send it there.
+- Undo handles non-ASCII Message-IDs, restores one copy per recorded message and falls back to the
+  next verified match when a source duplicate exists.
+- `undo --yes` picks the last run that actually moved mail, not a later run that moved nothing.
+- A move is always journaled, even when the source still holds a copy afterwards, so it can be
+  undone.
+- Headers in 8-bit Latin-1 are decoded before classifying.
+- A one-click unsubscribe that answers 404 or 410 is a failure, not a success.
+- Plans are validated more strictly (groups, dates compared as times, counts checked by the CLI),
+  folder names use the server's delimiter, and terminal control characters in subjects and senders no
+  longer reach the screen.
+
+### Security
+
+- One-click unsubscribe connects to the exact IP address that passed the safety check, closing a
+  DNS rebinding gap.
+- Every `mailto:` unsubscribe recipient is checked, and a mailto request is sent once per recipient.
+- Exported Gmail and Sieve rules never cover a sender that has any protected mail.
+- `apply` re-checks the cached protection verdict before moving anything.
+- `--redact` masks every address shape, including the account address on stderr; redacted rule
+  exports are display-only.
+- Messages without a Message-ID are never moved, except by Gmail archive, which is undone through
+  `X-GM-MSGID`.
+
 ## [1.3.0] - 2026-11-11
 
 ### Added
