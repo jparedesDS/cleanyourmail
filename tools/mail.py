@@ -270,7 +270,7 @@ def _print_move_rows(rows: list[dict]) -> None:
         sender = row["sender"]
         if len(row["senders"]) > 1:
             sender += f" (+{len(row['senders']) - 1})"
-        kept = str(row["kept"])
+        kept = str(row["kept"]) if row["kept"] else "—"
         if row["kept_reasons"]:
             kept += " (" + ", ".join(f"{item['code']} {item['count']}"
                                      for item in row["kept_reasons"]) + ")"
@@ -2234,7 +2234,8 @@ def cmd_undo(args) -> int:
         say("")
         say(f"Undo {new_run}: {restored} messages restored, {failed} missing, "
             f"{refused} operations refused.")
-        say("Unsubscribe requests are not reversible: the sender already received them.")
+        if journal.unsubscribe_sent_since(run):
+            say("Unsubscribe requests are not reversible: the sender already received them.")
     if refused:
         return EXIT_CONFIG
     return EXIT_FAIL if failed else EXIT_OK

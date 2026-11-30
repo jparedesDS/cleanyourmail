@@ -6,6 +6,24 @@ All notable changes to CleanYourMail are documented here. The format is based on
 
 ## [Unreleased]
 
+## [2.0.1] - Unreleased
+
+Fixes from a real Spanish walkthrough, plus one skill check.
+
+### Fixed
+
+- Skill: a plan left by an earlier session now gets one question (continue or start over); starting over
+  asks both questions before any new plan.
+- Skill: protecting a sender named only by kind ("my bank", "family") with no match in `report` says that
+  important and personal mail is already kept, and offers an address only for extra protection.
+- Skill: `plan --category` can be repeated, so "newsletters and ads" maps to newsletter and promotion.
+- Skill: "put everything back" is a step: list the session's runs with `journal`, undo each, newest
+  first, then confirm with `status`.
+- `undo` prints "Unsubscribe requests are not reversible" only when an unsubscribe request was sent in the
+  undone run or later in the journal (status `sent`).
+- The plan table shows "—" instead of "0" in "Kept (why)" when nothing is kept (JSON unchanged).
+- Skill: manual guides are checked against the official help pages.
+
 ## [2.0.0] - 2026-11-30
 
 CleanYourMail 2.0 adds Outlook.com/Hotmail through Microsoft Graph with the project's Microsoft sign-in, a

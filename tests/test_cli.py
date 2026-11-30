@@ -442,6 +442,8 @@ class CliTest(unittest.TestCase):
         code, out, err = self.cli("plan")
         self.assertIn("news@example.com", out)
         self.assertIn("CleanYourMail/Newsletters", out)
+        row_line = next(line for line in out.splitlines() if "news@example.com" in line)
+        self.assertTrue(row_line.rstrip().endswith("—"), row_line)
         plan_file = next((self.temp / "state").glob("*/plan.json"))
         code, out, err = self.cli("apply", str(plan_file), "--dry-run", "--json")
         self.assertEqual(code, 0, err)
@@ -811,6 +813,24 @@ class RulesFromJournalTest(unittest.TestCase):
         self.assertIn("alpha@letters.example", payload["content"])
         self.assertIn("beta@digest.example", payload["content"])
         self.assertIn("CleanYourMail/Newsletters", payload["content"])
+
+    def test_undo_note_only_when_unsubscribe_was_sent(self):
+        unsub = {"run": "u1", "ts": "2026-01-01T00:00:01Z", "account": "me@example.com",
+                 "op": "unsubscribe", "domain": "a.example", "status": "sent"}
+        note = "Unsubscribe requests are not reversible"
+        self.write_entries([self.move_entry("r1", ["a@x.example"])])
+        code, out, err = self.cli("undo", "--run", "r1", "--yes")
+        self.assertNotIn(note, out)
+        self.write_entries([self.move_entry("r1", ["a@x.example"]), dict(unsub, status="skipped")])
+        code, out, err = self.cli("undo", "--run", "r1", "--yes")
+        self.assertNotIn(note, out)
+        self.write_entries([self.move_entry("r1", ["a@x.example"]), unsub])
+        code, out, err = self.cli("undo", "--run", "r1", "--yes")
+        self.assertIn(note, out)
+        # An unsubscribe sent before the undone run does not count.
+        self.write_entries([dict(unsub, run="u0"), self.move_entry("r1", ["a@x.example"])])
+        code, out, err = self.cli("undo", "--run", "r1", "--yes")
+        self.assertNotIn(note, out)
 
     def test_rules_from_journal_skips_undone_runs(self):
         first = self.apply_round()

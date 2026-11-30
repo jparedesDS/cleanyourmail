@@ -88,6 +88,21 @@ class Journal:
     def run_entries(self, run_id: str) -> list[dict]:
         return [entry for entry in self.entries() if entry.get("run") == run_id]
 
+    def unsubscribe_sent_since(self, run_id: str) -> bool:
+        """True if an unsubscribe request was sent in ``run_id`` or after it began.
+
+        "After" is journal order (the file is append-only), from the run's first
+        entry on. Only status "sent" counts: skipped, manual and failed
+        requests reached nobody.
+        """
+        started = False
+        for entry in self.entries():
+            if entry.get("run") == run_id:
+                started = True
+            if started and entry.get("op") == "unsubscribe" and entry.get("status") == "sent":
+                return True
+        return False
+
     def summary(self, limit: int = 10) -> list[dict]:
         return self.runs()[:limit]
 

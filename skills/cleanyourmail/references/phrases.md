@@ -63,6 +63,12 @@ line and keep the glossary's one name per thing ([glossary.md](glossary.md)).
 - ES: ¿Qué te molesta más? Boletines / Promociones / Correo no deseado (Spam) / Todo.
 - EN: Which senders must I never touch? For example your bank, family, work or doctor.
 - ES: ¿Qué remitentes no debo tocar nunca? Por ejemplo tu banco, tu familia, el trabajo o el médico.
+- EN (Already kept): Mail that looks important (banks, tax office, orders, security) and personal mail
+  are already kept automatically. If you want extra protection for a specific address, tell me.
+- ES (Ya protegido): El correo que parece importante (bancos, Hacienda, pedidos, seguridad) y el
+  personal ya se quedan solos. Si quieres protección extra para una dirección concreta, dímela.
+- EN (Earlier plan): There is a plan from an earlier session. Do you want to continue it or start over?
+- ES (Plan anterior): Hay un plan de una sesión anterior. ¿Quieres continuarlo o empezar de nuevo?
 - EN (defaults): I'll file mail into folders under CleanYourMail. I won't move anything newer than 30
   days (ads: 3 days), and starred or answered mail stays.
 - ES (valores por defecto): Guardaré el correo en carpetas dentro de CleanYourMail. No moveré nada de
@@ -149,6 +155,10 @@ ES:
   and services).
 - ES (Microsoft): Último paso: quita el acceso de CleanYourMail en tu cuenta Microsoft (Privacidad,
   Aplicaciones y servicios).
+- EN (Put back): Putting everything back, newest batch first. Then I'll check that nothing is still
+  moved. Unsubscribe requests already sent cannot be taken back.
+- ES (Devolver todo): Lo devuelvo todo, empezando por la tanda más reciente. Luego compruebo que no
+  queda nada movido. Las bajas ya enviadas no se pueden deshacer.
 - EN (stopping early): OK, we'll stop here. To put back each batch: <one undo line per run>. Before
   you go, remove <the app password "CleanYourMail" / CleanYourMail's Microsoft access>. <Only if a
   sign-in or password file was saved:> Shall I remove the saved sign-in file from this computer?
