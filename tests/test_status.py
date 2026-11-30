@@ -191,6 +191,41 @@ class StatusImapTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertEqual(self.status()["next_step"], "close_out")
 
+    def test_declined_unsubscribe_is_not_offered_again(self):
+        # Controller ruling on the I1 loop: a declined sender's unsubscribe is not re-offered,
+        # so the next batch moves on instead of repeating the same unsubscribe-only plan.
+        recent = NOW - dt.timedelta(days=1)
+        for index in range(5):
+            self.state.add_message("INBOX", raw_message(
+                "daily@daily.example", f"Today {index}", recent, {
+                    "List-Unsubscribe": "<https://daily.example/u>",
+                    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+                }, message_id=f"daily-{index}"), imap_date(recent))
+        self.assertEqual(self.cli("scan")[0], 0)
+
+        def plan() -> dict:
+            code, out, err = self.cli("plan", "--senders", "1", "--json")
+            self.assertEqual(code, 0, err)
+            return json.loads(out)["plan"]
+
+        first = plan()
+        self.assertEqual([(a["type"], a["domain"]) for a in first["actions"]],
+                         [("unsubscribe", "daily.example")])
+        self.assertEqual(self.status()["next_step"], "unsubscribe")
+        code, out, err = self.cli("unsubscribe", "--skip")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.status()["next_step"], "next_batch")
+        second = plan()
+        self.assertNotIn("daily.example", [a.get("domain") for a in second["actions"]])
+        self.assertTrue(any(a["type"] == "move" for a in second["actions"]))
+        self.assertEqual(self.status()["next_step"], "review_plan")
+        code, out, err = self.cli("unsubs", "--json", "--check")
+        self.assertEqual(code, 0, err)
+        rows = json.loads(out)["attempts"]
+        self.assertEqual([(r["domain"], r["status"]) for r in rows],
+                         [("daily.example", "declined")])
+        self.assertNotIn("verdict", rows[0])  # a decline is not a sent request
+
     def test_unsubscribe_skip_with_yes_is_a_usage_error(self):
         self.scan_and_plan()
         with self.assertRaises(SystemExit) as raised:

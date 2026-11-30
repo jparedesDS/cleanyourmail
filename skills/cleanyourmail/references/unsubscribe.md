@@ -27,7 +27,8 @@ puede deshacer / this cannot be undone".
    `python <mail.py> unsubscribe --yes --group <key> --group <key>`, one `--group` per sender to
    send, in one command. Group keys are the `Key` column of `plan` and the `group` field of
    `python <mail.py> unsubscribe --json`. The others are not sent.
-   None: `python <mail.py> unsubscribe --skip` (sends nothing; `status` moves on).
+   None: `python <mail.py> unsubscribe --skip` (sends nothing; `status` moves on; `plan` does not offer
+   those senders again for 30 days).
 4. Report each result in plain words (below). Then run `status` again.
 
 `unsubscribe.max_requests` (25) and `unsubscribe.delay_seconds` (2) cap each run.

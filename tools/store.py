@@ -319,11 +319,16 @@ class Store:
             (domain, target)).fetchone()
         return dict(row) if row else None
 
-    def last_sent_unsub_for(self, domain: str, target: str) -> dict | None:
-        """The newest request that was actually sent; later skips do not hide it."""
+    def last_sent_unsub_for(self, domain: str, target: str,
+                            status: str = "sent") -> dict | None:
+        """The newest request that was actually sent; later skips do not hide it.
+
+        `status="declined"` finds the newest decline instead (`unsubscribe --skip`): the
+        person said no, nothing was sent.
+        """
         row = self.connection.execute(
-            "SELECT * FROM unsubs WHERE domain = ? AND target = ? AND status = 'sent' "
-            "ORDER BY id DESC LIMIT 1", (domain, target)).fetchone()
+            "SELECT * FROM unsubs WHERE domain = ? AND target = ? AND status = ? "
+            "ORDER BY id DESC LIMIT 1", (domain, target, status)).fetchone()
         return dict(row) if row else None
 
     def remember_unsubscribe_source(self, sender: str, header: str, category: str,

@@ -559,6 +559,26 @@ class IntegrationTest(unittest.TestCase):
         self.assertIn("only has unsubscribe actions", out)
         self.assertNotIn("--limit", out)
 
+    def test_a_declined_unsubscribe_is_not_counted_as_sent(self):
+        # A decline only stops the planner from offering the sender again; an explicit
+        # request in an existing plan is still sent, and no journal entry is written.
+        plan_file = self._plan_file()
+        original = plan_file.read_text(encoding="utf-8")
+        targets = [a["target"] for a in json.loads(original)["actions"]
+                   if a["type"] == "unsubscribe"]
+        self.assertTrue(targets)
+        code, out, err = run_cli("unsubscribe", str(plan_file), *self.extra_args, "--skip")
+        self.assertEqual(code, 0, err + out)
+        self.assertFalse(list((self.dir / "state").glob("*/journal.jsonl")))
+        self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)
+        replanned = json.loads(plan_file.read_text(encoding="utf-8"))
+        self.assertFalse([a for a in replanned["actions"] if a["type"] == "unsubscribe"])
+        plan_file.write_text(original, encoding="utf-8")
+        code, out, err, sent = self._unsubscribe_offline(plan_file)
+        self.assertEqual(code, 0, err + out)
+        self.assertEqual(sorted(sent), sorted(targets))
+        self.assertNotIn("already requested", out)
+
     def _newsletter_only(self):
         for box in self.state.boxes.values():
             box.messages.clear()

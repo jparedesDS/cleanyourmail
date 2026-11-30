@@ -1123,12 +1123,14 @@ def cmd_plan(args) -> int:
             raise ConfigError("The cache is empty. Run `python tools/mail.py scan` first.")
         if unknown:
             raise ConfigError(f"Unknown category: {', '.join(sorted(unknown))}")
-        # The send would skip a target requested in the last 30 days; do not offer it again.
+        # The send would skip a target requested in the last 30 days, and the person said no
+        # to a declined one: do not offer either again.
         plan = build_plan(messages, config, mode=args.mode,
                           only_categories=categories or None, senders=args.senders,
                           gmail=gmail,
                           already_requested=lambda domain, target: bool(
-                              _recently_requested(store, domain, target)))
+                              _recently_requested(store, domain, target)
+                              or _recently_requested(store, domain, target, "declined")))
     finally:
         store.close()
     path = _plan_path(config, args.save)
@@ -1235,9 +1237,11 @@ def _unsub_sources(store: Store) -> dict[str, set[str]]:
     return sources
 
 
-def _recently_requested(store: Store, domain: str, target: str) -> str | None:
-    """When a request to this target was sent in the last 30 days, or None."""
-    previous = store.last_sent_unsub_for(domain, target)
+def _recently_requested(store: Store, domain: str, target: str,
+                        status: str = "sent") -> str | None:
+    """When a request to this target was sent (or, with status="declined", declined) in the
+    last 30 days, or None."""
+    previous = store.last_sent_unsub_for(domain, target, status)
     if previous and previous.get("ts"):
         previous_at = from_iso(previous.get("ts"))
         if previous_at and (utcnow() - previous_at).days < 30:
@@ -1735,12 +1739,27 @@ def cmd_unsubscribe(args) -> int:
     plan = _load_plan(plan_path)
     _check_plan_account(plan, config)
     if args.skip:
-        # Declining is a decision too: status moves on. No request, no journal entry.
+        # Declining is a decision too: status moves on. No request, no journal entry. Each
+        # declined sender is remembered so `plan` does not offer it again for 30 days.
+        declined = [item for item in plan.actions if item.get("type") == "unsubscribe"]
+        store = open_store(config)
+        try:
+            run = Journal.new_run_id()
+            for item in declined:
+                store.record_unsub(run=run, domain=item.get("domain") or "",
+                                   sender=item.get("sender") or "",
+                                   target=item.get("target") or "",
+                                   mode=item.get("mode") or "manual", status="declined",
+                                   note="declined by the person; nothing was sent")
+        finally:
+            store.close()
         status.mark(config, "unsubscribe", plan.generated)
         if args.json:
-            emit_json({"skipped": True, "plan": str(plan_path)})
+            emit_json({"skipped": True, "plan": str(plan_path), "declined": len(declined)})
         else:
             say("Unsubscribe skipped for this plan. Nothing was sent.")
+            if declined:
+                say("These senders are not offered again for 30 days.")
         return EXIT_OK
     actions = [item for item in plan.actions if item.get("type") == "unsubscribe"]
     if args.target:
