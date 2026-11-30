@@ -33,7 +33,9 @@ Notes:
 ## Folders
 
 Every folder lives under `CleanYourMail`, so everything the tool filed is in one place. `init --lang`
-chooses the names; existing configs keep theirs (older ones may say `Cold`).
+chooses the names; existing configs keep theirs (older ones may say `Cold`). If nothing has moved yet
+and the names are in another language than the person's, set the `[taxonomy]` values to this table's
+column for their language and run `validate` (SKILL.md step 3).
 
 | Kind of mail | English (`--lang en`) | Español (`--lang es`) |
 |---|---|---|

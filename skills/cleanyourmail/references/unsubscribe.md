@@ -65,3 +65,17 @@ python <mail.py> unsubs --check
 Run this after about 7 days (`unsubscribe.verify_days`). "No new mail since the request" is evidence,
 not proof. If mail continues, it arrives in the inbox: the rules for new mail (step 7) can file it,
 or it moves in a later batch. Do not send repeated requests.
+
+## Rules for new mail
+
+Only after the person says yes to rules (step 7). They cover every sender moved in this session and not
+undone. Say where the file is.
+
+- Gmail: `python <mail.py> rules --from-journal --format gmail --out gmail-filters.xml`; the person
+  imports the file in Gmail settings (Filters).
+- Fastmail and other Sieve servers: `python <mail.py> rules --from-journal --format sieve --out
+  cleanyourmail.sieve`.
+- Outlook (Graph): `rules --format sieve` is refused; use the rules step of
+  [the Outlook guide](manual/outlook.md).
+- Yahoo, iCloud and others: the rules step of [Yahoo](manual/yahoo.md), [iCloud](manual/icloud.md) or
+  [any other provider](manual/generic.md).

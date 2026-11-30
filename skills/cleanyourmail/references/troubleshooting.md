@@ -3,7 +3,8 @@
 When a command fails it prints `Error [code]: <details>` (with `--json`, a `"code"` field). Find the
 code below, tell the person the plain line in their language, and take the next action. Then run
 `python <mail.py> status --json` again. Never retry the same command in a loop, never send the person
-to a config file, a terminal, Azure or Entra, and never ask for a password in the chat.
+themselves to a config file, a terminal, Azure or Entra (forwarding the tool's message to IT is fine),
+and never ask for a password in the chat.
 
 Exit codes: `0` done, `1` some actions failed (read the output, check `journal`), `2` refused (read
 the code below), `3` dry run or `--yes` needed (show the person, ask, then add `--yes`).
