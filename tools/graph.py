@@ -295,7 +295,11 @@ class GraphClient:
                           + (f" {code}" if code else ""), status, code)
 
     def _batch(self, requests: list[tuple[str, str, dict | None]]) -> list[tuple[int, dict]]:
-        """Run up to BATCH_SIZE requests in one $batch; retry only the throttled ones."""
+        """Run up to BATCH_SIZE requests in one $batch; retry only the throttled ones.
+
+        If some stay throttled after the retries, raise ThrottledError whose `results` holds one
+        entry per request, None for each throttled one, so the caller can keep the answers.
+        """
         if not 1 <= len(requests) <= BATCH_SIZE:
             raise ValueError(f"a $batch holds 1 to {BATCH_SIZE} requests")
         subs = {}
@@ -342,7 +346,9 @@ class GraphClient:
                 break
             pending = throttled
             self.sleep(wait)
-        raise ThrottledError(THROTTLED_MESSAGE)
+        error = ThrottledError(THROTTLED_MESSAGE)
+        error.results = results
+        raise error
 
     def _pages(self, path: str):
         """Yield every item of a list endpoint, following @odata.nextLink on our base only."""
@@ -693,15 +699,28 @@ class GraphClient:
             try:
                 replies = self._batch([("POST", f"/me/messages/{_segment(i)}/move",
                                         {"destinationId": destination_id}) for _, i in chunk])
+                throttled = False
+            except ThrottledError as exc:
+                replies = getattr(exc, "results", None)
+                if replies is None or all(reply is None for reply in replies):
+                    if moved:
+                        break  # report what moved; the caller journals it as incomplete
+                    raise
+                throttled = True
             except MailError:
                 if moved:
-                    break  # report what moved; the caller journals it as incomplete
+                    break
                 raise
-            for (uid, _), (status, body) in zip(chunk, replies):
+            for (uid, _), reply in zip(chunk, replies):
+                if reply is None:
+                    continue  # throttled: it stays in the source
+                status, body = reply
                 if status != 201:
                     continue  # stays in the source; the caller sees it missing
                 new_id = str(body.get("id") or "")
                 moved[uid] = self.ids.uid(new_id) if new_id else uid
+            if throttled:
+                break  # report what moved; the caller journals it as incomplete
         return moved
 
     def send_mail(self, to: list[str], subject: str, body: str) -> None:

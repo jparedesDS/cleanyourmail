@@ -193,6 +193,29 @@ class GraphMoveTest(GraphTestCase):
         moved = [m for m in self.state.messages.values() if m["parentFolderId"] == target]
         self.assertEqual(len(moved), 4)
 
+    def test_move_keeps_moves_from_a_chunk_that_ended_throttled(self):
+        uids = self.setup_inbox(8)
+        self.client.ensure_folder("Promos")
+        original = self.client._batch
+        rearm = []
+
+        def spy(requests):
+            if requests[0][0] == "POST" and len(rearm) == 0:
+                rearm.append(1)
+            elif requests[0][0] == "POST":
+                # Second chunk: the first two sub-requests stay 429 through every retry.
+                self.state.throttle_next(2)
+                self.client.sleep = lambda _s: self.state.throttle_next(2)
+            return original(requests)
+
+        self.client._batch = spy
+        result = self.client.move(uids, "Promos")
+        self.state.throttle_next(0)
+        self.assertEqual(sorted(result), sorted(uids[:4] + uids[6:8]))
+        target = self.folder_id("Promos")
+        moved = [m for m in self.state.messages.values() if m["parentFolderId"] == target]
+        self.assertEqual(len(moved), 6)
+
     def test_move_throttled_first_batch_raises(self):
         uids = self.setup_inbox(2)
         self.client.ensure_folder("Promos")
