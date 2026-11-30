@@ -18,7 +18,7 @@ approve.
 
 1. Run the commands in step 4. `connect outlook` prints a Microsoft link and a short code.
 2. The person opens the link, types the code and signs in with the work account.
-3. They press Accept. If Microsoft says an administrator must approve, go to step 6.
+3. They press Accept. If Microsoft says an administrator must approve, or sign-in fails, go to step 6.
 4. They say "done". You finish the sign-in.
 
 ## 4. The commands you run
@@ -50,11 +50,14 @@ then `connect outlook` as above. On Graph, `mailto:` unsubscribe is opt-in: `mai
 
 ## 6. What can go wrong
 
-- `consent_blocked`: the organization has not approved CleanYourMail. Give the person the message
-  the command printed, to forward to their IT team. Do not try another route. Offer the manual
-  guide (`references/manual/outlook.md`).
-- `imap_disabled`: IMAP is off for this account. Only IT can change it, so offer the manual guide.
-  You may try the Graph opt-in once if the person confirms their organization allows it.
+- Blocked by the organization. On the Graph route only, the tool prints `consent_blocked` with a
+  message naming the application and permissions: give it to the person to forward to their IT team.
+  On the default IMAP route the tool does not print that message: a blocked organization shows as a
+  sign-in error, `imap_disabled` or `auth_failed`. Say "your organization may block this: ask your IT
+  team, or use the manual guide" (`references/manual/outlook.md`). Do not try another route around it.
+- `imap_disabled`: IMAP is off for this account, or the organization blocks it. Only IT can change
+  it, so offer the manual guide. You may try the Graph opt-in once if the person confirms their
+  organization allows it.
 - `signin_needed`: run `connect outlook --no-wait` again.
 - `auth_failed`: sign in again; if it fails twice, stop and offer the manual guide.
 - `throttled`: wait a few minutes, retry once.

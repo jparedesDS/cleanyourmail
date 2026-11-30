@@ -54,6 +54,8 @@ What is different in Gmail, say it in plain words:
 
 ## 6. What can go wrong
 
+- Stale clipboard: Check the character count it reports: a Gmail app password is 16 letters. If the count is different, the clipboard held something else (an old copy): ask the person to copy again.
+- `secret --clipboard` fails (it needs Python's tkinter, or the clipboard is empty): the person runs `! python <mail.py> secret --provider gmail` themselves, with the real tool path, so the hidden prompt appears in their own terminal, then pastes the app password there. Never ask them to paste it in the chat.
 - `secret_missing`: no app password saved yet. Do step 3 again, then `secret`.
 - `auth_failed`: Google rejected it. Check it is the 16-letter app password, not the normal
   password; make a new one. After two failures, stop and offer the manual guide.

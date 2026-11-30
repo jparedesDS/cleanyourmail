@@ -37,6 +37,8 @@ or `--ssl` as Bridge says.
 
 ## 6. What can go wrong
 
+- Stale clipboard: Check the character count it reports looks plausible for an app password (not 1 or 2, not hundreds). If it is odd, the clipboard held something else (an old copy): ask the person to copy again.
+- `secret --clipboard` fails (it needs Python's tkinter, or the clipboard is empty): the person runs `! python <mail.py> secret` themselves, with the real tool path, so the hidden prompt appears in their own terminal, then pastes the app password there. Never ask them to paste it in the chat.
 - `auth_failed`: the Proton password was used, or the Bridge password changed. Copy the Bridge
   password again and run `secret --clipboard`.
 - `imap_disabled`: Bridge is not running, or the plan does not allow it. Ask the person to start
