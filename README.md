@@ -161,7 +161,7 @@ Apply moves, then unsubscribe separately:
 
 ```bash
 python tools/mail.py apply <plan.json> --yes --action move
-python tools/mail.py unsubscribe <plan.json> --yes --limit 10
+python tools/mail.py unsubscribe <plan.json> --yes
 ```
 
 Undo a run:

@@ -152,7 +152,7 @@ python tools/mail.py plan --mode folders
 
 ```bash
 python tools/mail.py apply <plan.json> --yes --action move
-python tools/mail.py unsubscribe <plan.json> --yes --limit 10
+python tools/mail.py unsubscribe <plan.json> --yes
 ```
 
 撤销一次运行：

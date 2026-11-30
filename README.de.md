@@ -167,7 +167,7 @@ Wende die Verschiebungen an und melde danach separat ab:
 
 ```bash
 python tools/mail.py apply <plan.json> --yes --action move
-python tools/mail.py unsubscribe <plan.json> --yes --limit 10
+python tools/mail.py unsubscribe <plan.json> --yes
 ```
 
 Mache einen Lauf rückgängig:

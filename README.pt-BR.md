@@ -164,7 +164,7 @@ Aplique os movimentos e depois descadastre separadamente:
 
 ```bash
 python tools/mail.py apply <plan.json> --yes --action move
-python tools/mail.py unsubscribe <plan.json> --yes --limit 10
+python tools/mail.py unsubscribe <plan.json> --yes
 ```
 
 Desfaça uma execução:
