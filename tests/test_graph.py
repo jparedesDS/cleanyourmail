@@ -747,6 +747,16 @@ class GraphClientTest(GraphTestCase):
         self.assertFalse(any(m not in {"GET", "POST"} for m, _ in self.state.requests))
         self.assertFalse(any("x" in p.split("/") for _, p in self.state.requests))
 
+    def test_move_post_is_only_allowed_on_a_message(self):
+        graph._check_request("POST", "/me/messages/abc=/move")
+        for path in ("/me/mailFolders/abc/move", "/me/move", "/me/mailFolders/inbox/messages/move",
+                     "/me/childFolders/abc/move"):
+            with self.assertRaises(SafetyError, msg=path):
+                self.client._request("POST", path, {"destinationId": "x"})
+            with self.assertRaises(SafetyError, msg=path):
+                self.client._batch([("POST", path, {"destinationId": "x"})])
+        self.assertEqual(self.state.requests, [("GET", "/me")])
+
     def test_message_reads_need_select_and_key_syntax_is_caught(self):
         bypasses = ("/me/messages/x", "/me/mailFolders/inbox/messages",
                     "/me/mailFolders/inbox/messages?$top=5", "/me/messages('x')",

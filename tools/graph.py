@@ -164,6 +164,8 @@ def _check_request(method: str, path: str) -> None:
                               "batch or sendMail.")
         if any(part in FORBIDDEN_SEGMENTS for part in segments[:-1]):
             raise SafetyError("Refusing a Graph POST to a forbidden path.")
+        if segments[-1] == "move" and not (len(segments) >= 3 and segments[-3] == "messages"):
+            raise SafetyError("Refusing a Graph move that is not a single message move.")
     else:
         raise SafetyError(f"Refusing Graph method {method}: only GET and POST are allowed.")
     for key, value in params:
