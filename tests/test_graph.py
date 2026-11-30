@@ -98,7 +98,7 @@ class GraphMoveTest(GraphTestCase):
         self.assertEqual(len(self.posts("/mailFolders")) + len(self.posts("/childFolders")), 2)
 
     def test_ensure_folder_rejects_unsafe_names(self):
-        for name in ("..", "a/../b", "badname", "", "  /  "):
+        for name in ("..", "a/../b", "bad\x01name", "", "  /  "):
             with self.assertRaises(MailError, msg=name):
                 self.client.ensure_folder(name)
         self.assertEqual(self.posts("/mailFolders") + self.posts("/childFolders"), [])

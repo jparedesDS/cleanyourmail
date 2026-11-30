@@ -614,7 +614,7 @@ class GraphClient:
     def ensure_folder(self, name: str) -> str:
         """Create the folder and any missing parents under the top level. Returns the path."""
         name = name.strip("/")
-        if any(ord(ch) < 32 or ch == "" for ch in name):
+        if any(ord(ch) < 32 or ch == "\x7f" for ch in name):
             raise MailError(f"Invalid folder name {name!r}: control characters")
         if name.count("/") + 1 > FOLDER_DEPTH:
             raise MailError(f"Folder path {name!r} is deeper than {FOLDER_DEPTH} levels.")
