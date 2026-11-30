@@ -12,7 +12,7 @@ One extra step. About 15 minutes. Microsoft sign-in with a code; no app password
   released, `connect outlook` works only with a self-hosted application ID (the steps are in
   `docs/MICROSOFT-OAUTH.md`, section "One-time application registration"). Never send the person to
   register an app. If this copy has no ID, stop and offer the manual guide
-  (`references/manual/outlook.md`).
+  ([Outlook guide](../manual/outlook.md)).
 
 ## 3. Click by click
 

@@ -3,7 +3,7 @@
 ## 1. Tier and time
 
 Works if the provider offers IMAP and app passwords. About 15 minutes. If it does not, offer the
-manual guide (`references/manual/other.md`).
+[manual guide](../manual/generic.md).
 
 ## 2. What you need
 

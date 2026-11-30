@@ -32,6 +32,12 @@ line and keep the glossary's one name per thing ([glossary.md](glossary.md)).
   in 5 or 15 minutes.
 - ES (Guía manual): Desde aquí no puedo conectar con <proveedor>, pero te guío para limpiarlo a mano
   en 5 o 15 minutos.
+- EN (Plan B): The computer route is blocked here, so we'll do it in your mail's own website, one step
+  at a time. Each step tells you what it does and how to undo it. Nothing is deleted. Do you prefer 5
+  minutes, 15 minutes or the advanced one?
+- ES (Plan B): Por aquí el ordenador no puede, así que lo haremos en la web de tu propio correo, paso
+  a paso. Cada paso te dice qué hace y cómo deshacerlo. No se borra nada. ¿Prefieres 5 minutos, 15
+  minutos o la guía avanzada?
 
 ## 2. Connect
 

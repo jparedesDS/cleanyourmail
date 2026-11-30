@@ -9,7 +9,7 @@ Works. About 10 minutes. One app password.
 - The Gmail address.
 - Access to the phone or app Google uses for 2-Step Verification.
 - A work or school Google account may be blocked by its administrator. If so, stop and offer the
-  manual guide (`references/manual/gmail.md`). Never try to get around it.
+  [manual guide](../manual/gmail.md). Never try to get around it.
 
 Never ask for the app password in the chat. The person copies it; you save it with `secret`.
 

@@ -12,7 +12,7 @@ approve.
   approve CleanYourMail. Never try to get around it.
 - A Microsoft application ID. The project's own ID is not shipped yet; until CleanYourMail 2.0 is
   released this needs a self-hosted ID (`docs/MICROSOFT-OAUTH.md`). If this copy has none, stop and
-  offer the manual guide (`references/manual/outlook.md`).
+  offer the manual guide ([Outlook guide](../manual/outlook.md)).
 
 ## 3. Click by click
 
@@ -54,7 +54,7 @@ then `connect outlook` as above. On Graph, `mailto:` unsubscribe is opt-in: `mai
   message naming the application and permissions: give it to the person to forward to their IT team.
   On the default IMAP route the tool does not print that message: a blocked organization shows as a
   sign-in error, `imap_disabled` or `auth_failed`. Say "your organization may block this: ask your IT
-  team, or use the manual guide" (`references/manual/outlook.md`). Do not try another route around it.
+  team, or use the manual guide" ([Outlook guide](../manual/outlook.md)). Do not try another route around it.
 - `imap_disabled`: IMAP is off for this account, or the organization blocks it. Only IT can change
   it, so offer the manual guide. You may try the Graph opt-in once if the person confirms their
   organization allows it.

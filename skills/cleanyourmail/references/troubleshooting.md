@@ -52,7 +52,8 @@ The maintainer-level detail behind each message is in
   Outlook.com/Hotmail: the config must have `transport = "graph"`; recreate it with
   `init --user-config --force` (or add `--transport graph`), then `connect outlook`. A work or school
   account whose organization turned it off: the person cannot fix it; do not work around it. Offer
-  the manual guide (`references/manual/<provider>.md`).
+  the manual guide ([Gmail](manual/gmail.md), [Outlook](manual/outlook.md),
+  [Yahoo](manual/yahoo.md), [iCloud](manual/icloud.md), [any other](manual/generic.md)).
 
 ## `signin_needed`
 

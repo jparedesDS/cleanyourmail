@@ -41,6 +41,13 @@ SURVIVING_FACTS = (
     "Unsubscribing cannot be undone",
 )
 
+MANUAL_GUIDES = ["gmail", "outlook", "yahoo", "icloud", "generic"]
+MANUAL_LEVELS = ["## 5 minutes", "## 15 minutes", "## Advanced"]
+# A line that mentions deleting is allowed only as a warning ("Do not choose Delete").
+WARNING_START = re.compile(r"^(?:[-*>\s]|\*\*)*(?:do not|don't|never|no elijas|no uses)\b", re.I)
+DELETE_WORDS = re.compile(r"\b(delet\w*|eliminar\w*|borrar\w*|empty (?:the )?(?:folder|trash|junk|spam)"
+                          r"|empty trash|permanently)\b", re.I)
+
 READMES = [
     "README.md", "README.es.md", "README.pt-BR.md", "README.fr.md", "README.de.md",
     "README.it.md", "README.ja.md", "README.zh-CN.md", "README.zh-TW.md", "README.ko.md",
@@ -61,6 +68,7 @@ DOCS = READMES + [
     "docs/UNSUBSCRIBE.md", "docs/FOLDERS.md", "docs/FAQ.md", "docs/TRANSLATIONS.md",
     "docs/VALIDATION.md", "docs/MICROSOFT-OAUTH.md", "docs/BRAND-FAMILY.md", "docs/BRAND-SPECTRUM.md", "docs/BRAND.md",
     "brand/final-family/README.md", "brand/final-spectrum/README.md", "brand/final/README.md",
+    *[f"skills/cleanyourmail/references/manual/{name}.md" for name in MANUAL_GUIDES],
     "examples/cleanyourmail.toml",
     "assets/banner.png", "assets/social-preview.png",
 ]
@@ -347,6 +355,41 @@ class SkillTest(unittest.TestCase):
                 self.assertTrue(named)
                 for code in named:
                     self.assertIn(code, codes)
+
+    def test_manual_guides_pair_every_step_with_undo(self):
+        # Each guide has the three levels. Every numbered step is followed, before the next
+        # step or heading, by "What this does:" then "How to undo it:". The words
+        # delete/eliminar/borrar (and "empty folder") may appear only on a warning line,
+        # one that starts with "Do not", "Don't", "Never", "No elijas" or "No uses".
+        for name in MANUAL_GUIDES:
+            path = SKILL_DIR / "references" / "manual" / f"{name}.md"
+            self.assertTrue(path.is_file(), str(path))
+            lines = path.read_text(encoding="utf-8").splitlines()
+            with self.subTest(guide=name):
+                positions = [lines.index(level) for level in MANUAL_LEVELS]
+                self.assertEqual(positions, sorted(positions))
+                steps = 0
+                for number, line in enumerate(lines):
+                    if re.match(r"\d+\. ", line):
+                        steps += 1
+                        block = []
+                        for after in lines[number + 1:]:
+                            if re.match(r"(\d+\. |#)", after):
+                                break
+                            block.append(after)
+                        does = [i for i, item in enumerate(block)
+                                if re.match(r"\s*- What this does: \S", item)]
+                        undo = [i for i, item in enumerate(block)
+                                if re.match(r"\s*- How to undo it: \S", item)]
+                        self.assertTrue(does and undo and does[0] < undo[0],
+                                        f"{name}: step without undo: {line}")
+                    if DELETE_WORDS.search(line):
+                        self.assertRegex(line, WARNING_START, f"{name}: {line}")
+                self.assertGreaterEqual(steps, 6)
+                for level in MANUAL_LEVELS:
+                    text = "\n".join(lines)
+                    section = text.split(level, 1)[1].split("\n## ", 1)[0]
+                    self.assertRegex(section, r"(?m)^\d+\. ")
 
     def test_example_config_loads(self):
         old = os.environ.get("CYM_STATE_DIR")
