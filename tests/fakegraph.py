@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import re
 import threading
-from datetime import datetime
+from datetime import datetime, timezone
 from email.utils import parseaddr
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl, unquote, urlencode, urlsplit
@@ -46,7 +46,7 @@ class FakeGraphState:
         self.reject_extended_props = False
         # Answer every top-level request with this status (e.g. 403 to simulate blocked consent).
         self.deny_all_status: int | None = None
-        self._throttle = [0, 429, 0]
+        self._throttle = [0, 429, 0, False]
         self._counter = 0
         for well_known, name in DEFAULT_FOLDERS:
             self.folders[f"folder-{well_known}"] = {
@@ -57,9 +57,15 @@ class FakeGraphState:
         path = split.path.removeprefix("/v1.0")
         self.requests.append((method, path + (f"?{split.query}" if split.query else "")))
 
-    def throttle_next(self, n: int, status: int = 429, retry_after: int = 0) -> None:
+    def throttle_next(self, n: int, status: int = 429, retry_after: int = 0,
+                      envelope: bool = False) -> None:
+        """Answer the next n requests with `status` and Retry-After.
+
+        By default each non-$batch request (including each $batch sub-request) consumes one.
+        With envelope=True only the top-level $batch calls themselves are throttled instead.
+        """
         with self.lock:
-            self._throttle = [n, status, retry_after]
+            self._throttle = [n, status, retry_after, envelope]
 
     def _next_id(self, prefix: str) -> str:
         self._counter += 1
@@ -123,8 +129,6 @@ class FakeGraphState:
             "totalItemCount": len(mine),
             "unreadItemCount": sum(not m["isRead"] for m in mine),
         }
-        if folder.get("wellKnownName"):
-            result["wellKnownName"] = folder["wellKnownName"]
         return result
 
     def message_json(self, message: dict, select: list[str] | None, expand: bool) -> dict:
@@ -154,7 +158,7 @@ def _error(status: int, message: str = "", code: str | None = None,
 
 def _parse_time(value: str) -> datetime:
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=datetime.now().astimezone().tzinfo)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
 class _Router:
@@ -163,8 +167,10 @@ class _Router:
     def __init__(self, state: FakeGraphState):
         self.state = state
 
-    def handle(self, method: str, target: str, body, in_batch: bool = False) -> _Reply:
+    def handle(self, method: str, target: str, body, in_batch: bool = False,
+               headers: dict | None = None) -> _Reply:
         state = self.state
+        self.headers = {k.lower(): str(v) for k, v in (headers or {}).items()}
         split = urlsplit(target)
         path = split.path.removeprefix("/v1.0")
         state.record(method, target)
@@ -176,9 +182,13 @@ class _Router:
         if parts == ["$batch"]:
             if in_batch or method != "POST":
                 return _error(400 if in_batch else 405)
+            throttle = state._throttle
+            if throttle[3] and throttle[0] > 0:
+                throttle[0] -= 1
+                return _error(throttle[1], headers={"Retry-After": str(throttle[2])})
             return self.batch(body)
         throttle = state._throttle
-        if throttle[0] > 0:
+        if not throttle[3] and throttle[0] > 0:
             throttle[0] -= 1
             return _error(throttle[1], headers={"Retry-After": str(throttle[2])})
         route = self.route(method, parts)
@@ -275,7 +285,7 @@ class _Router:
 
     def child_folders(self, parts, query, body, path):
         state = self.state
-        folder_id = state.resolve_folder(parts[2])
+        folder_id = self._folder_id(parts[2])
         if folder_id is None:
             return _error(404, "Folder not found.")
         items = [state.folder_json(i) for i, f in state.folders.items()
@@ -348,6 +358,11 @@ class _Router:
         if target is None or target == ROOT_ID:
             return _error(404, "Destination folder not found.")
         message["parentFolderId"] = target
+        if "immutableid" not in self.headers.get("prefer", "").lower():
+            # Without Prefer: IdType="ImmutableId", real Graph's mutable ids change on move.
+            del state.messages[parts[2]]
+            message["id"] = state._next_id("AAMkMoved")
+            state.messages[message["id"]] = message
         return _Reply(201, state.message_json(message, None, False))
 
     def send_mail(self, parts, query, body, path):
@@ -356,12 +371,27 @@ class _Router:
 
     def batch(self, body) -> _Reply:
         requests = body.get("requests") if isinstance(body, dict) else None
-        if not isinstance(requests, list) or len(requests) > BATCH_LIMIT:
+        if not isinstance(requests, list) or not 1 <= len(requests) <= BATCH_LIMIT:
             return _error(400, "Batch must hold 1 to 20 requests.")
+        if not all(isinstance(sub, dict) for sub in requests):
+            return _error(400, "Malformed batch request.")
+        ids = [sub.get("id") for sub in requests]
+        if len(set(map(str, ids))) != len(ids):
+            return _error(400, "Duplicate batch request ids.")
         responses = []
         for sub in requests:
-            reply = self.handle(str(sub.get("method", "GET")).upper(), sub.get("url", ""),
-                                sub.get("body"), in_batch=True)
+            url = str(sub.get("url", ""))
+            sub_headers = {str(k).lower(): str(v) for k, v in (sub.get("headers") or {}).items()}
+            if not url.startswith("/") or url.lower().startswith("/v1.0/"):
+                reply = _error(400, "Batch url must be relative to the API version.")
+                self.state.record(str(sub.get("method", "GET")).upper(), url)
+            elif sub.get("body") is not None and                     "application/json" not in sub_headers.get("content-type", "").lower():
+                reply = _error(400, "A batch request with a body needs Content-Type: "
+                                    "application/json.")
+                self.state.record(str(sub.get("method", "GET")).upper(), url)
+            else:
+                reply = self.handle(str(sub.get("method", "GET")).upper(), url,
+                                    sub.get("body"), in_batch=True, headers=sub_headers)
             item = {"id": sub.get("id"), "status": reply.status, "body": reply.body}
             if reply.headers:
                 item["headers"] = reply.headers
@@ -390,7 +420,8 @@ class _Handler(BaseHTTPRequestHandler):
                 state.record(self.command, self.path)
                 reply = _error(state.deny_all_status)
             else:
-                reply = _Router(state).handle(self.command, self.path, body)
+                reply = _Router(state).handle(self.command, self.path, body,
+                                             headers=dict(self.headers.items()))
         payload = json.dumps(reply.body).encode() if reply.body is not None else b""
         self.send_response(reply.status)
         for name, value in reply.headers.items():

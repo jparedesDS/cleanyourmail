@@ -11,7 +11,11 @@ import helpers  # noqa: F401
 from fakegraph import HEADER_SELECT, FakeGraphServer, FakeGraphState
 
 
-def call(server, method, path, body=None, token="tok"):
+IMMUTABLE = {"Prefer": 'IdType="ImmutableId"'}
+JSON = {"Content-Type": "application/json"}
+
+
+def call(server, method, path, body=None, token="tok", headers=None):
     """Return (status, headers, parsed JSON or None)."""
     data = json.dumps(body).encode() if body is not None else None
     request = urllib.request.Request(path if path.startswith("http") else server.base + path,
@@ -20,6 +24,8 @@ def call(server, method, path, body=None, token="tok"):
         request.add_header("Authorization", f"Bearer {token}")
     if data is not None:
         request.add_header("Content-Type", "application/json")
+    for name, value in (headers or {}).items():
+        request.add_header(name, value)
     try:
         with urllib.request.urlopen(request, timeout=10) as response:
             raw = response.read()
@@ -61,16 +67,26 @@ class FakeGraphTest(unittest.TestCase):
         message_id = self.add(1)
         junk = call(self.server, "GET", "/me/mailFolders/junkemail")[2]["id"]
         status, _, body = call(self.server, "POST", f"/me/messages/{message_id}/move",
-                               {"destinationId": "junkemail"})
+                               {"destinationId": "junkemail"}, headers=IMMUTABLE)
         self.assertEqual(status, 201)
         self.assertEqual(body["id"], message_id)
         self.assertEqual(body["parentFolderId"], junk)
         self.assertEqual(self.state.messages[message_id]["parentFolderId"], junk)
         self.assertEqual(call(self.server, "POST", f"/me/messages/{message_id}/move",
-                              {"destinationId": "nope"})[0], 404)
+                              {"destinationId": "nope"}, headers=IMMUTABLE)[0], 404)
         self.state.fail_move_ids.add(message_id)
         self.assertEqual(call(self.server, "POST", f"/me/messages/{message_id}/move",
-                              {"destinationId": "inbox"})[0], 404)
+                              {"destinationId": "inbox"}, headers=IMMUTABLE)[0], 404)
+
+    def test_move_without_immutable_prefer_changes_id(self):
+        old = self.add(1)
+        status, _, body = call(self.server, "POST", f"/me/messages/{old}/move",
+                               {"destinationId": "archive"})
+        self.assertEqual(status, 201)
+        self.assertNotEqual(body["id"], old)
+        self.assertNotIn(old, self.state.messages)
+        self.assertIn(body["id"], self.state.messages)
+        self.assertEqual(call(self.server, "GET", f"/me/messages/{old}")[0], 404)
 
     def test_throttle_then_ok(self):
         self.state.throttle_next(1, retry_after=3)
@@ -85,13 +101,37 @@ class FakeGraphTest(unittest.TestCase):
         status, _, body = call(self.server, "POST", "/$batch", {"requests": [
             {"id": "a", "method": "GET", "url": "/me"},
             {"id": "b", "method": "POST", "url": f"/me/messages/{message_id}/move",
-             "body": {"destinationId": "archive"}},
+             "body": {"destinationId": "archive"}, "headers": {**JSON, **IMMUTABLE}},
             {"id": "c", "method": "GET", "url": "/me/messages/missing"},
         ]})
         self.assertEqual(status, 200)
         self.assertEqual([r["id"] for r in body["responses"]], ["a", "b", "c"])
         self.assertEqual([r["status"] for r in body["responses"]], [200, 201, 404])
         self.assertIn(("POST", f"/me/messages/{message_id}/move"), self.state.requests)
+
+    def test_batch_validation(self):
+        message_id = self.add(1)
+        move = f"/me/messages/{message_id}/move"
+        batch = lambda reqs: call(self.server, "POST", "/$batch", {"requests": reqs})  # noqa: E731
+        _, _, body = batch([
+            {"id": "1", "method": "POST", "url": move, "body": {"destinationId": "archive"}},
+            {"id": "2", "method": "GET", "url": "/v1.0/me"},
+            {"id": "3", "method": "GET", "url": "http://127.0.0.1/v1.0/me"},
+            {"id": "4", "method": "GET", "url": "/me"}])
+        self.assertEqual([r["status"] for r in body["responses"]], [400, 400, 400, 200])
+        self.assertEqual(self.state.messages[message_id]["parentFolderId"], "folder-inbox")
+        dup = [{"id": "x", "method": "GET", "url": "/me"}] * 2
+        self.assertEqual(batch(dup)[0], 400)
+        self.assertEqual(batch([])[0], 400)
+        many = [{"id": str(i), "method": "GET", "url": "/me"} for i in range(21)]
+        self.assertEqual(batch(many)[0], 400)
+
+    def test_batch_envelope_throttle(self):
+        self.state.throttle_next(1, retry_after=4, envelope=True)
+        req = {"requests": [{"id": "1", "method": "GET", "url": "/me"}]}
+        status, headers, _ = call(self.server, "POST", "/$batch", req)
+        self.assertEqual((status, headers["Retry-After"]), (429, "4"))
+        self.assertEqual(call(self.server, "POST", "/$batch", req)[0], 200)
 
     def test_batch_throttled_sub_request(self):
         self.state.throttle_next(1, retry_after=2)
@@ -142,6 +182,12 @@ class FakeGraphTest(unittest.TestCase):
         _, _, body = call(self.server, "GET", f"/me/mailFolders/inbox/messages?$filter={flt}")
         self.assertEqual([m["id"] for m in body["value"]], [odd])
 
+    def test_naive_timestamps_are_utc(self):
+        mid = self.state.add_message(received="2026-01-02T10:00:00")
+        flt = urllib.parse.quote("receivedDateTime ge 2026-01-02T10:00:00Z")
+        _, _, body = call(self.server, "GET", f"/me/mailFolders/inbox/messages?$filter={flt}")
+        self.assertEqual([m["id"] for m in body["value"]], [mid])
+
     def test_extended_property_expand(self):
         with_verb = self.add(1, last_verb=102)
         self.add(2)
@@ -159,6 +205,13 @@ class FakeGraphTest(unittest.TestCase):
 
     def test_folders(self):
         _, _, body = call(self.server, "GET", "/me/mailFolders")
+        self.assertTrue(all("wellKnownName" not in f for f in body["value"]))
+        for alias in ("inbox", "junkemail", "deleteditems", "archive", "sentitems"):
+            _, _, folder = call(self.server, "GET", f"/me/mailFolders/{alias}")
+            self.assertIn(folder["id"], {f["id"] for f in body["value"]})
+            self.assertNotIn("wellKnownName", folder)
+        _, _, kids = call(self.server, "GET", "/me/mailFolders/msgfolderroot/childFolders")
+        self.assertEqual(len(kids["value"]), len(body["value"]))
         names = {f["displayName"] for f in body["value"]}
         self.assertIn("Bandeja de entrada", names)
         self.assertIn("Correo no deseado", names)
