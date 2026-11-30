@@ -447,6 +447,23 @@ class NextStepTest(unittest.TestCase):
         self.assertEqual(self.step(plan=PLAN, progress=moving, last_run=old_run),
                          "review_plan")
 
+    def test_deferred_senders_come_before_rules(self):
+        # Final review I1: a plan of unsubscribe-only groups moves nothing; once its unsubscribe
+        # step is decided, the senders still waiting are the next batch, not rules.
+        rescanned = "2026-11-01T13:00:00+00:00"
+        unsub_only = dict(PLAN, moves=0, unsubscribes=1)
+        waiting = {"remaining_moves": 0, "deferred": 3, "unsubs_sent": False}
+        earlier_run = dict(RUN, when="2026-11-01T10:30:00+00:00")
+        decided = {"plan": unsub_only, "progress": waiting, "last_run": earlier_run,
+                   "last_scan": rescanned, "unsubscribe_decided": PLAN["created"]}
+        self.assertEqual(self.step(**decided), "next_batch")
+        self.assertEqual(self.step(**dict(decided, transport="graph")), "next_batch")
+        # The plan's own unsubscribe step still comes first.
+        self.assertEqual(self.step(**dict(decided, unsubscribe_decided=None)), "unsubscribe")
+        # Nothing waiting: on to rules.
+        self.assertEqual(self.step(**dict(decided, progress=dict(waiting, deferred=0))),
+                         "rules")
+
     def test_after_moves(self):
         rescanned = "2026-11-01T13:00:00+00:00"
         done_moves = {"remaining_moves": 0, "deferred": 0, "unsubs_sent": False}

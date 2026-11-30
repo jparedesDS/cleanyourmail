@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from mailparse import choose_unsubscribe
@@ -125,8 +126,12 @@ class Plan:
 
 def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
                only_categories: set[str] | None = None,
-               senders: int | None = None, gmail: bool = False) -> Plan:
+               senders: int | None = None, gmail: bool = False,
+               already_requested: Callable[[str, str], bool] | None = None) -> Plan:
     """Group cached messages and choose actions.
+
+    `already_requested(domain, target)` says an unsubscribe request was sent to that target
+    recently; such a group gets no unsubscribe action (the send would skip it anyway).
 
     `gmail` says the scanned server is Gmail (X-GM-EXT-1). A Gmail archive (a
     label removal) journals X-GM-MSGID, so only that move of a message without a
@@ -180,14 +185,15 @@ def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
     chosen: set[str] | None = None
     if senders is not None:
         # Groups with moves rank by what they move; unsubscribe-only groups by their size.
-        candidates = [g for g in groups if _movable(g) or _unsubscribable(g, config)]
+        candidates = [g for g in groups
+                      if _movable(g) or _unsubscribable(g, config, already_requested)]
         candidates.sort(key=lambda g: (-(g.actionable if _movable(g) else g.count), -g.count,
                                        g.category, g.domain))
         chosen = {g.key for g in candidates[:max(0, senders)]}
         for group in candidates:
             if group.key not in chosen:
                 group.deferred = True
-    plan.actions = _actions(plan, config, chosen)
+    plan.actions = _actions(plan, config, chosen, already_requested)
     moved: Counter = Counter()
     for action in plan.actions:
         if action["type"] == "move":
@@ -206,12 +212,15 @@ def _movable(group: Group) -> bool:
     return bool(group.actionable and not group.protected and group.uids and group.folder)
 
 
-def _unsubscribable(group: Group, config) -> bool:
+def _unsubscribable(group: Group, config,
+                    already_requested: Callable[[str, str], bool] | None = None) -> bool:
     """Same conditions as the unsubscribe actions in _actions."""
     unsub = group.unsub or {}
+    target = unsub.get("url") or unsub.get("address") or ""
     return bool(not group.protected and group.category not in KEEP_CATEGORIES
                 and group.category != "spam" and unsub.get("automatic")
-                and config.unsubscribe.enabled and (unsub.get("url") or unsub.get("address")))
+                and config.unsubscribe.enabled and target
+                and not (already_requested and already_requested(group.domain, target)))
 
 
 def select_within(actions: list[dict], limit: int) -> list[dict]:
@@ -521,7 +530,8 @@ def _stats(messages: list[StoredMessage], groups: list[Group]) -> dict:
     }
 
 
-def _actions(plan: Plan, config, chosen: set[str] | None = None) -> list[dict]:
+def _actions(plan: Plan, config, chosen: set[str] | None = None,
+             already_requested: Callable[[str, str], bool] | None = None) -> list[dict]:
     actions: list[dict] = []
     seen_unsub: set[str] = set()
     counter = 0
@@ -535,6 +545,8 @@ def _actions(plan: Plan, config, chosen: set[str] | None = None) -> list[dict]:
             continue
         if group.unsub and group.unsub.get("automatic") and config.unsubscribe.enabled:
             target = group.unsub.get("url") or group.unsub.get("address") or ""
+            if already_requested and target and already_requested(group.domain, target):
+                target = ""
             if target and target not in seen_unsub:
                 seen_unsub.add(target)
                 counter += 1

@@ -290,6 +290,8 @@ def next_step(state: dict) -> tuple[str, str]:
         return _step("review_plan")
     if unsubscribe_open:
         return _step("unsubscribe")
+    if progress.get("deferred", 0) > 0:
+        return _step("next_batch")  # senders still wait, even when this plan moved nothing
     if state.get("transport") == "graph":
         return "close_out", CLOSE_OUT_GRAPH  # Sieve is refused on Graph; rules are set by hand
     if not _not_before(state.get("rules_exported"), plan.get("created")):

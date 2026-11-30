@@ -1113,21 +1113,24 @@ def cmd_report(args) -> int:
 
 def cmd_plan(args) -> int:
     config = load_config(args.config)
+    categories = {item.lower() for item in (args.category or [])}
+    unknown = categories - set(CATEGORIES)
     store = open_store(config)
     try:
         messages = store.messages()
         gmail = store.get_meta("gmail") == "1"
+        if not messages:
+            raise ConfigError("The cache is empty. Run `python tools/mail.py scan` first.")
+        if unknown:
+            raise ConfigError(f"Unknown category: {', '.join(sorted(unknown))}")
+        # The send would skip a target requested in the last 30 days; do not offer it again.
+        plan = build_plan(messages, config, mode=args.mode,
+                          only_categories=categories or None, senders=args.senders,
+                          gmail=gmail,
+                          already_requested=lambda domain, target: bool(
+                              _recently_requested(store, domain, target)))
     finally:
         store.close()
-    if not messages:
-        raise ConfigError("The cache is empty. Run `python tools/mail.py scan` first.")
-    categories = {item.lower() for item in (args.category or [])}
-    unknown = categories - set(CATEGORIES)
-    if unknown:
-        raise ConfigError(f"Unknown category: {', '.join(sorted(unknown))}")
-    plan = build_plan(messages, config, mode=args.mode,
-                      only_categories=categories or None, senders=args.senders,
-                      gmail=gmail)
     path = _plan_path(config, args.save)
     atomic_write_json(path, plan.to_dict())
     ensure_private_file(path)
@@ -1229,6 +1232,16 @@ def _unsub_sources(store: Store) -> dict[str, set[str]]:
             if value:
                 sources.setdefault(value, set()).add(from_addr.strip().lower())
     return sources
+
+
+def _recently_requested(store: Store, domain: str, target: str) -> str | None:
+    """When a request to this target was sent in the last 30 days, or None."""
+    previous = store.last_sent_unsub_for(domain, target)
+    if previous and previous.get("ts"):
+        previous_at = from_iso(previous.get("ts"))
+        if previous_at and (utcnow() - previous_at).days < 30:
+            return previous.get("ts")
+    return None
 
 
 def _unsub_skip_reason(config: Config, store: Store, sources: dict[str, set[str]],
@@ -1344,16 +1357,14 @@ def _execute_unsubs(config: Config, store: Store, journal: Journal | None, run: 
             if reason:
                 skip(action, reason)
                 continue
-            previous = store.last_sent_unsub_for(domain, target)
-            if previous and previous.get("ts"):
-                previous_at = from_iso(previous.get("ts"))
-                if previous_at and (utcnow() - previous_at).days < 30:
-                    result = UnsubResult("skipped", mode, target,
-                                         note=f"already requested on {previous.get('ts')}")
-                    results.append(result.to_dict())
-                    if not quiet:
-                        say(f"  skip   {domain} (already requested)")
-                    continue
+            previous_ts = _recently_requested(store, domain, target)
+            if previous_ts:
+                result = UnsubResult("skipped", mode, target,
+                                     note=f"already requested on {previous_ts}")
+                results.append(result.to_dict())
+                if not quiet:
+                    say(f"  skip   {domain} (already requested)")
+                continue
             if preview:
                 results.append(UnsubResult("ready", mode, target, note="would be sent").to_dict())
                 if not quiet:

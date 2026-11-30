@@ -522,6 +522,26 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual(sent, [])
         self.assertIn("already requested", out)
 
+    def test_plan_drops_an_unsubscribe_requested_in_the_last_30_days(self):
+        # Final review I1: plan uses the same history as the send-time "already requested".
+        plan_file = self._plan_file()
+        before = json.loads(plan_file.read_text(encoding="utf-8"))
+        unsubs = [a for a in before["actions"] if a["type"] == "unsubscribe"]
+        self.assertTrue(unsubs)
+        from store import Store
+
+        store = Store(next((self.dir / "state").glob("*/cache.sqlite3")))
+        try:
+            for action in unsubs:
+                store.record_unsub(run="r0", domain=action["domain"], sender=action["sender"],
+                                   target=action["target"], mode=action["mode"],
+                                   status="sent", code=None, note="")
+        finally:
+            store.close()
+        self.assertEqual(run_cli("plan", *self.extra_args)[0], 0)
+        after = json.loads(plan_file.read_text(encoding="utf-8"))
+        self.assertFalse([a for a in after["actions"] if a["type"] == "unsubscribe"])
+
     def _newsletter_only(self):
         for box in self.state.boxes.values():
             box.messages.clear()

@@ -609,6 +609,26 @@ class PlanningTest(unittest.TestCase):
         self.assertEqual({a["group"] for a in plan.actions}, {by_domain["b.example"].key})
         self.assertEqual(plan.stats["deferred_groups"], 1)
 
+    def test_senders_skips_unsubscribes_already_requested(self):
+        # Final review I1: a sender already sent a request is not offered again, and an
+        # unsubscribe-only group for it is not a candidate.
+        recent = to_iso(utcnow() - dt.timedelta(days=1))
+        unsub_only = [message(i, from_addr="a@a.example", date=recent,
+                              list_unsub="<https://a.example/u>",
+                              list_unsub_post="List-Unsubscribe=One-Click") for i in range(1, 6)]
+        mover = [message(i, from_addr="c@c.example", list_unsub="<https://c.example/u>",
+                         list_unsub_post="List-Unsubscribe=One-Click") for i in range(6, 8)]
+        small = [message(i, from_addr="b@b.example") for i in range(8, 9)]
+        requested = {("a.example", "https://a.example/u"), ("c.example", "https://c.example/u")}
+        plan = build_plan(unsub_only + mover + small, config(), senders=2,
+                          already_requested=lambda domain, target: (domain, target) in requested)
+        by_domain = {g.domain: g for g in plan.groups}
+        self.assertFalse(by_domain["a.example"].deferred)
+        kinds = {(a["type"], a["group"]) for a in plan.actions}
+        self.assertEqual(kinds, {("move", by_domain["c.example"].key),
+                                 ("move", by_domain["b.example"].key)})
+        self.assertEqual(plan.stats["deferred_groups"], 0)
+
     def test_select_within_passes_other_actions_and_honours_zero(self):
         # A4-12
         actions = [{"type": "unsubscribe", "id": "u1", "target": "x"},
