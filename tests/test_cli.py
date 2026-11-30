@@ -543,6 +543,54 @@ oauth = "microsoft"
         self.assertEqual(saved["microsoft"]["refresh_token"], "refresh")
         self.assertFalse(pending.exists())
 
+    def test_connect_outlook_graph_requests_graph_scope(self):
+        path = self.temp / "outlook.toml"
+        path.write_text("""
+[account]
+email = "me@outlook.com"
+auth = "xoauth2"
+oauth = "microsoft"
+transport = "graph"
+""", encoding="utf-8")
+        store = self.temp / "oauth.json"
+        env = dict(os.environ)
+        env["CYM_OAUTH_STORE"] = str(store)
+        env["CYM_MS_CLIENT_ID"] = "client-id"
+        device = oauth_ms.DeviceCode(
+            "device-code", "ABCD-EFGH", "https://microsoft.com/devicelogin", 900, 5, "")
+        with patch.dict(os.environ, env, clear=False), \
+                patch("oauth_ms.start_device_flow", return_value=device) as start:
+            code, _out, err = run_cli("connect", "outlook", "--no-wait", "--config", str(path))
+        self.assertEqual(code, 0, err)
+        self.assertEqual(start.call_args.kwargs["scope"], oauth_ms.scope_for("graph", True))
+        token = oauth_ms.Token("access", "refresh", 3600)
+        with patch.dict(os.environ, env, clear=False), \
+                patch("oauth_ms.poll_for_token", return_value=token):
+            code, _out, err = run_cli("connect", "outlook", "--wait", "--config", str(path))
+        self.assertEqual(code, 0, err)
+        saved = json.loads(store.read_text(encoding="utf-8"))
+        self.assertEqual(saved["microsoft-graph"]["refresh_token"], "refresh")
+        self.assertNotIn("microsoft", saved)
+
+    def test_connect_wait_rejects_pending_transport_mismatch(self):
+        path = self.temp / "outlook.toml"
+        path.write_text("""
+[account]
+email = "me@outlook.com"
+auth = "xoauth2"
+oauth = "microsoft"
+transport = "graph"
+""", encoding="utf-8")
+        env = dict(os.environ)
+        env["CYM_OAUTH_STORE"] = str(self.temp / "oauth.json")
+        device = oauth_ms.DeviceCode(
+            "device-code", "ABCD-EFGH", "https://microsoft.com/devicelogin", 900, 5, "")
+        with patch.dict(os.environ, env, clear=False):
+            oauth_ms.save_device(device, "client-id", email="me@outlook.com")
+            code, _out, err = run_cli("connect", "outlook", "--wait", "--config", str(path))
+        self.assertEqual(code, 2)
+        self.assertIn("connect outlook", err)
+
     def test_connect_wait_rejects_pending_account_mismatch(self):
         path = self.temp / "outlook.toml"
         path.write_text("""

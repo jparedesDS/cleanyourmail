@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import stat
 import unittest
+import urllib.parse
 from unittest.mock import patch
 
 from helpers import TempDir
@@ -156,6 +157,70 @@ class OAuthTest(unittest.TestCase):
             self.assertEqual(refresh.call_args.args[0], "old-refresh")
             self.assertEqual(refresh.call_args.args[1], "stored-client")
             self.assertEqual(oauth_ms.stored_token(path)["refresh_token"], "new-refresh")
+
+    def test_scope_for(self):
+        self.assertEqual(oauth_ms.scope_for("imap", True), oauth_ms.DEFAULT_SCOPE)
+        self.assertIn("Mail.Send", oauth_ms.scope_for("graph", True))
+        self.assertNotIn("Mail.Send", oauth_ms.scope_for("graph", False))
+        self.assertIn("Mail.ReadWrite", oauth_ms.scope_for("graph", False))
+
+    def test_graph_token_lives_in_its_own_entry(self):
+        with TempDir() as temp:
+            path = temp / "oauth.json"
+            oauth_ms.save_token("client", oauth_ms.Token("a", "imap-refresh", 3600),
+                                email="me@outlook.com", path=path)
+            before = path.read_bytes()
+            graph = oauth_ms.Token("a", "graph-refresh", 3600,
+                                   scope="openid https://graph.microsoft.com/Mail.Send")
+            oauth_ms.save_token("client", graph, email="me@outlook.com", path=path,
+                                transport="graph")
+            self.assertEqual(oauth_ms.stored_token(path)["refresh_token"], "imap-refresh")
+            self.assertEqual(oauth_ms.stored_token(path, "graph")["refresh_token"],
+                             "graph-refresh")
+            self.assertIn("mail.send", oauth_ms.granted_scopes("graph", path))
+            self.assertIn("https://graph.microsoft.com/mail.send",
+                          oauth_ms.granted_scopes("graph", path))
+            self.assertEqual(oauth_ms.store_key("graph"), "microsoft-graph")
+            self.assertEqual(oauth_ms.store_key("imap"), "microsoft")
+            self.assertNotEqual(before, path.read_bytes())
+            self.assertEqual(oauth_ms.granted_scopes("imap", temp / "none.json"), set())
+
+    def test_access_token_refuses_other_transport(self):
+        with TempDir() as temp:
+            path = temp / "oauth.json"
+            oauth_ms.save_token("client", oauth_ms.Token("a", "r", 3600),
+                                email="me@outlook.com", path=path)
+            with self.assertRaises(oauth_ms.OAuthError) as caught:
+                oauth_ms.access_token(path=path, transport="graph")
+        self.assertIn("connect outlook", str(caught.exception))
+
+    def test_refresh_uses_entry_scope(self):
+        seen = []
+
+        class Response:
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def read(self):
+                return b'{"access_token": "x", "refresh_token": "r2", "expires_in": 3600}'
+
+        def opener(request, timeout=30):
+            seen.append(request.data.decode("ascii"))
+            return Response()
+
+        with TempDir() as temp:
+            path = temp / "oauth.json"
+            scope = oauth_ms.scope_for("graph", True)
+            oauth_ms.save_token("client", oauth_ms.Token("a", "r", 3600, scope=scope),
+                                email="me@outlook.com", path=path, transport="graph")
+            self.assertEqual(oauth_ms.access_token(path=path, opener=opener,
+                                                   transport="graph"), "x")
+        self.assertIn("Mail.Send", urllib.parse.unquote_plus(seen[0]))
 
     def test_client_id_from_env(self):
         with patch.dict(os.environ, {"CYM_MS_CLIENT_ID": "  env-client  "}):

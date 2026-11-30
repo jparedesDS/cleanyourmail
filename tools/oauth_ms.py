@@ -34,6 +34,14 @@ DEFAULT_SCOPE = (
     "https://outlook.office.com/SMTP.Send"
 )
 
+# Microsoft Graph transport: Mail.ReadWrite reads and files mail; Mail.Send is only
+# requested when mailto: unsubscribe is enabled.
+GRAPH_SCOPE = (
+    "openid profile email offline_access "
+    "https://graph.microsoft.com/Mail.ReadWrite"
+)
+GRAPH_SEND_SCOPE = "https://graph.microsoft.com/Mail.Send"
+
 CLIENT_ID_ENV = "CYM_MS_CLIENT_ID"
 # Public client ID for the CleanYourMail application. It is not a secret.
 # Leave empty until the project application is registered, or let each person
@@ -43,6 +51,7 @@ STORE_ENV = "CYM_OAUTH_STORE"
 STORE_FILENAME = "cleanyourmail-oauth.json"
 DEVICE_FILENAME = "cleanyourmail-device.json"
 PROVIDER = "microsoft"
+GRAPH_PROVIDER = "microsoft-graph"
 
 
 class OAuthError(Exception):
@@ -66,6 +75,16 @@ class Token:
     expires_in: int
     scope: str = ""
     id_token: str = ""
+
+
+def scope_for(transport: str, mailto: bool) -> str:
+    if transport != "graph":
+        return DEFAULT_SCOPE
+    return GRAPH_SCOPE + (" " + GRAPH_SEND_SCOPE if mailto else "")
+
+
+def store_key(transport: str = "imap") -> str:
+    return GRAPH_PROVIDER if transport == "graph" else PROVIDER
 
 
 def client_id_from_env() -> str:
@@ -329,7 +348,7 @@ def store_permission_warning(path: str | Path | None = None) -> str | None:
 
 
 def save_token(client_id: str, token: Token, email: str = "",
-               path: str | Path | None = None) -> Path:
+               path: str | Path | None = None, transport: str = "imap") -> Path:
     try:
         data = load_store(path)
     except OAuthError:
@@ -341,19 +360,29 @@ def save_token(client_id: str, token: Token, email: str = "",
             pass
         data = {"version": 1}
     data["version"] = 1
-    data[PROVIDER] = {
+    data[store_key(transport)] = {
         "client_id": client_id,
         "email": email,
-        "scope": token.scope or DEFAULT_SCOPE,
+        "scope": token.scope or scope_for(transport, False),
         "refresh_token": token.refresh_token,
         "obtained_at": int(time.time()),
     }
     return save_store(data, path)
 
 
-def stored_token(path: str | Path | None = None) -> dict | None:
-    entry = load_store(path).get(PROVIDER)
+def stored_token(path: str | Path | None = None, transport: str = "imap") -> dict | None:
+    entry = load_store(path).get(store_key(transport))
     return entry if isinstance(entry, dict) else None
+
+
+def granted_scopes(transport: str, path: str | Path | None = None) -> set[str]:
+    """Lower-cased scope names stored for a transport, as full values and last segments."""
+    entry = stored_token(path, transport)
+    names: set[str] = set()
+    for item in str((entry or {}).get("scope") or "").lower().split():
+        names.add(item)
+        names.add(item.rstrip("/").rsplit("/", 1)[-1])
+    return names
 
 
 def device_path(path: str | Path | None = None) -> Path:
@@ -363,13 +392,15 @@ def device_path(path: str | Path | None = None) -> Path:
 
 
 def save_device(device: DeviceCode, client_id: str, email: str = "",
-                scope: str = DEFAULT_SCOPE, path: str | Path | None = None) -> Path:
+                scope: str = DEFAULT_SCOPE, path: str | Path | None = None,
+                transport: str = "imap") -> Path:
     data = {
         "version": 1,
         "device_code": device.device_code,
         "client_id": client_id,
         "email": email,
         "scope": scope,
+        "transport": transport,
         "interval": device.interval,
         "expires_at": int(time.time()) + max(60, device.expires_in),
         "verification_uri": device.verification_uri,
@@ -396,10 +427,15 @@ def clear_device(path: str | Path | None = None) -> None:
 
 
 def access_token(client_id: str = "", path: str | Path | None = None, opener=None,
-                 email: str = "") -> str:
+                 email: str = "", transport: str = "imap") -> str:
     """Return a fresh access token, refreshing the stored refresh token."""
-    entry = stored_token(path)
+    entry = stored_token(path, transport)
     if not entry or not entry.get("refresh_token"):
+        if transport == "graph":
+            raise OAuthError(
+                "No Microsoft sign-in for Outlook (Graph) found. "
+                "Run `python tools/mail.py connect outlook`."
+            )
         raise OAuthError(
             "No Microsoft sign-in found. Run `python tools/mail.py connect outlook` first."
         )
@@ -422,12 +458,12 @@ def access_token(client_id: str = "", path: str | Path | None = None, opener=Non
     token = refresh_access_token(
         str(entry["refresh_token"]),
         resolved_client,
-        scope=str(entry.get("scope") or DEFAULT_SCOPE),
+        scope=str(entry.get("scope") or scope_for(transport, False)),
         opener=opener,
     )
     if token.refresh_token != entry.get("refresh_token"):
         entry["refresh_token"] = token.refresh_token
         data = load_store(path)
-        data[PROVIDER] = entry
+        data[store_key(transport)] = entry
         save_store(data, path)
     return token.access_token

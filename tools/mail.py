@@ -234,7 +234,7 @@ def cmd_init(args) -> int:
     return EXIT_OK
 
 
-def _finish_connect(args, email: str, client_id: str, token) -> int:
+def _finish_connect(args, email: str, client_id: str, token, transport: str = "imap") -> int:
     signed_in = oauth_ms.account_from_id_token(token.id_token)
     if signed_in and signed_in.lower() != email.lower():
         oauth_ms.clear_device()
@@ -243,7 +243,7 @@ def _finish_connect(args, email: str, client_id: str, token) -> int:
             "Update account.email or run `connect outlook` again with the right account."
         )
     try:
-        path = oauth_ms.save_token(client_id, token, email=email)
+        path = oauth_ms.save_token(client_id, token, email=email, transport=transport)
     except oauth_ms.OAuthError as exc:
         raise ConfigError(str(exc)) from exc
     oauth_ms.clear_device()
@@ -269,6 +269,7 @@ def cmd_connect(args) -> int:
             "or run `python tools/mail.py init --email ...` again."
         )
 
+    transport = config.account.transport
     if args.wait:
         import time
 
@@ -282,6 +283,13 @@ def cmd_connect(args) -> int:
         if expires_at <= int(time.time()):
             oauth_ms.clear_device()
             raise ConfigError("The pending Microsoft sign-in expired. Run `connect outlook` again.")
+        pending_transport = str(pending.get("transport") or "imap")
+        if pending_transport != transport:
+            oauth_ms.clear_device()
+            raise ConfigError(
+                f"The pending Microsoft sign-in was started for the {pending_transport} "
+                f"transport, but the config uses {transport}. Run `connect outlook` again."
+            )
         email = str(pending.get("email") or config.account.email)
         if email.lower() != config.account.email.lower():
             raise ConfigError(
@@ -297,7 +305,7 @@ def cmd_connect(args) -> int:
                                             int(pending.get("interval") or 5), remaining)
         except oauth_ms.OAuthError as exc:
             raise ConfigError(str(exc)) from exc
-        return _finish_connect(args, email, client_id, token)
+        return _finish_connect(args, email, client_id, token, transport)
     client_id = (args.client_id or config.account.oauth_client_id
                  or oauth_ms.client_id_from_env()).strip()
     if not client_id:
@@ -306,7 +314,7 @@ def cmd_connect(args) -> int:
             "ships one; if you self-host, set oauth_client_id or CYM_MS_CLIENT_ID "
             "(see docs/MICROSOFT-OAUTH.md)."
         )
-    scope = (args.scope or oauth_ms.DEFAULT_SCOPE).strip()
+    scope = (args.scope or oauth_ms.scope_for(transport, config.unsubscribe.mailto)).strip()
     try:
         device = oauth_ms.start_device_flow(client_id, scope=scope,
                                             login_hint=config.account.email)
@@ -314,7 +322,8 @@ def cmd_connect(args) -> int:
         raise ConfigError(str(exc)) from exc
     if args.no_wait:
         try:
-            path = oauth_ms.save_device(device, client_id, email=config.account.email, scope=scope)
+            path = oauth_ms.save_device(device, client_id, email=config.account.email,
+                                        scope=scope, transport=transport)
         except oauth_ms.OAuthError as exc:
             raise ConfigError(str(exc)) from exc
         if args.json:
@@ -360,7 +369,7 @@ def cmd_connect(args) -> int:
                                         device.interval, device.expires_in)
     except oauth_ms.OAuthError as exc:
         raise ConfigError(str(exc)) from exc
-    return _finish_connect(args, config.account.email, client_id, token)
+    return _finish_connect(args, config.account.email, client_id, token, transport)
 
 
 def _read_clipboard() -> str:

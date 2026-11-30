@@ -601,7 +601,8 @@ def resolve_secret(account: Account, environ: dict | None = None) -> str:
         import oauth_ms
         try:
             return oauth_ms.access_token(client_id=account.oauth_client_id.strip(),
-                                         email=account.email)
+                                         email=account.email,
+                                         transport=account.transport)
         except oauth_ms.OAuthError as exc:
             raise ConfigError(str(exc)) from exc
     if account.password_env:
