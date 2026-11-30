@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import get_args, get_origin, get_type_hints
 
+from errors import code_of, coded
 from util import account_key, ensure_dir, safe_folder_name, slugify
 
 APP_DIR_NAME = "CleanYourMail"
@@ -272,39 +273,53 @@ def default_state_dir() -> Path:
     return Path.home() / ".local" / "state" / "cleanyourmail"
 
 
+def user_config_path() -> Path:
+    """The per-user config file: the last place find_config looks, and init --user-config."""
+    if os.name == "nt":
+        base = Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming"))
+        return base / APP_DIR_NAME / "config.toml"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / APP_DIR_NAME / "config.toml"
+    base = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
+    return base / "cleanyourmail" / "config.toml"
+
+
 def find_config(explicit: str | None = None) -> Path:
     if explicit:
         path = Path(os.path.expanduser(explicit))
         if not path.exists():
-            raise ConfigError(f"Config file not found: {path}")
+            raise coded(ConfigError(f"Config file not found: {path}"), "config_missing")
         return path
     env_path = os.environ.get(CONFIG_ENV)
     if env_path:
         path = Path(os.path.expanduser(env_path))
         if not path.exists():
-            raise ConfigError(f"{CONFIG_ENV} points to a missing file: {path}")
+            raise coded(ConfigError(f"{CONFIG_ENV} points to a missing file: {path}"),
+                        "config_missing")
         return path
     local = Path.cwd() / DEFAULT_FILENAME
     if local.exists():
         return local
-    if os.name == "nt":
-        base = Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming"))
-        candidate = base / APP_DIR_NAME / "config.toml"
-    elif sys.platform == "darwin":
-        candidate = Path.home() / "Library" / "Application Support" / APP_DIR_NAME / "config.toml"
-    else:
-        base = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
-        candidate = base / "cleanyourmail" / "config.toml"
+    candidate = user_config_path()
     if candidate.exists():
         return candidate
-    raise ConfigError(
+    raise coded(ConfigError(
         f"No configuration found. Run `python tools/mail.py init` or create {DEFAULT_FILENAME} "
         f"in the current directory. You can also set {CONFIG_ENV}."
-    )
+    ), "config_missing")
 
 
 def load_config(explicit: str | None = None) -> Config:
     path = find_config(explicit)
+    try:
+        return _load(path)
+    except ConfigError as exc:
+        if not hasattr(exc, "code"):
+            coded(exc, "config_invalid")
+        raise
+
+
+def _load(path: Path) -> Config:
     try:
         raw = path.read_bytes()
     except OSError as exc:
@@ -620,7 +635,15 @@ def resolve_secret(account: Account, environ: dict | None = None) -> str:
                                          email=account.email,
                                          transport=account.transport)
         except oauth_ms.OAuthError as exc:
-            raise ConfigError(str(exc)) from exc
+            raise coded(ConfigError(str(exc)), code_of(exc)) from exc
+    try:
+        return _password(account, environ)
+    except ConfigError as exc:
+        coded(exc, "secret_missing")
+        raise
+
+
+def _password(account: Account, environ) -> str:
     if account.password_env:
         value = environ.get(account.password_env, "")
         if not value:

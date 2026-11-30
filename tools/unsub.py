@@ -36,7 +36,7 @@ KNOWN_ESP_MAILTO = {
 
 
 class UnsafeURL(ValueError):
-    pass
+    code = "unsafe_target"  # errors.CODES
 
 
 @dataclass

@@ -20,9 +20,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from config import (ACTIONABLE_CATEGORIES, CATEGORIES, DEFAULT_FILENAME, Config,
                     ConfigError, init_template, is_microsoft, load_config,
-                    resolve_secret)
+                    resolve_secret, user_config_path)
 import graph
 import oauth_ms
+import status
+from errors import code_of, coded
 from graph import GraphClient, GraphError
 from graph_ids import IdMap
 from imap import MailClient, MailError, SafetyError
@@ -138,15 +140,16 @@ def _consent_message(config: Config, client_id: str = "") -> str:
             "Mail.ReadWrite (and Mail.Send) — Entra admin center → Enterprise applications.")
 
 
-def _consent_hint(exc: Exception, config: Config, client_id: str) -> str:
-    """The sign-in failure text, plus the IT-forward hint when consent looks blocked."""
+def _signin_error(exc: Exception, config: Config, client_id: str) -> ConfigError:
+    """The sign-in failure, plus the IT-forward hint when consent looks blocked."""
     text = str(exc)
     lowered = text.lower()
     if config.account.transport == "graph" and (
             "declined" in lowered or "aadsts65001" in lowered or "admin approval" in lowered
             or "administrator" in lowered):
-        return text + chr(10) + _consent_message(config, client_id)
-    return text
+        return coded(ConfigError(text + chr(10) + _consent_message(config, client_id)),
+                     "consent_blocked")
+    return coded(ConfigError(text), code_of(exc))
 
 
 def _connect(config: Config) -> tuple[MailClient | GraphClient, str]:
@@ -162,8 +165,8 @@ def _connect(config: Config) -> tuple[MailClient | GraphClient, str]:
                              refresh=lambda: resolve_secret(config.account)).connect()
     except GraphError as exc:
         ids.close()
-        if exc.status == 403 and exc.code in CONSENT_DENIED_CODES:
-            raise MailError(_consent_message(config)) from None
+        if exc.status == 403 and exc.graph_code in CONSENT_DENIED_CODES:
+            raise coded(MailError(_consent_message(config)), "consent_blocked") from None
         raise
     except BaseException:
         ids.close()
@@ -173,12 +176,13 @@ def _connect(config: Config) -> tuple[MailClient | GraphClient, str]:
 
 def _load_plan(path: Path) -> Plan:
     if not path.exists():
-        raise ConfigError(f"Plan file not found: {path}. Run `python tools/mail.py plan` first.")
+        raise coded(ConfigError(f"Plan file not found: {path}. Run `python tools/mail.py plan` "
+                                "first."), "plan_invalid")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         return plan_from_dict(data)
     except (ValueError, TypeError, json.JSONDecodeError) as exc:
-        raise ConfigError(f"Invalid plan file {path}: {exc}") from exc
+        raise coded(ConfigError(f"Invalid plan file {path}: {exc}"), "plan_invalid") from exc
 
 
 def _plan_path(config: Config, explicit: str | None) -> Path:
@@ -189,7 +193,8 @@ def _plan_path(config: Config, explicit: str | None) -> Path:
 
 def _check_plan_account(plan: Plan, config: Config) -> None:
     if plan.account and plan.account.lower() != config.account.email.lower():
-        raise ConfigError(f"The plan belongs to {plan.account}, not {config.account.email}.")
+        raise coded(ConfigError(f"The plan belongs to {plan.account}, not "
+                                f"{config.account.email}."), "plan_other_account")
 
 
 def _filter_actions(plan: Plan, args) -> list[dict]:
@@ -236,8 +241,15 @@ def _print_action_plan(actions: list[dict], redact: bool = False) -> None:
 # --- init / validate / doctor --------------------------------------------
 
 def cmd_init(args) -> int:
-    path = Path(os.path.expanduser(args.path or args.config)) if (args.path or args.config) \
-        else Path.cwd() / DEFAULT_FILENAME
+    if args.user_config and (args.path or args.config):
+        raise ConfigError("Use either --user-config or --path/--config, not both.")
+    if args.user_config:
+        # The per-user file find_config falls back to, so any folder finds it.
+        path = user_config_path()
+    elif args.path or args.config:
+        path = Path(os.path.expanduser(args.path or args.config))
+    else:
+        path = Path.cwd() / DEFAULT_FILENAME
     if path.exists() and not args.force:
         raise ConfigError(f"{path} already exists. Use --force to overwrite.")
     host = args.host or "imap.example.com"
@@ -351,7 +363,7 @@ def cmd_connect(args) -> int:
             token = oauth_ms.poll_for_token(str(pending["device_code"]), client_id,
                                             int(pending.get("interval") or 5), remaining)
         except oauth_ms.OAuthError as exc:
-            raise ConfigError(_consent_hint(exc, config, client_id)) from exc
+            raise _signin_error(exc, config, client_id) from exc
         return _finish_connect(args, email, client_id, token, transport)
     client_id = (args.client_id or config.account.oauth_client_id
                  or oauth_ms.client_id_from_env()).strip()
@@ -415,7 +427,7 @@ def cmd_connect(args) -> int:
         token = oauth_ms.poll_for_token(device.device_code, client_id,
                                         device.interval, device.expires_in)
     except oauth_ms.OAuthError as exc:
-        raise ConfigError(_consent_hint(exc, config, client_id)) from exc
+        raise _signin_error(exc, config, client_id) from exc
     return _finish_connect(args, config.account.email, client_id, token, transport)
 
 
@@ -503,6 +515,39 @@ def cmd_validate(args) -> int:
     return EXIT_OK
 
 
+def cmd_status(args) -> int:
+    try:
+        config = load_config(args.config)
+    except ConfigError as exc:
+        if code_of(exc) != "config_missing":
+            raise
+        config = None
+    state = status.gather(config, _plan_path(config, args.plan) if config else None)
+    step, hint = status.next_step(state)
+    payload = {**status.public(state), "next_step": step, "next_hint": hint}
+    if args.json:
+        emit_json(payload)
+        return EXIT_OK
+    plan = payload["plan"]
+    run = payload["last_run"]
+    say(f"Config ...... {payload['config'] or 'none'}")
+    if config is not None:
+        say(f"Account ..... {payload['account']} ({payload['transport']})")
+        say(f"Secret ...... {payload['secret']}")
+        say(f"Last scan ... {payload['last_scan'] or 'never'} "
+            f"({human_count(payload['messages_cached'], 'message')} cached)")
+        say("Plan ........ " + (f"{plan['path']}: {plan['moves']} messages to move, "
+                                f"{plan['unsubscribes']} unsubscribe ({plan['created']})"
+                                if plan else "none"))
+        say("Last run .... " + (f"{run['run']}: {run['moved']} messages moved"
+                                + (", undone" if run["undone"] else "")
+                                if run else "none"))
+        if payload["undo_available"]:
+            say(f"Undo ........ python tools/mail.py undo --run {run['run']} --yes")
+    say(f"Next ........ {step}: {hint}")
+    return EXIT_OK
+
+
 def cmd_doctor(args) -> int:
     config = load_config(args.config)
     graph_transport = config.account.transport == "graph"
@@ -586,8 +631,9 @@ def cmd_doctor(args) -> int:
             out("Next ........ python tools/mail.py scan")
     except (ConfigError, MailError) as exc:
         payload["error"] = str(exc)
+        payload["code"] = code_of(exc)
         warn("")
-        warn(f"Doctor: {exc}")
+        warn(f"Error [{payload['code']}]: {exc}")
         if args.json:
             emit_json(payload)
         return EXIT_CONFIG
@@ -595,6 +641,7 @@ def cmd_doctor(args) -> int:
         if client is not None:
             client.close()
 
+    status.mark(config, "doctor")
     if args.json:
         emit_json(payload)
     return EXIT_OK
@@ -1060,13 +1107,15 @@ def _resolve_destination(client: MailClient, dest: str, config: Config) -> tuple
         if not folder:
             folder = client.resolve_special("\\Archive", ("Archive", "Archives", "All Mail"))
         if not folder:
-            raise SafetyError("This server has no Archive folder; refusing to guess.")
+            raise coded(SafetyError("This server has no Archive folder; refusing to guess."),
+                        "folder_missing")
         return "folder", folder.name
     if dest == JUNK:
         folder = client.special("\\Junk") or client.resolve_special(
             "\\Junk", ("Junk", "Spam", "Bulk Mail", "Junk Email"))
         if not folder:
-            raise SafetyError("This server has no Junk/Spam folder; refusing to guess.")
+            raise coded(SafetyError("This server has no Junk/Spam folder; refusing to guess."),
+                        "folder_missing")
         return "folder", folder.name
     if dest.startswith("__") and dest.endswith("__"):
         raise SafetyError(f"Unknown reserved destination {dest}; refusing.")
@@ -1075,7 +1124,8 @@ def _resolve_destination(client: MailClient, dest: str, config: Config) -> tuple
     if name.lower() in existing:
         return "folder", existing[name.lower()]
     if not config.folders.create:
-        raise SafetyError(f"Folder {dest} does not exist and folders.create is false.")
+        raise coded(SafetyError(f"Folder {dest} does not exist and folders.create is false."),
+                    "folder_missing")
     return "folder", client.ensure_folder(dest)
 
 
@@ -1260,15 +1310,17 @@ def _execute_moves(config: Config, client: MailClient | GraphClient, store: Stor
             current_uidvalidity = client.uidvalidity()
             planned_uidvalidity = plan.uidvalidity.get(mailbox)
             if not planned_uidvalidity:
-                raise SafetyError(
-                    f"{mailbox}: the plan has no UIDVALIDITY. Re-run scan and plan.")
+                raise coded(SafetyError(
+                    f"{mailbox}: the plan has no UIDVALIDITY. Re-run scan and plan."),
+                    "plan_invalid")
             if not current_uidvalidity:
                 raise SafetyError(
                     f"{mailbox}: the server did not report UIDVALIDITY; refusing to move.")
             if int(planned_uidvalidity) != int(current_uidvalidity):
-                raise SafetyError(
+                raise coded(SafetyError(
                     f"{mailbox}: UIDVALIDITY changed since the plan was made "
-                    f"({planned_uidvalidity} -> {current_uidvalidity}). Re-run scan and plan.")
+                    f"({planned_uidvalidity} -> {current_uidvalidity}). Re-run scan and plan."),
+                    "uidvalidity_changed")
             current = client.fetch_flags(uids)
             missing = [uid for uid in uids if uid not in current]
             skipped_flags = []
@@ -1518,10 +1570,11 @@ def cmd_apply(args) -> int:
                     "unsubscribes": payload_unsubs, "failures": payload_failures,
                 })
     except (MailError, SafetyError) as exc:
-        warn(f"Stopped after a server or safety error: {exc}")
+        warn(f"Error [{code_of(exc)}]: Stopped after a server or safety error: {exc}")
         if args.json:
             emit_json({"run": run, "moved": moved,
-                       "error": "redacted" if args.redact else str(exc)})
+                       "error": "redacted" if args.redact else str(exc),
+                       "code": code_of(exc)})
         else:
             say(f"Run {run}: {moved} messages were already filed.")
             say(f"Undo: python tools/mail.py undo --run {run} --yes")
@@ -1893,8 +1946,8 @@ def cmd_undo(args) -> int:
     entries = journal.run_entries(run)
     if entries and entries[0].get("account") and \
             entries[0]["account"].lower() != config.account.email.lower():
-        raise ConfigError(f"Run {run} belongs to {entries[0]['account']}, "
-                          f"not {config.account.email}.")
+        raise coded(ConfigError(f"Run {run} belongs to {entries[0]['account']}, "
+                                f"not {config.account.email}."), "plan_other_account")
     reversible = [entry for entry in entries if entry.get("op") in UNDOABLE_OPS]
     if not reversible:
         if json_mode:
@@ -1957,7 +2010,9 @@ def cmd_undo(args) -> int:
                     elif entry.get("op") == "label_remove":
                         all_folder = client.special("\\All")
                         if not all_folder:
-                            raise SafetyError("Cannot undo Gmail archive: no All Mail folder.")
+                            raise coded(SafetyError(
+                                "Cannot undo Gmail archive: no All Mail folder."),
+                                "folder_missing")
                         client.select(all_folder.name, readonly=False)
                         uids, missing = _resolve_archive_uids(client, entry, all_folder.name)
                         if not uids:
@@ -2019,6 +2074,8 @@ def cmd_rules(args) -> int:
         say(content)
         if args.redact:
             say("Redacted rules are for display only; write them with --out to get usable rules.")
+    if args.out or not args.redact:
+        status.mark(config, "rules")
     if args.json:
         emit_json({
             "format": args.format,
@@ -2084,6 +2141,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--secret-file", default=None,
                    help="Store the app password in this file instead of an env var")
     p.add_argument("--path", default=None)
+    p.add_argument("--user-config", action="store_true",
+                   help="Write the per-user config, found from any folder")
     p.add_argument("--force", action="store_true")
     p.add_argument("--lang", choices=["en", "es"], default="en",
                    help="Language of the folder names")
@@ -2115,6 +2174,11 @@ def build_parser() -> argparse.ArgumentParser:
                    help="Read the secret from the clipboard and clear it")
     p.add_argument("--provider", default="", help="Validate the format (gmail)")
     p.set_defaults(func=cmd_secret)
+
+    p = sub.add_parser("status", parents=[common],
+                       help="Where you are and the next step (never connects)")
+    p.add_argument("--plan", default=None, help="Plan file (default: plan.json in the state folder)")
+    p.set_defaults(func=cmd_status)
 
     p = sub.add_parser("validate", parents=[common], help="Check the config without connecting")
     p.set_defaults(func=cmd_validate)
@@ -2204,6 +2268,14 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _report_error(exc: BaseException, json_mode: bool) -> None:
+    """`Error [code]: message` on stderr; with --json also {"error", "code"} on stdout."""
+    code = code_of(exc)
+    warn(f"Error [{code}]: {exc}")
+    if json_mode:
+        emit_json({"error": str(exc), "code": code})
+
+
 def main(argv: list[str] | None = None) -> int:
     _utf8_console()
     parser = build_parser()
@@ -2212,14 +2284,8 @@ def main(argv: list[str] | None = None) -> int:
     _REDACT_OUTPUT = bool(getattr(args, "redact", False))
     try:
         return args.func(args)
-    except ConfigError as exc:
-        warn(f"Config: {exc}")
-        return EXIT_CONFIG
-    except LockedError as exc:
-        warn(f"Locked: {exc}")
-        return EXIT_CONFIG
-    except (MailError, SafetyError) as exc:
-        warn(f"Stopped: {exc}")
+    except (ConfigError, LockedError, MailError, SafetyError) as exc:
+        _report_error(exc, bool(getattr(args, "json", False)))
         return EXIT_CONFIG
     except KeyboardInterrupt:
         warn("Interrupted. Nothing was undone automatically; check `journal`.")

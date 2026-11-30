@@ -310,6 +310,8 @@ def unique(items):
 class LockedError(RuntimeError):
     """Another CleanYourMail process is already changing this mailbox."""
 
+    code = "locked"  # errors.CODES
+
 
 class FileLock:
     """Small single-host lock so two agents do not move the same mail at once."""

@@ -7,6 +7,7 @@ import ssl
 from dataclasses import dataclass
 
 from config import Account
+from errors import coded
 from mailparse import FETCH_HEADER_SPEC, parse_headers
 from util import (imap_date, imap_quote, imap_unquote, imap_utf7_decode,
                   imap_utf7_encode, safe_folder_name)
@@ -97,10 +98,11 @@ class MailClient:
                         "outlook` to sign in again. ")
             else:
                 hint = "Use an app password, not your normal password. "
-            raise MailError(
+            said = _clean_error(exc)
+            raise coded(MailError(
                 f"IMAP authentication failed for {self.account.email}. {hint}"
-                f"Server said: {_clean_error(exc)}"
-            ) from exc
+                f"Server said: {said}"
+            ), "imap_disabled" if _IMAP_REFUSED.search(said) else "auth_failed") from exc
         except (OSError, ssl.SSLError) as exc:
             self._logout_quietly()
             raise MailError(f"Connection dropped during login: {exc}") from exc
@@ -138,7 +140,7 @@ class MailClient:
 
     def _ok(self, typ: str, data, what: str):
         if typ != "OK":
-            raise MailError(f"IMAP {what} failed: {_clean_error(data)}")
+            raise _server_error(f"IMAP {what} failed: {_clean_error(data)}")
         return data
 
     # --- folders ----------------------------------------------------------
@@ -237,7 +239,7 @@ class MailClient:
         try:
             typ, data = connection.select(encoded, readonly=readonly)
         except imaplib.IMAP4.error as exc:
-            raise MailError(f"SELECT {mailbox} failed: {_clean_error(exc)}") from exc
+            raise _server_error(f"SELECT {mailbox} failed: {_clean_error(exc)}") from exc
         self._ok(typ, data, f"SELECT {mailbox}")
         return self.uidvalidity()
 
@@ -460,7 +462,8 @@ class MailClient:
         if not folder:
             folder = self.resolve_special("\\Archive", ("Archive", "Archives", "All Mail"))
         if not folder:
-            raise SafetyError("This server has no Archive folder; refusing to guess.")
+            raise coded(SafetyError("This server has no Archive folder; refusing to guess."),
+                        "folder_missing")
         self.move(uids, folder.name)
 
     def unmark_deleted(self, uids: list[int]) -> None:
@@ -671,6 +674,17 @@ def _expand_uid_set(value: str) -> list[int]:
             except ValueError:
                 continue
     return out
+
+
+# The server accepted the login but refuses mail access: IMAP is off for the account, or
+# (Outlook.com since October 2026) "User is authenticated but not connected".
+_IMAP_REFUSED = re.compile(r"authenticated but not connected|imap (?:access )?(?:is )?disabled|"
+                           r"not enabled for imap", re.I)
+
+
+def _server_error(message: str) -> MailError:
+    error = MailError(message)
+    return coded(error, "imap_disabled") if _IMAP_REFUSED.search(message) else error
 
 
 def _clean_error(value) -> str:

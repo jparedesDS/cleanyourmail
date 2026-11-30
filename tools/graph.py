@@ -18,6 +18,7 @@ from typing import Callable
 from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit
 
 from config import Account
+from errors import coded
 from graph_ids import IdMap
 from imap import Fetched, Folder, MailError, SafetyError
 from util import safe_folder_name
@@ -67,14 +68,21 @@ _HEADER_NAME = re.compile(r"^[!-9;-~]+$")  # printable ASCII without ':' or spac
 class ThrottledError(MailError):
     """Graph kept answering 429/503/504 after the allowed retries."""
 
+    code = "throttled"
+
 
 class GraphError(MailError):
-    """A Graph request failed. Carries the HTTP status and Graph's error code, never headers."""
+    """A Graph request failed. Carries the HTTP status and Graph's error code, never headers.
 
-    def __init__(self, message: str, status: int = 0, code: str = ""):
+    `graph_code` is Graph's own code (for example ErrorAccessDenied); `code` is the stable
+    CleanYourMail code (errors.CODES): a 401 means sign in again.
+    """
+
+    def __init__(self, message: str, status: int = 0, graph_code: str = ""):
         super().__init__(message)
         self.status = status
-        self.code = code
+        self.graph_code = graph_code
+        self.code = "signin_needed" if status == 401 else "unknown"
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -456,7 +464,7 @@ class GraphClient:
                               "(a name containing '/'). Rename one in Outlook first.")
         folder_id = self._folder_ids.get(mailbox.lower())
         if folder_id is None:
-            raise MailError(f"Folder {mailbox!r} does not exist.")
+            raise coded(MailError(f"Folder {mailbox!r} does not exist."), "folder_missing")
         return folder_id
 
     def _folder_json(self, mailbox: str) -> dict:
@@ -465,7 +473,8 @@ class GraphClient:
             folder = self._request("GET", f"/me/mailFolders/{_segment(ref)}")
         except GraphError as exc:
             if exc.status == 404:
-                raise MailError(f"Folder {mailbox!r} does not exist.") from None
+                raise coded(MailError(f"Folder {mailbox!r} does not exist."),
+                            "folder_missing") from None
             raise
         if not folder.get("id"):
             raise MailError(f"Folder {mailbox!r} has no id.")

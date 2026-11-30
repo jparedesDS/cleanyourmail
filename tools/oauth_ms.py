@@ -22,6 +22,8 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
+from errors import coded
+
 AUTHORITY = "https://login.microsoftonline.com/common/oauth2/v2.0"
 DEVICE_CODE_URL = AUTHORITY + "/devicecode"
 TOKEN_URL = AUTHORITY + "/token"
@@ -214,9 +216,9 @@ def poll_for_token(device_code: str, client_id: str, interval: int, expires_in: 
     wait = max(1, int(interval))
     while True:
         if clock() >= deadline:
-            raise OAuthError(
+            raise coded(OAuthError(
                 "The Microsoft sign-in code expired. Run `python tools/mail.py connect outlook` again."
-            )
+            ), "signin_needed")
         sleep(wait)
         status, payload = _post(TOKEN_URL, {
             "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
@@ -232,9 +234,9 @@ def poll_for_token(device_code: str, client_id: str, interval: int, expires_in: 
             wait += 5
             continue
         if error in {"expired_token", "code_expired"}:
-            raise OAuthError(
+            raise coded(OAuthError(
                 "The Microsoft sign-in code expired. Run `python tools/mail.py connect outlook` again."
-            )
+            ), "signin_needed")
         if error == "authorization_declined":
             raise OAuthError("Microsoft sign-in was declined.")
         raise _describe_error(payload, status)
@@ -255,10 +257,10 @@ def refresh_access_token(refresh_token: str, client_id: str, scope: str = DEFAUL
     if status >= 400 or "error" in payload:
         error = str(payload.get("error") or "")
         if error == "invalid_grant":
-            raise OAuthError(
+            raise coded(OAuthError(
                 "The saved Microsoft sign-in expired or was revoked. "
                 "Run `python tools/mail.py connect outlook` again."
-            )
+            ), "signin_needed")
         raise _describe_error(payload, status)
     return _token_from_payload(payload, fallback_refresh=refresh_token)
 
@@ -432,26 +434,26 @@ def access_token(client_id: str = "", path: str | Path | None = None, opener=Non
     entry = stored_token(path, transport)
     if not entry or not entry.get("refresh_token"):
         if transport == "graph":
-            raise OAuthError(
+            raise coded(OAuthError(
                 "No Microsoft sign-in for Outlook (Graph) found. "
                 "Run `python tools/mail.py connect outlook`."
-            )
-        raise OAuthError(
+            ), "signin_needed")
+        raise coded(OAuthError(
             "No Microsoft sign-in found. Run `python tools/mail.py connect outlook` first."
-        )
+        ), "signin_needed")
     stored_email = str(entry.get("email") or "").strip()
     if email and stored_email and stored_email.lower() != email.lower():
-        raise OAuthError(
+        raise coded(OAuthError(
             f"The saved Microsoft sign-in belongs to a different account ({stored_email}). "
             f"Run `python tools/mail.py connect outlook` again for {email}."
-        )
+        ), "signin_needed")
     stored_client = str(entry.get("client_id") or "").strip()
     configured_client = str(client_id or "").strip()
     if configured_client and stored_client and configured_client != stored_client:
-        raise OAuthError(
+        raise coded(OAuthError(
             "The saved Microsoft sign-in belongs to a different Microsoft application. "
             "Run `python tools/mail.py connect outlook` again."
-        )
+        ), "signin_needed")
     resolved_client = stored_client or configured_client
     if not resolved_client:
         raise OAuthError("No Microsoft application ID configured.")

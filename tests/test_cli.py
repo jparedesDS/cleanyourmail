@@ -640,7 +640,7 @@ imap_host = "outlook.office365.com"
         self.config.write_text("[account]\nemail = \"bad\"\n", encoding="utf-8")
         code, out, err = self.cli("validate")
         self.assertEqual(code, 2)
-        self.assertIn("Config:", err)
+        self.assertIn("Error [config_invalid]: ", err)
 
 
 if __name__ == "__main__":
