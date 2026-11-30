@@ -10,11 +10,16 @@ All notable changes to CleanYourMail are documented here. The format is based on
 
 - Advertising actually moves now. Advertising becomes eligible after 3 days
   (`policy.min_age_days_bulk`, default 3) instead of the general 30-day minimum, and the first scan
-  covers the whole inbox (`scan.days = 0`).
+  covers the whole inbox (`scan.days = 0`). `min_age_days_bulk` cannot be larger than
+  `min_age_days`; a 1.x config without it uses 3, or its own `min_age_days` when that is smaller.
+  Replies and posts from free-mail addresses to a group keep the general minimum.
+- `policy.spam_min_confidence` (default 55, 0 to 100): spam below this confidence is kept where it
+  is instead of going to Junk.
 - Every message CleanYourMail keeps in place now has a plain-words reason in the plan.
-- `plan --senders N` limits a plan to N senders, and batches stop between senders so one sender is
-  never split across two runs.
-- Folder names in the person's language: `init --lang es` (and the other supported languages).
+- `plan --senders N` limits a plan to N senders (the others are marked as kept for a later batch),
+  and batches stop between senders so one sender is not split across two runs, unless that sender
+  alone has more messages than the limit.
+- Folder names in the person's language: `init --lang es` (English and Spanish for now).
   New configs call the cold-outreach folder `Outreach` instead of `Cold`; existing configs keep the
   names they already have.
 - `init --port`, `--ssl` and `--starttls` choose the connection type; the matching port is picked
@@ -27,11 +32,13 @@ All notable changes to CleanYourMail are documented here. The format is based on
   token in every unsubscribe link became dozens of groups and dozens of repeated unsubscribe
   requests.
 - Generic and commerce words ("account", "order", "verification", "offer" and similar) stop
-  protecting a message only when the subject is clearly advertising. Bills, payments, card charges,
-  appointments, results, tickets, tax, security notices and replies stay protected.
+  protecting a message only when the subject is clearly advertising (an offer word, a percentage,
+  or a price after "from", "only", "desde" and similar; a bare amount is not advertising). Bills,
+  payments, card charges and bookings that quote an amount, your appointments, results, tickets and
+  tax notices, security notices and replies stay protected.
 - CleanYourMail never uses the Trash. Spam you are unsure about is kept where it is; clear spam goes
   to Junk. Plans made with 1.3.0 that move mail to the Trash must be re-planned.
-- `--limit 0` (on `apply` and `undo`) and `scan --days -N` are now refused with exit code 2
+- `--limit 0` (on `apply` and `unsubscribe`) and `scan --days -N` are now refused with exit code 2
   instead of being accepted.
 - `secret` keeps spaces inside a non-Gmail password (Gmail app passwords still lose the spaces
   Google adds for readability).
