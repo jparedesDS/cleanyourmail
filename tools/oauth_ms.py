@@ -45,10 +45,11 @@ GRAPH_SCOPE = (
 GRAPH_SEND_SCOPE = "https://graph.microsoft.com/Mail.Send"
 
 CLIENT_ID_ENV = "CYM_MS_CLIENT_ID"
-# Public client ID for the CleanYourMail application. It is not a secret.
-# Leave empty until the project application is registered, or let each person
-# set CYM_MS_CLIENT_ID / account.oauth_client_id.
-PROJECT_CLIENT_ID = ""
+# Public client ID of the CleanYourMail application, registered in the project's
+# own Microsoft Entra tenant (personal + work accounts, public client flows, no
+# secret, delegated scopes only). It is not a secret. Self-hosters can override it
+# with CYM_MS_CLIENT_ID or account.oauth_client_id.
+PROJECT_CLIENT_ID = "3b87e2c5-2265-4e37-94a6-08e7c334159b"
 STORE_ENV = "CYM_OAUTH_STORE"
 STORE_FILENAME = "cleanyourmail-oauth.json"
 DEVICE_FILENAME = "cleanyourmail-device.json"
