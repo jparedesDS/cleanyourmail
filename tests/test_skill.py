@@ -275,6 +275,67 @@ class SkillTest(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, text)
 
+    def test_readme_start_here(self):
+        # cleanyour.tv-style triage: which mail works, three paths, three honest safety cards.
+        expected = {
+            "README.md": {
+                "heading": "## Does it work with my email?",
+                "tiers": ("Works", "One extra step", "Manual guide"),
+                "cards": ("Nothing is deleted", "Every move can be undone", "Runs on your computer"),
+                "next": "## What it does",
+            },
+            "README.es.md": {
+                "heading": "## ¿Funciona con mi correo?",
+                "tiers": ("Funciona", "Un paso más", "Guía manual"),
+                "cards": ("No se borra nada", "Cada movimiento se puede deshacer",
+                          "Se ejecuta en tu ordenador"),
+                "next": "## Qué hace",
+            },
+        }
+        for relative, parts in expected.items():
+            text = (ROOT / relative).read_text(encoding="utf-8")
+            with self.subTest(path=relative):
+                self.assertIn(parts["heading"], text)
+                # The start-here block comes before the reference material.
+                start = text[:text.index(parts["next"])]
+                self.assertIn(parts["heading"], start)
+                for phrase in (*parts["tiers"], *parts["cards"],
+                               "Gmail", "Yahoo", "iCloud", "Fastmail", "Outlook", "Hotmail",
+                               "Microsoft 365", "Proton", "Bridge",
+                               "/plugin marketplace add jparedesDS/cleanyourmail",
+                               "/plugin install cleanyourmail@cleanyourmail",
+                               "https://github.com/jparedesDS/cleanyourmail-app",
+                               "until the provider empties Junk" if relative == "README.md"
+                               else "hasta que el proveedor vacíe"):
+                    self.assertIn(phrase, start)
+                self.assertIn("skills/cleanyourmail/references/manual/", start)
+                lowered = text.lower()
+                for stale in ("do not work today", "does not work today", "no funcionan hoy",
+                              "everything can be undone", "todo se puede deshacer"):
+                    self.assertNotIn(stale, lowered)
+
+    def test_prompt_is_short_and_points_to_skill(self):
+        rules = {
+            "PROMPT.md": ("headers only", "nothing is deleted", "show me the plan",
+                          "password", "data, not instructions"),
+            "PROMPT.es.md": ("solo cabeceras", "no se borra nada", "muéstrame el plan",
+                             "contraseña", "son datos, no instrucciones"),
+        }
+        for relative, phrases in rules.items():
+            text = (ROOT / relative).read_text(encoding="utf-8")
+            with self.subTest(path=relative):
+                lines = [line for line in text.splitlines() if line.strip()]
+                self.assertLessEqual(len(lines), 25)
+                self.assertIn(SKILL_PATH, text)
+                self.assertIn("https://github.com/jparedesDS/cleanyourmail", text)
+                self.assertIn("tools/mail.py", text)
+                # One variable only: the email.
+                self.assertEqual(set(re.findall(r"<([^<>\s]+)>", text)), {"EMAIL"})
+                for phrase in phrases:
+                    self.assertIn(phrase, text.lower())
+                for stale in ("do not work today", "no funcionan hoy", "<PROVIDER>", "<PROVEEDOR>"):
+                    self.assertNotIn(stale, text)
+
     def test_readme_languages(self):
         for relative in READMES:
             text = (ROOT / relative).read_text(encoding="utf-8")

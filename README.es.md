@@ -39,15 +39,48 @@ deshacerlo.
 [Web](https://cleanyourmail.org/es.html) · [SKILL.md](skills/cleanyourmail/SKILL.md) ·
 [PROMPT.es.md](PROMPT.es.md) · [Seguridad](docs/SAFETY.md)
 
-## Empieza aquí
+## ¿Funciona con mi correo?
 
-| Tienes | Empieza por |
-|---|---|
-| Un buzón y un agente | El inicio rápido con agente, abajo. |
-| Prefieres botones a comandos | [Descarga la app CleanYourMail](https://github.com/jparedesDS/cleanyourmail-app). |
-| Una terminal y ningún agente | El inicio rápido con la CLI, abajo. |
-| Quieres verlo primero | [La web](https://cleanyourmail.org/es.html). |
-| Necesitas las reglas de seguridad | [docs/SAFETY.md](docs/SAFETY.md). |
+| Tu correo | ¿Funciona? | Qué necesitas |
+|---|---|---|
+| Gmail, Yahoo, iCloud, Fastmail | **Funciona** | Una contraseña de aplicación, que se crea en los ajustes de tu cuenta. El agente te enseña dónde. |
+| Outlook.com, Hotmail, Live | **Un paso más:** inicio de sesión con Microsoft (llega con CleanYourMail 2.0) | Inicias sesión con Microsoft en tu navegador. Sin contraseña de aplicación. |
+| Microsoft 365 (trabajo o estudios) | **Un paso más:** inicio de sesión con Microsoft, si tu organización lo permite | Puede que tu equipo de informática tenga que aprobarlo antes. |
+| Proton Mail | **Un paso más:** Proton Mail Bridge | Bridge abierto en tu ordenador (planes de pago de Proton). |
+| Cualquier otro | **Guía manual** | Una [guía paso a paso](skills/cleanyourmail/references/manual/generic.md) para limpiar a mano. Tu propio servidor de correo también puede funcionar: el agente lo comprueba primero. |
+
+## Tres formas de empezar
+
+**1. Claude Code (la más fácil).** Ejecuta estos dos comandos dentro de Claude Code:
+
+```
+/plugin marketplace add jparedesDS/cleanyourmail
+/plugin install cleanyourmail@cleanyourmail
+```
+
+Claude Code 2.1.275 o posterior también acepta un solo comando:
+`/plugin install cleanyourmail --marketplace jparedesDS/cleanyourmail`. Después basta con decir
+"Limpia mi correo" (o ejecutar `/cleanyourmail:cleanyourmail`). La skill te guía con una pregunta cada
+vez y te ayuda a instalar Python 3.11+ si te falta.
+
+**2. Cualquier otro agente.** Abre Codex, Cursor, Gemini CLI u otro agente en tu ordenador, pega
+[`PROMPT.es.md`](PROMPT.es.md) y cambia solo tu dirección de correo. El agente descarga CleanYourMail
+si hace falta, lee [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md) y lo sigue: te
+enseña el plan (`plan.json`) antes de mover nada, mueve primero, te deja comprobarlo y solo después
+te da de baja de las listas. Guarda el comando para deshacer que te dé. Tiene que funcionar en tu
+ordenador, no en un chat web ni en la app del móvil.
+
+**3. La app de escritorio.** ¿Prefieres botones a un chat?
+[Descarga la app CleanYourMail](https://github.com/jparedesDS/cleanyourmail-app). La app se actualiza
+por separado, así que puede que aún no tenga todas las novedades de CleanYourMail 2.0.
+
+## ¿Es seguro?
+
+| No se borra nada | Cada movimiento se puede deshacer | Se ejecuta en tu ordenador |
+|---|---|---|
+| El correo se mueve a carpetas `CleanYourMail/...`, a Correo no deseado (Spam) o fuera de la bandeja de entrada (archivar). Nunca se usa la Papelera y nunca se borra nada de forma permanente. | Cada movimiento queda registrado y un comando lo devuelve a su sitio. Dos límites: darse de baja no se puede deshacer, y el spam solo se puede recuperar hasta que el proveedor vacíe el Correo no deseado (Spam). | Sin servidor, sin cuenta, sin telemetría. Lee solo cabeceras, nunca el cuerpo de los mensajes ni los adjuntos. Las contraseñas se quedan en tu ordenador y nunca pasan por el chat. |
+
+Modelo de seguridad completo: [docs/SAFETY.md](docs/SAFETY.md).
 
 ## Por qué CleanYourMail
 
@@ -94,21 +127,6 @@ deshacerlo.
 - No garantiza que una solicitud de baja detenga a un remitente.
 - No convierte las carpetas de Gmail en carpetas reales: las etiquetas de Gmail son etiquetas.
 - No salta políticas de empresa/escuela, restricciones de IMAP ni los requisitos de Proton Bridge.
-
-## Inicio rápido con un agente
-
-1. Clona el repositorio y abre la carpeta en tu agente.
-2. Pega [`PROMPT.es.md`](PROMPT.es.md) y rellena tu proveedor y tu dirección.
-3. Revisa `plan.json` antes de permitir `apply`.
-4. Guarda el comando de undo.
-
-```bash
-git clone https://github.com/jparedesDS/cleanyourmail.git
-cd cleanyourmail
-```
-
-El agente lee [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md), te enseña el plan, mueve primero, verifica el resultado y solo
-después envía las solicitudes de baja. No se saltará la revisión.
 
 ## Inicio rápido con la CLI
 
@@ -179,7 +197,8 @@ Modelo de amenazas completo: [docs/SAFETY.md](docs/SAFETY.md).
 | Proveedor | Autenticación | Notas |
 |---|---|---|
 | Gmail / Google Workspace | App Password (2FA obligatoria) | Activa IMAP. Etiquetas; archivo; Junk; All Mail. |
-| Outlook.com / Microsoft 365 | Inicio de sesión de Microsoft (`connect outlook`) | Las cuentas personales de Outlook.com inician sesión, pero los servidores IMAP de Microsoft rechazan la sesión (`User is authenticated but not connected`, reportado desde octubre de 2026), así que hoy no se pueden limpiar; CleanYourMail 2.0 (en desarrollo) las pasa a Microsoft Graph. Las cuentas de trabajo de Microsoft 365 pueden funcionar si el tenant permite IMAP y un administrador da su consentimiento; el inicio de sesión guarda un refresh token y lo renueva solo. El tenant puede bloquear SMTP AUTH. |
+| Outlook.com / Hotmail (2.0) | Inicio de sesión de Microsoft (`connect outlook`) | Llega con CleanYourMail 2.0, que limpia las cuentas personales de Microsoft mediante Microsoft Graph (solo cabeceras) en lugar de IMAP. |
+| Microsoft 365 | Inicio de sesión de Microsoft (`connect outlook`) | Las cuentas de trabajo o estudios funcionan si el tenant permite IMAP y un administrador da su consentimiento; el inicio de sesión guarda un refresh token y lo renueva solo. El tenant puede bloquear SMTP AUTH. |
 | Yahoo | Contraseña de aplicación | Account Security → Generate app password. |
 | iCloud | Contraseña específica de app | Apple exige 2FA. |
 | Fastmail | Contraseña de aplicación | Contraseña IMAP/SMTP con permisos; exportación Sieve. |
