@@ -318,6 +318,12 @@ def load_config(explicit: str | None = None) -> Config:
         # 1.x configs have no bulk minimum: never let the default exceed their own minimum.
         policy.min_age_days_bulk = max(0, min(policy.min_age_days_bulk, policy.min_age_days))
     unsubscribe = _build(UnsubscribeOptions, data.get("unsubscribe", {}), "unsubscribe")
+    unsubscribe_table = data.get("unsubscribe", {})
+    if account.transport == "graph" and not (
+            isinstance(unsubscribe_table, dict) and "mailto" in unsubscribe_table):
+        # On Graph a mailto request needs Mail.Send, so it is opt-in: only an explicit
+        # `mailto = true` asks for that permission.
+        unsubscribe.mailto = False
     folders = _build(FolderOptions, data.get("folders", {}), "folders")
     taxonomy = dict(DEFAULT_TAXONOMY)
     user_taxonomy = data.get("taxonomy", {})
@@ -699,6 +705,13 @@ def init_template(email: str = "you@example.com", host: str = "imap.example.com"
 # password_file = "~/.secrets/cleanyourmail.txt"
 # password = "never-commit-this"
 """.format(slug=_toml_string('mail/' + slugify(name)))
+    if transport == "graph":
+        mailto_block = ("# mailto unsubscribe sends an email, which needs the Mail.Send permission.\n"
+                        "# To opt in, set mailto = true and run "
+                        "`python tools/mail.py connect outlook` again.\n"
+                        "mailto = false")
+    else:
+        mailto_block = "mailto = true"
     names = TAXONOMY_BY_LANG.get(lang, TAXONOMY_BY_LANG["en"])
     taxonomy_block = "\n".join(f"{key} = {_toml_string(value)}" for key, value in names.items())
     return f"""# CleanYourMail configuration -- keep this file out of git.
@@ -734,7 +747,7 @@ spam_min_confidence = 55
 [unsubscribe]
 enabled = true
 one_click = true
-mailto = true
+{mailto_block}
 http_get = false
 allow_http = false
 max_requests = 25

@@ -288,6 +288,25 @@ class ConfigTest(unittest.TestCase):
             self.assertIn('oauth = "microsoft"', content, address)
             self.assertIn('auth = "xoauth2"', content, address)
 
+    def test_graph_mailto_defaults_off_unless_set(self):
+        graph = MINIMAL.replace('password_env = "CYM_PASSWORD"\n',
+                                'auth = "xoauth2"\noauth = "microsoft"\ntransport = "graph"\n')
+        with TempDir() as temp:
+            self.assertFalse(load_config(str(write_config(temp, graph))).unsubscribe.mailto)
+            self.assertTrue(load_config(str(write_config(temp, MINIMAL))).unsubscribe.mailto)
+            opted = graph + "\n[unsubscribe]\nmailto = true\n"
+            self.assertTrue(load_config(str(write_config(temp, opted))).unsubscribe.mailto)
+            other = graph + "\n[unsubscribe]\none_click = true\n"
+            self.assertFalse(load_config(str(write_config(temp, other))).unsubscribe.mailto)
+
+    def test_init_template_mailto_opt_in_for_graph(self):
+        graph = init_template("a@outlook.com")
+        self.assertIn("\nmailto = false\n", graph)
+        section = graph.split("[unsubscribe]", 1)[1].split("[folders]", 1)[0]
+        self.assertIn("mailto = true", section)  # the opt-in comment
+        self.assertIn("connect outlook", section)
+        self.assertIn("\nmailto = true\n", init_template("a@gmail.com"))
+
     def test_init_keeps_imap_for_work_and_others(self):
         work = init_template("a@contoso.com", host="outlook.office365.com")
         self.assertIn('transport = "imap"', work)

@@ -53,7 +53,9 @@ mailbox and follow this order. `init` writes `transport = "graph"` for the addre
 3. `plan`, then `apply <plan.json> --yes --action move --limit 5`. Keep `--limit 5`.
 4. `journal`, then `undo --run <run> --yes`. Confirm the five messages are back in the inbox.
 5. Only after undo works, run `unsubscribe <plan.json> --yes --limit 1`. Undo comes before
-   unsubscribe because an unsubscribe cannot be reversed.
+   unsubscribe because an unsubscribe cannot be reversed. To test a `mailto:` request, set
+   `mailto = true` under `[unsubscribe]` and run `connect outlook` again first (`init` writes
+   `mailto = false`, so `Mail.Send` is not requested by default).
 6. Check that `rules --format sieve` is refused on the Graph account.
 
 For Gmail, save the App Password locally before the sequence:

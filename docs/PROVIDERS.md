@@ -67,8 +67,10 @@ Graph differences:
 - Special folders are found by Graph's well-known names only (`inbox`, `junkemail`, `archive`,
   `deleteditems`, `sentitems`); localized display names are fine. If one is missing, the CLI
   refuses. Trash (Deleted Items) is only reported, never used.
-- `mailto:` unsubscribe is sent through Graph `sendMail` and only when the `Mail.Send` permission was
-  granted; otherwise it is a manual step. SMTP is never used with Graph.
+- `mailto:` unsubscribe is opt-in on Graph: `init` writes `mailto = false`, so the sign-in does not
+  ask for `Mail.Send`. To opt in, set `mailto = true` under `[unsubscribe]` and run
+  `python tools/mail.py connect outlook` again. It is then sent through Graph `sendMail`, and only
+  when `Mail.Send` was granted; otherwise it is a manual step. SMTP is never used with Graph.
 - `rules --format sieve` is refused on a Graph account (an Outlook rules guide comes later). Gmail
   XML is unaffected.
 

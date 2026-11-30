@@ -562,6 +562,15 @@ transport = "graph"
                 patch("oauth_ms.start_device_flow", return_value=device) as start:
             code, _out, err = run_cli("connect", "outlook", "--no-wait", "--config", str(path))
         self.assertEqual(code, 0, err)
+        # mailto unsubscribe is opt-in on Graph, so Mail.Send is not requested by default.
+        self.assertEqual(start.call_args.kwargs["scope"], oauth_ms.scope_for("graph", False))
+        self.assertNotIn("Mail.Send", start.call_args.kwargs["scope"])
+        path.write_text(path.read_text(encoding="utf-8") + "\n[unsubscribe]\nmailto = true\n",
+                        encoding="utf-8")
+        with patch.dict(os.environ, env, clear=False), \
+                patch("oauth_ms.start_device_flow", return_value=device) as start:
+            code, _out, err = run_cli("connect", "outlook", "--no-wait", "--config", str(path))
+        self.assertEqual(code, 0, err)
         self.assertEqual(start.call_args.kwargs["scope"], oauth_ms.scope_for("graph", True))
         token = oauth_ms.Token("access", "refresh", 3600)
         with patch.dict(os.environ, env, clear=False), \

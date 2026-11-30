@@ -33,7 +33,9 @@ timeout_seconds = 15
 ```
 
 - `one_click`: use RFC 8058 when advertised.
-- `mailto`: send the mailto request when the domain is acceptable.
+- `mailto`: send the mailto request when the domain is acceptable. On a Graph account
+  (`transport = "graph"`) it is off unless the config sets it, because it needs the `Mail.Send`
+  permission: set `mailto = true` and run `python tools/mail.py connect outlook` again to opt in.
 - `http_get`: allow a plain GET to an HTTPS target when no one-click is advertised. Off by default;
   a GET can be a tracking pixel or a confirmation page.
 - `allow_http`: allow plain HTTP (port 80) as well as HTTPS. Off by default.

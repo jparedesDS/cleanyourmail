@@ -25,8 +25,10 @@ The Graph sign-in asks for these delegated scopes:
 
 - `openid profile email offline_access`
 - `https://graph.microsoft.com/Mail.ReadWrite` reads headers and files mail.
-- `https://graph.microsoft.com/Mail.Send` only when `unsubscribe.mailto` is `true`. Without it, a
-  `mailto:` unsubscribe is shown as a manual step. Graph never falls back to SMTP.
+- `https://graph.microsoft.com/Mail.Send` only when you opt in to `mailto:` unsubscribe. On Graph,
+  `unsubscribe.mailto` is off unless the config sets it, and `init` writes `mailto = false`. To opt
+  in, set `mailto = true` under `[unsubscribe]` and run `python tools/mail.py connect outlook` again.
+  Without it, a `mailto:` unsubscribe is shown as a manual step. Graph never falls back to SMTP.
 
 The refresh token store keeps a separate entry per transport: `microsoft` for IMAP and
 `microsoft-graph` for Graph. An IMAP sign-in is not reused for Graph; run `connect outlook` again

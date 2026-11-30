@@ -208,6 +208,9 @@ rules apply, enforced by the Graph client itself:
 - **Answered.** Replied or forwarded mail is detected through the `0x1081` extended property. If
   that is unavailable, the fallback is a conversation present in Sent Items.
 - **Unsubscribe.** A `mailto:` request goes through Graph `sendMail`, only with `Mail.Send`; never SMTP.
+  It is opt-in: `unsubscribe.mailto` is off on Graph unless the config sets it, so `Mail.Send` is not
+  requested by default. To opt in, set `mailto = true` under `[unsubscribe]` and run
+  `python tools/mail.py connect outlook` again.
 - **Work tenants.** If access or consent is denied, every command prints a message to forward to
   your IT team with the client ID and the permissions.
 

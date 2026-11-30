@@ -29,7 +29,8 @@ All notable changes to CleanYourMail are documented here. The format is based on
   `[account] transport = "graph"` or `"imap"`; `init` writes `graph` for those domains and
   `init --transport graph` opts a work account in. It reads headers only, never sends `DELETE`,
   keeps Graph IDs in `graph-ids.sqlite3` (the journal also keeps them, so undo works without it),
-  and sends `mailto:` unsubscribe only with the `Mail.Send` permission. `rules --format sieve` is
+  and sends `mailto:` unsubscribe only when the person opts in (`mailto = true`, off by default on
+  Graph) and the `Mail.Send` permission was granted. `rules --format sieve` is
   refused on a Graph account. If a work tenant denies consent, commands print a message to forward
   to your IT team.
 - A message with neither From nor Message-ID is kept as personal (`no_headers`), on IMAP too.
