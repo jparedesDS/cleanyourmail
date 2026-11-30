@@ -438,7 +438,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(rows, [{
             "group": rows[0]["group"], "sender": "news@example.com",
             "senders": ["news@example.com"], "category": "newsletter", "messages": 1,
-            "dest": "CleanYourMail/Newsletters"}])
+            "dest": "CleanYourMail/Newsletters", "kept": 0, "kept_reasons": []}])
         code, out, err = self.cli("plan")
         self.assertIn("news@example.com", out)
         self.assertIn("CleanYourMail/Newsletters", out)
@@ -476,6 +476,35 @@ class CliTest(unittest.TestCase):
             groups = {g["domain"]: g for g in json.loads(out)["plan"]["groups"]}
             self.assertTrue(groups["deals.example"]["suspicious"])
             self.assertTrue(groups["deals.example"]["messages"][0]["suspicious"])
+        finally:
+            self.state.box("INBOX").messages.pop(added.uid, None)
+
+    def test_move_rows_show_what_stays_for_that_sender(self):
+        recent = NOW - dt.timedelta(days=1)
+        added = self.state.add_message("INBOX", raw_message(
+            "news@example.com", "Weekly newsletter", recent, {
+                "List-Unsubscribe": "<https://example.com/u>",
+                "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+            }, message_id="news-2"), imap_date(recent))
+        try:
+            self.assertEqual(self.cli("scan")[0], 0)
+            code, out, err = self.cli("plan", "--json")
+            self.assertEqual(code, 0, err)
+            row = json.loads(out)["rows"][0]
+            self.assertEqual((row["sender"], row["messages"], row["kept"]),
+                             ("news@example.com", 1, 1))
+            self.assertEqual(row["kept_reasons"], [{
+                "code": "too_recent", "count": 1,
+                "text": "1 kept because they are newer than your minimum age"}])
+            plan_file = next((self.temp / "state").glob("*/plan.json"))
+            code, out, err = self.cli("apply", str(plan_file), "--dry-run", "--json")
+            self.assertEqual(json.loads(out)["rows"][0]["kept_reasons"], row["kept_reasons"])
+            for command in (("plan",), ("apply", str(plan_file), "--dry-run")):
+                code, out, err = self.cli(*command)
+                self.assertEqual(code, 0, err)
+                line = next(line for line in out.splitlines()
+                            if line.startswith("news@example.com"))
+                self.assertIn("1 (too_recent 1)", line)
         finally:
             self.state.box("INBOX").messages.pop(added.uid, None)
 

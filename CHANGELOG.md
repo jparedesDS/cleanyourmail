@@ -85,9 +85,9 @@ All notable changes to CleanYourMail are documented here. The format is based on
   request was always skipped at send time). Its mail can still be filed.
 - `status` hints match the guided skill: no `--limit` on `apply`, and `rules --from-journal`.
 - `apply --dry-run` and `plan` show one row per sender for moves (sender, category, messages,
-  folder); their JSON gains `rows`.
+  folder, and how many stay and why); their JSON gains `rows`.
 - `report` and `plan` flag a subject that looks written to an AI (`suspicious: true` and a warning
-  line). Nothing else changes for that mail.
+  line). That sender gets no unsubscribe action; its mail is classified and filed as usual.
 
 ### Security
 

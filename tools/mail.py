@@ -35,7 +35,7 @@ from planning import (ARCHIVE, JUNK, KEEP_CATEGORIES, Plan, build_plan, select_w
                       plan_from_dict)
 from rules import (filter_candidates, gmail_filters, journal_gmail_filters, journal_rules,
                    journal_sieve, sieve)
-from reasons import READ_STATE_LINE, stay_lines
+from reasons import KEPT_CODES, READ_STATE_LINE, explain, stay_lines
 from safety import classify, flags_protected, sender_protected
 from store import UNSUB_SOURCE_CATEGORIES, Store, StoredMessage
 from unsub import UnsubResult, perform, polite_delay
@@ -241,6 +241,8 @@ def _move_rows(plan: Plan, actions: list[dict], redact: bool = False) -> list[di
         key = action.get("group") or action.get("id") or ""
         group = groups.get(key)
         senders = list(group.senders) if group else []
+        skipped = (group.skipped if group else {}) or {}
+        kept = [(code, int(skipped[code])) for code in KEPT_CODES if skipped.get(code)]
         row = rows.setdefault(key, {
             "group": "***" if redact else key,
             "sender": "***" if redact else (senders[0] if senders else key),
@@ -248,6 +250,9 @@ def _move_rows(plan: Plan, actions: list[dict], redact: bool = False) -> list[di
             "category": action.get("category") or (group.category if group else ""),
             "messages": 0,
             "dest": action.get("dest") or "",
+            "kept": sum(count for _code, count in kept),
+            "kept_reasons": [{"code": code, "count": count, "text": explain(code, count)}
+                             for code, count in kept],
         })
         row["messages"] += len(action.get("uids") or [])
     return list(rows.values())
@@ -265,8 +270,13 @@ def _print_move_rows(rows: list[dict]) -> None:
         sender = row["sender"]
         if len(row["senders"]) > 1:
             sender += f" (+{len(row['senders']) - 1})"
-        table_rows.append([sender, row["category"], row["messages"], _folder_label(row["dest"])])
-    say(table(["Sender", "Category", "Msgs", "Folder"], table_rows, max_width=60))
+        kept = str(row["kept"])
+        if row["kept_reasons"]:
+            kept += " (" + ", ".join(f"{item['code']} {item['count']}"
+                                     for item in row["kept_reasons"]) + ")"
+        table_rows.append([sender, row["category"], row["messages"],
+                           _folder_label(row["dest"]), kept])
+    say(table(["Sender", "Category", "Msgs", "Folder", "Kept (why)"], table_rows, max_width=60))
 
 
 def _print_action_plan(plan: Plan, actions: list[dict], redact: bool = False) -> None:
