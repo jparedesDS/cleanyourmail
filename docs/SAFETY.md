@@ -187,7 +187,7 @@ rules apply, enforced by the Graph client itself:
 - **Method allowlist.** Only `GET` and `POST`. A `POST` goes only to `/move`, `/mailFolders`,
   `/childFolders`, `/$batch` or `/sendMail`, and every sub-request inside a `$batch` is checked the
   same way. Everything else is refused: never `DELETE`, never `permanentDelete`, never the beta
-  `/unsubscribe` action. Moves go to a folder, so Graph mail is never permanently deleted by this tool.
+  `/unsubscribe` action. Moves go to a folder: this tool never deletes Graph mail.
 - **Every request** sends `Prefer: IdType="ImmutableId"`, so a message keeps its ID when it moves.
 - **Immutable IDs and a local map.** The plan and journal use integer UIDs, so Graph's immutable IDs
   are mapped to local UIDs in `graph-ids.sqlite3` under the state folder. It is separate from
@@ -287,7 +287,7 @@ These are known and accepted in 2.0. Each errs on the safe side or is documented
 - **Graph: answered detection.** If the reply marker is unavailable, a message counts as answered
   when its conversation is in Sent Items. That can protect a few more messages, or miss one answered
   outside Sent Items.
-- **Graph: read state.** A moved message keeps its read or unread state.
+- **Graph: read state.** Moving a message does not change its read or unread state.
 - **Graph: Junk retention.** Outlook decides how long Junk is kept, as with any provider.
 - **Graph: twice the requests.** Graph checks each message's folder before moving it, so a move uses
   about twice the requests.

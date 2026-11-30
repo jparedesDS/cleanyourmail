@@ -64,7 +64,8 @@ Never do these in a PR, a test, a doc or a command:
 - **No permanent deletion.** No `EXPUNGE` on Trash, no emptying Trash/Junk, no "delete forever", no
   server-side retention change. The only deletion the code may perform is a `UID EXPUNGE` of the
   source copy after a successful COPY, and only the UIDs it just copied. If the server has neither
-  UIDPLUS nor MOVE, refuse; never run a mailbox-wide `EXPUNGE`.
+  UIDPLUS nor MOVE, refuse; never run a mailbox-wide `EXPUNGE`. The Graph transport never deletes:
+  it only moves (no `DELETE`, no `permanentDelete`).
 - **No bodies or attachments.** Scan fetches `BODY.PEEK[HEADER.FIELDS (...)]` only. Do not add a
   body fetch, attachment download, full-message export or content index.
 - **No secrets in the repo or logs.** No passwords, OAuth tokens, app passwords, cookies, session
