@@ -11,6 +11,12 @@ from mail import build_parser
 
 SKILL_DIR = ROOT / "skills" / "cleanyourmail"
 SKILL = SKILL_DIR / "SKILL.md"
+PROVIDERS = ["gmail", "outlook", "microsoft365", "yahoo", "icloud", "fastmail", "proton", "custom"]
+PROVIDER_HEADINGS = [
+    "## 1. Tier and time", "## 2. What you need", "## 3. Click by click",
+    "## 4. The commands you run", "## 5. What you will see",
+    "## 6. What can go wrong", "## 7. Close-out",
+]
 REFERENCES = ["glossary.md", "phrases.md", "troubleshooting.md", "unsubscribe.md"]
 SKILL_FILES = [SKILL] + [SKILL_DIR / "references" / name for name in REFERENCES]
 SKILL_PATH = "skills/cleanyourmail/SKILL.md"
@@ -308,6 +314,39 @@ class SkillTest(unittest.TestCase):
                         self.assertIn(flag, options)
         self.assertTrue(used)
         self.assertIn("status", used)
+
+    def test_provider_references_complete(self):
+        parser = build_parser()
+        subparsers = {}
+        for action in parser._actions:
+            if action.__class__.__name__ == "_SubParsersAction":
+                subparsers.update(action.choices)
+        command = re.compile(r"<mail\.py> ([a-z]+)([^`\n]*)")
+        codes = set(re.findall(r"^## `([a-z_]+)`",
+                               (SKILL_DIR / "references" / "troubleshooting.md")
+                               .read_text(encoding="utf-8"), re.M))
+        for name in PROVIDERS:
+            path = SKILL_DIR / "references" / "providers" / f"{name}.md"
+            self.assertTrue(path.is_file(), str(path))
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(provider=name):
+                positions = [text.find("\n" + heading + "\n") for heading in PROVIDER_HEADINGS]
+                self.assertTrue(all(pos >= 0 for pos in positions), positions)
+                self.assertEqual(positions, sorted(positions))
+                self.assertNotIn("python tools/mail.py ", text)
+                found = command.findall(text)
+                self.assertTrue(found)
+                for cmd, rest in found:
+                    self.assertIn(cmd, subparsers)
+                    options = set(subparsers[cmd]._option_string_actions)
+                    for flag in re.findall(r"(?<![\w-])(--[a-z][a-z-]*)", rest):
+                        self.assertIn(flag, options)
+                # Every error code named in "What can go wrong" is a heading in troubleshooting.md.
+                trouble = text.split("\n## 6.", 1)[1].split("\n## 7.", 1)[0]
+                named = re.findall(r"^- `([a-z]+_[a-z]+)`", trouble, re.M)
+                self.assertTrue(named)
+                for code in named:
+                    self.assertIn(code, codes)
 
     def test_example_config_loads(self):
         old = os.environ.get("CYM_STATE_DIR")
