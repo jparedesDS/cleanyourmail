@@ -518,6 +518,14 @@ class GraphCliTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertNotIn("IT team", err)
 
+    def test_doctor_shows_the_sign_in_hint_only_without_a_stored_sign_in(self):
+        code, out, err = self.cli("doctor")
+        self.assertIn("Outlook needs Microsoft sign-in", out + err)
+        oauth_ms.save_token("client-123", oauth_ms.Token("a", "r", 3600, scope="openid"),
+                            email="tester@outlook.com", transport="graph")
+        code, out, err = self.cli("doctor")
+        self.assertNotIn("Outlook needs Microsoft sign-in", out + err)
+
     def test_doctor_graph(self):
         oauth_ms.save_token("client-123", oauth_ms.Token(
             "a", "r", 3600, scope="openid offline_access https://graph.microsoft.com/Mail.ReadWrite"),
@@ -525,6 +533,7 @@ class GraphCliTest(unittest.TestCase):
         code, out, err = self.cli("doctor")
         self.assertEqual(code, 0, err)
         self.assertRegex(out, r"Transport \.+ graph")
+        self.assertNotIn("Outlook needs Microsoft sign-in", out)  # a sign-in is stored
         self.assertIn("Inbox=INBOX", out)
         self.assertIn("Junk=Correo no deseado", out)
         self.assertIn("Archive=Archivo", out)

@@ -638,6 +638,9 @@ def cmd_doctor(args) -> int:
     from config import provider_note
 
     note = provider_note(config.account.email, config.account.imap_host)
+    if note and "Microsoft sign-in" in note and oauth_ms.stored_token(
+            transport=config.account.transport):
+        note = None  # the sign-in hint is moot once a sign-in is stored
     if note:
         out(f"Provider .... {note}")
     for warning in config.warnings:
