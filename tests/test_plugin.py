@@ -29,7 +29,10 @@ class PluginTests(unittest.TestCase):
         for name in (market["name"], entry["name"], plugin["name"]):
             self.assertRegex(name, NAME_RE)
             self.assertFalse(name.startswith(("claude", "anthropic")))
-        for data in (market, plugin, entry):
+        # The plugin version follows the CLI version, so installs update only on a release.
+        from cym_version import __version__
+        self.assertEqual(plugin.get("version"), __version__)
+        for data in (market, entry):
             self.assertNotIn("version", data)
         self.assertNotIn("@", json.dumps([market, plugin]))
 

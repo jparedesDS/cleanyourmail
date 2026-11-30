@@ -6,7 +6,7 @@ All notable changes to CleanYourMail are documented here. The format is based on
 
 ## [Unreleased]
 
-## [2.0.0] - TBD
+## [2.0.0] - 2026-11-30
 
 CleanYourMail 2.0 adds Outlook.com/Hotmail through Microsoft Graph with the project's Microsoft sign-in, a
 guided skill you can install as a Claude Code plugin, advertising that actually moves out of the

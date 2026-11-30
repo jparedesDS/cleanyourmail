@@ -19,15 +19,13 @@ The version lives in `tools/cym_version.py`. `CHANGELOG.md` is the source of the
   python -m unittest discover -s tests -v
   python -m ruff check tools tests
   ```
-- [ ] Plugin: run `claude plugin validate .`. The manifests in `.claude-plugin/` carry no `version`, so
-  every commit counts as an update; decide at release whether to set `version` in both manifests
-  (then bump it on every release).
+- [ ] Plugin: run `claude plugin validate .`. `.claude-plugin/plugin.json` carries `version`, equal to
+  `tools/cym_version.py` (a test checks it), so installs update only on a release: bump both together.
 - [x] Microsoft Graph app ID: `PROJECT_CLIENT_ID` is set in `tools/oauth_ms.py` and the Outlook.com
   personal row of `docs/VALIDATION.md` passed with it on 2026-11-30. Wording updated in both
   repositories: Outlook.com/Hotmail work in 2.0; Microsoft 365 "may work if your organization allows
   it" until it is validated. When a work account is validated, update those lines again.
-- [ ] `CHANGELOG.md`: the `## [2.0.0] - TBD` heading carries a placeholder date. Replace `TBD` with the
-  release date when you tag.
+- [ ] `CHANGELOG.md`: the release heading carries the release date (`## [X.Y.Z] - YYYY-MM-DD`).
 - [ ] Website: merge the web repo branch `release/2.0.0` (for 2.0.0), and update `softwareVersion` in
   `cleanyourmail-web/index.html` and `es.html`.
 - [ ] If the JSON-LD block changed, recompute the CSP `sha256` hash in both pages and run the web tests:

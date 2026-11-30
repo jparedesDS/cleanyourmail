@@ -1,9 +1,20 @@
 {
   "name": "cleanyourmail",
+  "version": "2.0.0",
   "description": "Guided mailbox cleanup over IMAP or Microsoft Graph: scan, plan, move into folders, unsubscribe, undo. Runs locally and never deletes.",
-  "author": {"name": "jparedesDS"},
+  "author": {
+    "name": "jparedesDS"
+  },
   "homepage": "https://github.com/jparedesDS/cleanyourmail",
   "repository": "https://github.com/jparedesDS/cleanyourmail",
   "license": "MIT",
-  "keywords": ["email", "inbox", "cleanup", "unsubscribe", "imap", "outlook", "gmail"]
+  "keywords": [
+    "email",
+    "inbox",
+    "cleanup",
+    "unsubscribe",
+    "imap",
+    "outlook",
+    "gmail"
+  ]
 }
