@@ -79,6 +79,173 @@ class HeaderBlockTest(unittest.TestCase):
         self.assertEqual(header_block({"internetMessageHeaders": None}), b"")
 
 
+class GraphMoveTest(GraphTestCase):
+    def folder_id(self, path: str) -> str:
+        self.client.folders(refresh=True)
+        return self.client._folder_ids[path.lower()]
+
+    def posts(self, suffix: str) -> list[str]:
+        return [p for m, p in self.state.requests if m == "POST" and p.endswith(suffix)]
+
+    def test_ensure_folder_creates_nested_path_once(self):
+        self.assertEqual(self.client.ensure_folder("CleanYourMail/Promotions"),
+                         "CleanYourMail/Promotions")
+        self.assertEqual(len(self.posts("/mailFolders")), 1)
+        self.assertEqual(len(self.posts("/childFolders")), 1)
+        self.assertIn("CleanYourMail/Promotions", self.client.folder_names().values())
+        self.assertEqual(self.client.ensure_folder("CleanYourMail/Promotions"),
+                         "CleanYourMail/Promotions")
+        self.assertEqual(len(self.posts("/mailFolders")) + len(self.posts("/childFolders")), 2)
+
+    def test_ensure_folder_rejects_unsafe_names(self):
+        for name in ("..", "a/../b", "badname", "", "  /  "):
+            with self.assertRaises(MailError, msg=name):
+                self.client.ensure_folder(name)
+        self.assertEqual(self.posts("/mailFolders") + self.posts("/childFolders"), [])
+
+    def test_ensure_folder_409_returns_existing(self):
+        self.client.folders()  # cache is now stale after the next line
+        self.state.add_folder("Existing")
+        self.assertEqual(self.client.ensure_folder("Existing"), "Existing")
+
+    def test_ensure_folder_refuses_slash_collision(self):
+        self.state.add_folder("A/B")
+        with self.assertRaises(SafetyError):
+            self.client.ensure_folder("A/B")
+        self.assertEqual(self.posts("/mailFolders") + self.posts("/childFolders"), [])
+
+    def setup_inbox(self, count: int) -> list[int]:
+        for n in range(count):
+            self.state.add_message(headers=newsletter(n))
+        self.client.select("INBOX")
+        return self.client.uids()
+
+    def test_move_keeps_uid_and_changes_folder(self):
+        uids = self.setup_inbox(2)
+        self.client.ensure_folder("Promos")
+        result = self.client.move(uids, "Promos")
+        self.assertEqual(result, {uid: uid for uid in uids})
+        target = self.folder_id("Promos")
+        self.assertEqual({m["parentFolderId"] for m in self.state.messages.values()}, {target})
+        self.client.select("Promos")
+        self.assertEqual(self.client.uids(), uids)
+
+    def test_move_to_inbox_uses_well_known(self):
+        uids = self.setup_inbox(1)
+        self.client.ensure_folder("Promos")
+        self.client.move(uids, "Promos")
+        self.client.select("Promos")
+        self.assertEqual(self.client.move(uids, "inbox"), {uids[0]: uids[0]})
+        self.assertEqual([m["parentFolderId"] for m in self.state.messages.values()],
+                         ["folder-inbox"])
+
+    def test_move_unknown_destination_creates_nothing(self):
+        uids = self.setup_inbox(1)
+        with self.assertRaises(MailError):
+            self.client.move(uids, "Nope")
+        self.assertEqual(self.posts("/mailFolders") + self.posts("/childFolders"), [])
+        self.assertEqual(self.posts("/$batch"), [])
+
+    def test_move_partial_failure_returns_only_moved(self):
+        uids = self.setup_inbox(3)
+        self.client.ensure_folder("Promos")
+        bad = self.client.id_for(uids[1])
+        self.state.fail_move_ids.add(bad)
+        result = self.client.move(uids, "Promos")
+        self.assertEqual(sorted(result), [uids[0], uids[2]])
+        self.assertEqual(self.state.messages[bad]["parentFolderId"], "folder-inbox")
+
+    def test_move_batches_of_4(self):
+        uids = self.setup_inbox(45)
+        self.client.ensure_folder("Promos")
+        sizes = []
+        original = self.client._batch
+
+        def spy(requests):
+            if requests[0][0] == "POST":
+                sizes.append(len(requests))
+            return original(requests)
+
+        self.client._batch = spy
+        self.assertEqual(len(self.client.move(uids, "Promos")), 45)
+        self.assertEqual(sizes, [4] * 11 + [1])
+        self.assertEqual(len(self.posts("/move")), 45)
+
+    def test_move_only_moves_selected_folder_and_known_uids(self):
+        uids = self.setup_inbox(2)
+        self.client.ensure_folder("Promos")
+        elsewhere = self.state.add_message(folder="folder-archive", headers=newsletter(9))
+        other = self.ids.uid(elsewhere)
+        result = self.client.move(uids + [other, 99999], "Promos")
+        self.assertEqual(sorted(result), uids)
+        self.assertEqual(self.state.messages[elsewhere]["parentFolderId"], "folder-archive")
+
+    def test_move_remaps_uid_when_id_changes(self):
+        uids = self.setup_inbox(1)
+        self.client.ensure_folder("Promos")
+        original = self.client._batch
+
+        def changed(requests):
+            if requests[0][0] == "GET":
+                return original(requests)
+            return [(201, {"id": "NEWID"}) for _ in requests]
+
+        self.client._batch = changed
+        result = self.client.move(uids, "Promos")
+        self.client._batch = original
+        self.assertEqual(result, {uids[0]: self.ids.uid("NEWID")})
+        self.assertNotEqual(result[uids[0]], uids[0])
+
+    def test_move_subrequests_send_headers(self):
+        uids = self.setup_inbox(1)
+        self.client.ensure_folder("Promos")
+        seen = []
+        original = self.client._request
+
+        def spy(method, path, body=None):
+            if path == "/$batch":
+                seen.extend(sub for sub in body["requests"] if sub["method"] == "POST")
+            return original(method, path, body)
+
+        self.client._request = spy
+        self.client.move(uids, "Promos")
+        sub = seen[0]
+        self.assertEqual(sub["headers"]["Prefer"], 'IdType="ImmutableId"')
+        self.assertEqual(sub["headers"]["Content-Type"], "application/json")
+        self.assertTrue(sub["url"].endswith("/move"))
+        self.assertEqual(sub["body"], {"destinationId": self.folder_id("Promos")})
+
+    def test_only_get_and_allowed_posts(self):
+        uids = self.setup_inbox(3)
+        self.client.ensure_folder("A/B")
+        self.client.move(uids, "A/B")
+        self.client.select("A/B")
+        self.client.fetch_flags(self.client.uids())
+        for method, path in self.state.requests:
+            route = urlsplit(path).path
+            self.assertIn(method, {"GET", "POST"})
+            if method == "POST":
+                self.assertTrue(route.endswith(("/move", "/mailFolders", "/childFolders",
+                                                "/$batch")), path)
+
+    def test_unmark_deleted_is_noop_and_remember_wraps_adopt(self):
+        before = list(self.state.requests)
+        self.client.unmark_deleted([1, 2])
+        self.assertEqual(self.state.requests, before)
+        self.client.remember({"7": "IMMUTABLE-X"})
+        self.assertEqual(self.client.id_for(7), "IMMUTABLE-X")
+        with self.assertRaises(MailError):
+            self.client.id_for(8)
+
+    def test_gmail_only_methods_refuse(self):
+        for call in (lambda: self.client.archive([1]), lambda: self.client.add_inbox_label([1]),
+                     lambda: self.client.gm_msgids([1]),
+                     lambda: self.client.find_by_gm_msgid("1")):
+            with self.assertRaises(SafetyError) as caught:
+                call()
+            self.assertIn("Gmail only", str(caught.exception))
+
+
 class GraphClientTest(GraphTestCase):
     def test_transport_attributes(self):
         self.assertEqual(GraphClient.transport, "graph")

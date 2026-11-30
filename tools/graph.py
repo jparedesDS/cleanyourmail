@@ -19,6 +19,7 @@ from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit
 from config import Account
 from graph_ids import IdMap
 from imap import Fetched, Folder, MailError, SafetyError
+from util import safe_folder_name
 
 GRAPH_BASE = "https://graph.microsoft.com/v1.0"
 HEADER_SELECT = ("id,parentFolderId,receivedDateTime,isRead,flag,internetMessageId,"
@@ -192,6 +193,7 @@ class GraphClient:
                                                    _NoRedirect())
         self._connected = False
         self._folder_ids: dict[str, str] = {}  # lower-cased path -> folder id
+        self._ambiguous: set[str] = set()  # lower-cased paths two folders map to
         self._selected: str | None = None
         self._expand_ok = True
         self._sent_conversations: set[str] | None = None
@@ -358,6 +360,7 @@ class GraphClient:
         specials = self._well_known()
         folders: list[Folder] = []
         index: dict[str, str] = {}
+        ambiguous: set[str] = set()
 
         def walk(path: str, prefix: str, depth: int) -> None:
             for item in self._pages(path + "?" + _query({"$top": PAGE_TOP})):
@@ -370,7 +373,10 @@ class GraphClient:
                     full = "INBOX"
                 else:
                     full = f"{prefix}/{name}" if prefix else name
+                if "/" in name:
+                    ambiguous.add(full.lower())  # reads as a nested path
                 if full.lower() in index:
+                    ambiguous.add(full.lower())
                     continue
                 index[full.lower()] = folder_id
                 folders.append(Folder(full, [flag] if flag else [], "/"))
@@ -379,6 +385,7 @@ class GraphClient:
 
         walk("/me/mailFolders", "", 1)
         self._folder_ids = index
+        self._ambiguous = ambiguous
         self.folders_cache = folders
         return folders
 
@@ -589,3 +596,102 @@ class GraphClient:
         self.select(mailbox, readonly=True)
         quoted = value.replace("'", "''")
         return self._list_uids({"$filter": f"internetMessageId eq '{quoted}'"})
+
+    # --- folder creation and moves ----------------------------------------
+
+    def _create_folder(self, parent_id: str | None, name: str) -> None:
+        path = ("/me/mailFolders" if parent_id is None
+                else f"/me/mailFolders/{_segment(parent_id)}/childFolders")
+        try:
+            self._request("POST", path, {"displayName": name})
+        except GraphError as exc:
+            if exc.status != 409:
+                raise  # 409: it exists already (another run or the Outlook app made it)
+
+    def ensure_folder(self, name: str) -> str:
+        """Create the folder and any missing parents under the top level. Returns the path."""
+        name = name.strip("/")
+        if any(ord(ch) < 32 or ch == "" for ch in name):
+            raise MailError(f"Invalid folder name {name!r}: control characters")
+        parts = []
+        for part in name.split("/"):
+            try:
+                parts.append(safe_folder_name(part))
+            except ValueError as exc:
+                raise MailError(f"Invalid folder name {name!r}: {exc}") from exc
+        self.folders()
+        for end in range(1, len(parts) + 1):
+            if "/".join(parts[:end]).lower() in self._ambiguous:
+                raise SafetyError(f"Folder path {'/'.join(parts[:end])!r} collides with another "
+                                  "folder (a name containing '/'). Rename it in Outlook first.")
+        prefix = ""
+        for part in parts:
+            parent = prefix
+            prefix = f"{prefix}/{part}" if prefix else part
+            if prefix.lower() in self._folder_ids:
+                continue
+            self._create_folder(self._folder_ids[parent.lower()] if parent else None, part)
+            self.folders(refresh=True)
+            if prefix.lower() not in self._folder_ids:
+                raise MailError(f"Could not create folder {prefix!r}.")
+        return next(f.name for f in self.folders() if f.name.lower() == prefix.lower())
+
+    def _destination_id(self, destination: str) -> str:
+        if destination.lower() == "inbox":
+            return self._folder_ref("inbox")
+        self.folders()
+        folder_id = self._folder_ids.get(destination.lower())
+        if folder_id is None:
+            raise MailError(f"Folder {destination!r} does not exist.")
+        return folder_id
+
+    def move(self, uids: list[int], destination: str) -> dict[int, int]:
+        """Move messages of the selected folder. Returns {uid: new uid} for those moved."""
+        if not uids:
+            return {}
+        destination_id = self._destination_id(destination)
+        moved: dict[int, int] = {}
+        known = [(uid, self.ids.immutable_id(uid)) for uid in uids]
+        by_uid = {uid: item for uid, item in
+                  self._iter_items([u for u, i in known if i], FLAG_SELECT, with_flags=False)}
+        pending = [(uid, immutable_id) for uid, immutable_id in known
+                   if immutable_id and uid in by_uid]
+        for start in range(0, len(pending), BATCH_SIZE):
+            chunk = pending[start:start + BATCH_SIZE]
+            replies = self._batch([("POST", f"/me/messages/{_segment(i)}/move",
+                                    {"destinationId": destination_id}) for _, i in chunk])
+            for (uid, _), (status, body) in zip(chunk, replies):
+                if status != 201:
+                    continue  # stays in the source; the caller sees it missing
+                new_id = str(body.get("id") or "")
+                moved[uid] = self.ids.uid(new_id) if new_id else uid
+        return moved
+
+    def unmark_deleted(self, uids: list[int]) -> None:
+        """Graph has no Deleted flag, so there is nothing to undo."""
+
+    def id_for(self, uid: int) -> str:
+        immutable_id = self.ids.immutable_id(uid)
+        if immutable_id is None:
+            raise MailError(f"Unknown message UID {uid}.")
+        return immutable_id
+
+    def remember(self, graph_ids: dict[str, str]) -> None:
+        """Re-seed uid -> Graph id mappings from the journal."""
+        for uid, immutable_id in graph_ids.items():
+            try:
+                self.ids.adopt(int(uid), str(immutable_id))
+            except ValueError as exc:
+                raise MailError(str(exc)) from None
+
+    def archive(self, uids: list[int]) -> None:
+        raise SafetyError("archive by label removal is Gmail only")
+
+    def add_inbox_label(self, uids: list[int]) -> None:
+        raise SafetyError("add_inbox_label is Gmail only")
+
+    def gm_msgids(self, uids: list[int]) -> dict[int, str]:
+        raise SafetyError("gm_msgids is Gmail only")
+
+    def find_by_gm_msgid(self, message_id: str) -> list[int]:
+        raise SafetyError("find_by_gm_msgid is Gmail only")
