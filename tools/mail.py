@@ -145,7 +145,10 @@ def _connect(config: Config) -> tuple[MailClient | GraphClient, str]:
     ids = IdMap(config.state_path() / "graph-ids.sqlite3")
     try:
         # GRAPH_BASE is read now, not bound at definition time, so tests can point it at a fake.
-        client = GraphClient(config.account, secret, ids, base=graph.GRAPH_BASE).connect()
+        # On a 401 the client asks once for a fresh token from the stored refresh token
+        # (resolve_secret -> oauth_ms.access_token with transport="graph").
+        client = GraphClient(config.account, secret, ids, base=graph.GRAPH_BASE,
+                             refresh=lambda: resolve_secret(config.account)).connect()
     except GraphError as exc:
         ids.close()
         if exc.status == 403 and exc.code in CONSENT_DENIED_CODES:

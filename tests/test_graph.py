@@ -649,6 +649,53 @@ class GraphClientTest(GraphTestCase):
         self.assertEqual(self.sleeps, [2])
         self.assertEqual(len(self.state.sent), 1)
 
+    def refreshing_client(self, *tokens: str) -> tuple[GraphClient, list[int]]:
+        calls: list[int] = []
+        pending = list(tokens)
+
+        def refresh() -> str:
+            calls.append(1)
+            return pending.pop(0)
+
+        account = Account(email="tester@outlook.com", transport="graph", oauth="microsoft",
+                          auth="xoauth2")
+        client = GraphClient(account, "secret-token", self.ids, base=self.server.base,
+                             sleep=self.sleeps.append, refresh=refresh)
+        return client.connect(), calls
+
+    def test_expired_token_is_refreshed_once_and_retried(self):
+        client, calls = self.refreshing_client("fresh-token")
+        self.state.expire_token("secret-token", after=0)
+        self.assertEqual(client.status("INBOX")["messages"], 0)
+        self.assertEqual(len(calls), 1)
+        client.status("INBOX")  # the fresh token is kept
+        self.assertEqual(len(calls), 1)
+
+    def test_second_401_after_refresh_says_sign_in_again(self):
+        client, calls = self.refreshing_client("fresh-token")
+        self.state.expire_token("secret-token", after=0)
+        self.state.expire_token("fresh-token", after=0)
+        with self.assertRaises(MailError) as caught:
+            client.status("INBOX")
+        self.assertEqual(len(calls), 1)
+        self.assertIn("python tools/mail.py connect outlook", str(caught.exception))
+        for token in ("secret-token", "fresh-token"):
+            self.assertNotIn(token, str(caught.exception))
+
+    def test_failed_refresh_says_sign_in_again(self):
+        account = Account(email="tester@outlook.com", transport="graph", oauth="microsoft",
+                          auth="xoauth2")
+
+        def refresh() -> str:
+            raise RuntimeError("refresh token revoked")
+
+        client = GraphClient(account, "secret-token", self.ids, base=self.server.base,
+                             sleep=self.sleeps.append, refresh=refresh).connect()
+        self.state.expire_token("secret-token", after=0)
+        with self.assertRaises(MailError) as caught:
+            client.status("INBOX")
+        self.assertIn("python tools/mail.py connect outlook", str(caught.exception))
+
     def test_connect_401_says_sign_in_again(self):
         self.state.deny_all_status = 401
         client = self.make_client(connect=False)

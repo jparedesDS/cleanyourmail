@@ -114,8 +114,9 @@ revoking the app in Microsoft, or an administrator policy can invalidate it.
 
 ### Graph: `Microsoft refused the sign-in token` (401)
 
-The Graph access token was rejected. Run `python tools/mail.py connect outlook` to sign in again.
-An IMAP sign-in is not reused for Graph (separate `microsoft` and `microsoft-graph` entries), so
+The Graph access token was rejected even after one automatic refresh (an access token that expires
+during a long run is renewed from the saved sign-in without asking). Run
+`python tools/mail.py connect outlook` to sign in again. An IMAP sign-in is not reused for Graph (separate `microsoft` and `microsoft-graph` entries), so
 sign in again after switching `transport`.
 
 ### Graph: `Your organization has not approved CleanYourMail`

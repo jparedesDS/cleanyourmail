@@ -14,6 +14,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from typing import Callable
 from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit
 
 from config import Account
@@ -180,7 +181,8 @@ class GraphClient:
     transport = "graph"
 
     def __init__(self, account: Account, token: str, ids: IdMap, base: str = GRAPH_BASE,
-                 sleep=time.sleep, timeout: int | None = None):
+                 sleep=time.sleep, timeout: int | None = None,
+                 refresh: Callable[[], str] | None = None):
         split = urlsplit(base)
         if not (split.scheme == "https" and split.hostname) and not (
                 split.scheme == "http" and split.hostname == "127.0.0.1"):
@@ -194,6 +196,8 @@ class GraphClient:
         self.delimiter = "/"
         self.folders_cache: list[Folder] | None = None
         self._token = token
+        # Called once on a 401 to get a fresh access token (an access token lasts about an hour).
+        self._refresh = refresh
         self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}),
                                                    _NoRedirect())
         self._connected = False
@@ -219,7 +223,9 @@ class GraphClient:
         data = json.dumps(body).encode("utf-8") if body is not None else None
         sending = path == SEND_PATH
         retry_statuses = SEND_RETRY_STATUSES if sending else RETRY_STATUSES
-        for attempt in range(MAX_RETRIES + 1):
+        refreshed = False
+        attempt = 0
+        while attempt <= MAX_RETRIES:
             request = urllib.request.Request(self.base + path, data=data, method=method)
             request.add_header("Authorization", f"Bearer {self._token}")
             request.add_header("Prefer", PREFER)
@@ -241,16 +247,31 @@ class GraphClient:
             except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
                 reason = getattr(exc, "reason", exc)
                 raise MailError(f"Cannot reach Microsoft Graph: {reason}") from None
+            if status == 401 and self._refresh is not None and not refreshed:
+                refreshed = True
+                self._token = self._fresh_token()
+                continue  # the same request once more; this is not a throttling retry
             if sending and status in RETRY_STATUSES - retry_statuses:
                 raise GraphError(SEND_UNCONFIRMED.format(status=status), status,
                                  _clean_code(payload))
             if status in retry_statuses:
                 if attempt < MAX_RETRIES:
                     self.sleep(_wait(retry_after))
+                    attempt += 1
                     continue
                 raise ThrottledError(THROTTLED_MESSAGE)
             raise self._error(method, path, status, payload)
         raise ThrottledError(THROTTLED_MESSAGE)  # pragma: no cover - loop always returns
+
+    def _fresh_token(self) -> str:
+        """A new access token from the refresh callback; any failure means sign in again."""
+        try:
+            token = str(self._refresh() or "")  # type: ignore[misc]
+        except Exception:  # the cause may quote the store; the token itself is never shown
+            token = ""
+        if not token:
+            raise GraphError(SIGN_IN_AGAIN, 401)
+        return token
 
     @staticmethod
     def _json(raw: bytes) -> dict:

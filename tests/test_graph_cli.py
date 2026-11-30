@@ -300,6 +300,18 @@ class GraphCliTest(unittest.TestCase):
             cache.close()
         self.assertEqual(senders, {"news@beta.example"})
 
+    def test_token_expiring_mid_scan_is_refreshed(self):
+        self.seed()
+        self.fake.expire_token("t", after=1)  # /me works, then the token expires
+        with patch("oauth_ms.access_token", side_effect=["t", "t2"]) as access:
+            code, out, err = self.cli("scan")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(access.call_count, 2)
+        for call in access.call_args_list:
+            self.assertEqual(call.kwargs["transport"], "graph")
+            self.assertEqual(call.kwargs["email"], "tester@outlook.com")
+        self.assertNotIn("connect outlook", out + err)
+
     def test_undo_ignores_conflicting_id_map(self):
         news, _plan, code, out, err = self.moved_round()
         self.assertEqual(code, 0, err)

@@ -47,6 +47,7 @@ class FakeGraphState:
         # Answer every top-level request with this status (e.g. 403 to simulate blocked consent).
         self.deny_all_status: int | None = None
         self._throttle = [0, 429, 0, False]
+        self._token_uses: dict[str, int] = {}  # token -> requests left before it expires
         self._counter = 0
         for well_known, name in DEFAULT_FOLDERS:
             self.folders[f"folder-{well_known}"] = {
@@ -66,6 +67,20 @@ class FakeGraphState:
         """
         with self.lock:
             self._throttle = [n, status, retry_after, envelope]
+
+    def expire_token(self, token: str, after: int) -> None:
+        """Accept `token` for `after` more top-level requests, then answer 401."""
+        with self.lock:
+            self._token_uses[token] = after
+
+    def token_expired(self, token: str) -> bool:
+        with self.lock:
+            if token not in self._token_uses:
+                return False
+            if self._token_uses[token] <= 0:
+                return True
+            self._token_uses[token] -= 1
+            return False
 
     def _next_id(self, prefix: str) -> str:
         self._counter += 1
@@ -416,6 +431,9 @@ class _Handler(BaseHTTPRequestHandler):
             if not auth.startswith("Bearer ") or not auth[7:].strip():
                 state.record(self.command, self.path)
                 reply = _error(401, "Access token is empty.")
+            elif state.token_expired(auth[7:].strip()):
+                state.record(self.command, self.path)
+                reply = _error(401, "Lifetime validation failed, the token is expired.")
             elif state.deny_all_status:
                 state.record(self.command, self.path)
                 reply = _error(state.deny_all_status)
