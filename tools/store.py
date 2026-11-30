@@ -308,9 +308,11 @@ class Store:
             (to_iso(utcnow()), run, domain, sender, target, mode, status, code, note))
         self.connection.commit()
 
-    def unsubs(self, limit: int = 100) -> list[dict]:
+    def unsubs(self, limit: int = 100, declined: bool = False) -> list[dict]:
+        """Newest first. Declines (`unsubscribe --skip`) only with `declined`."""
+        where = "" if declined else "WHERE status != 'declined' "
         rows = self.connection.execute(
-            "SELECT * FROM unsubs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+            f"SELECT * FROM unsubs {where}ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         return [dict(row) for row in rows]
 
     def last_unsub_for(self, domain: str, target: str) -> dict | None:

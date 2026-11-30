@@ -48,8 +48,8 @@ inbox, and a safety audit of the whole pipeline. The release date is set when th
   `unknown`) so the guide can explain each in plain words. Exit codes: 0 ok, 1 failure, 2 config or
   usage error, 3 confirmation needed.
 - `unsubscribe --skip` declines the unsubscribe step for a plan and sends nothing; the guide offers
-  unsubscribe once per batch. Declined senders are recorded (`unsubs` shows them as `declined`) and
-  `plan` does not offer them again for 30 days.
+  unsubscribe once per batch. Declined senders are recorded (`unsubs --all` shows them as `declined`),
+  and `plan` does not offer a target that was sent, declined, refused or failed in the last 30 days.
 - `apply --dry-run` and `plan` show one row per sender for moves, with how many messages stay and
   why (their JSON gains `rows`).
 - `report` and `plan` flag a subject that looks written to an AI; that sender gets no unsubscribe

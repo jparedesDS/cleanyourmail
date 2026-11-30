@@ -1123,14 +1123,15 @@ def cmd_plan(args) -> int:
             raise ConfigError("The cache is empty. Run `python tools/mail.py scan` first.")
         if unknown:
             raise ConfigError(f"Unknown category: {', '.join(sorted(unknown))}")
-        # The send would skip a target requested in the last 30 days, and the person said no
-        # to a declined one: do not offer either again.
+        # A target with a recent outcome is not offered again for 30 days: sent (the send
+        # would skip it), declined (the person said no), skipped (the send refused it) or
+        # failed. Otherwise a plan that sends nothing could be offered again and again.
         plan = build_plan(messages, config, mode=args.mode,
                           only_categories=categories or None, senders=args.senders,
                           gmail=gmail,
-                          already_requested=lambda domain, target: bool(
-                              _recently_requested(store, domain, target)
-                              or _recently_requested(store, domain, target, "declined")))
+                          already_requested=lambda domain, target: any(
+                              _recently_requested(store, domain, target, outcome)
+                              for outcome in PLAN_SETTLED_UNSUBS))
     finally:
         store.close()
     path = _plan_path(config, args.save)
@@ -1235,6 +1236,11 @@ def _unsub_sources(store: Store) -> dict[str, set[str]]:
             if value:
                 sources.setdefault(value, set()).add(from_addr.strip().lower())
     return sources
+
+
+# Unsubscribe history outcomes that keep `plan` from offering a target again for 30 days.
+# The send-time "already requested" check looks at "sent" only.
+PLAN_SETTLED_UNSUBS = ("sent", "declined", "skipped", "failed")
 
 
 def _recently_requested(store: Store, domain: str, target: str,
@@ -1877,7 +1883,7 @@ def cmd_unsubs(args) -> int:
     config = load_config(args.config)
     store = open_store(config)
     try:
-        attempts = store.unsubs(limit=args.limit)
+        attempts = store.unsubs(limit=args.limit, declined=args.all)
         info = store.mailbox_info()
         checked = []
         for attempt in attempts:
@@ -2483,6 +2489,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--check", action="store_true")
     p.add_argument("--limit", type=int, default=50)
     p.add_argument("--domain", default=None)
+    p.add_argument("--all", action="store_true",
+                   help="Also list declined senders (unsubscribe --skip)")
     p.add_argument("--redact", action="store_true", help="Mask addresses and targets")
     p.set_defaults(func=cmd_unsubs)
 

@@ -191,9 +191,8 @@ class StatusImapTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertEqual(self.status()["next_step"], "close_out")
 
-    def test_declined_unsubscribe_is_not_offered_again(self):
-        # Controller ruling on the I1 loop: a declined sender's unsubscribe is not re-offered,
-        # so the next batch moves on instead of repeating the same unsubscribe-only plan.
+    def _daily_sender_first(self):
+        """An unsubscribe-only sender (5 recent mails) that outranks the movable one."""
         recent = NOW - dt.timedelta(days=1)
         for index in range(5):
             self.state.add_message("INBOX", raw_message(
@@ -203,11 +202,50 @@ class StatusImapTest(unittest.TestCase):
                 }, message_id=f"daily-{index}"), imap_date(recent))
         self.assertEqual(self.cli("scan")[0], 0)
 
-        def plan() -> dict:
-            code, out, err = self.cli("plan", "--senders", "1", "--json")
-            self.assertEqual(code, 0, err)
-            return json.loads(out)["plan"]
+    def _plan_one(self) -> dict:
+        code, out, err = self.cli("plan", "--senders", "1", "--json")
+        self.assertEqual(code, 0, err)
+        return json.loads(out)["plan"]
 
+    def test_unsent_unsubscribe_is_not_offered_again(self):
+        # Re-review ruling: a target the send refused (skipped) or that failed is not
+        # re-offered either, so `unsubscribe --yes` that sends nothing cannot loop.
+        from store import Store
+        from unsub import UnsubResult
+
+        for outcome in ("refused", "failed"):
+            with self.subTest(outcome=outcome):
+                self.tearDown()
+                self.setUp()
+                self._daily_sender_first()
+                first = self._plan_one()
+                self.assertEqual([(a["type"], a["domain"]) for a in first["actions"]],
+                                 [("unsubscribe", "daily.example")])
+                failed = UnsubResult("failed", "one-click", "https://daily.example/u", code=500)
+                if outcome == "refused":
+                    cache = Store(Path(__import__("config").load_config(str(self.config))
+                                       .state_path()) / "cache.sqlite3")
+                    try:  # a scan once saw this exact sender's header in spam
+                        cache.remember_unsubscribe_source(
+                            "daily@daily.example", "<https://daily.example/u>", "spam", False)
+                        cache.connection.commit()
+                    finally:
+                        cache.close()
+                with patch("mail.perform", return_value=failed) as perform:
+                    code, out, err = self.cli("unsubscribe", "--yes")
+                self.assertEqual(code == 0, outcome == "refused", err + out)
+                self.assertEqual(perform.called, outcome == "failed")
+                self.assertEqual(self.status()["next_step"], "next_batch")
+                second = self._plan_one()
+                self.assertNotIn("daily.example", [a.get("domain") for a in second["actions"]])
+                self.assertTrue(any(a["type"] == "move" for a in second["actions"]))
+                self.assertEqual(self.status()["next_step"], "review_plan")
+
+    def test_declined_unsubscribe_is_not_offered_again(self):
+        # Controller ruling on the I1 loop: a declined sender's unsubscribe is not re-offered,
+        # so the next batch moves on instead of repeating the same unsubscribe-only plan.
+        self._daily_sender_first()
+        plan = self._plan_one
         first = plan()
         self.assertEqual([(a["type"], a["domain"]) for a in first["actions"]],
                          [("unsubscribe", "daily.example")])
@@ -220,6 +258,9 @@ class StatusImapTest(unittest.TestCase):
         self.assertTrue(any(a["type"] == "move" for a in second["actions"]))
         self.assertEqual(self.status()["next_step"], "review_plan")
         code, out, err = self.cli("unsubs", "--json", "--check")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["attempts"], [])  # declines do not crowd out requests
+        code, out, err = self.cli("unsubs", "--json", "--check", "--all")
         self.assertEqual(code, 0, err)
         rows = json.loads(out)["attempts"]
         self.assertEqual([(r["domain"], r["status"]) for r in rows],
