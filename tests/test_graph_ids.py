@@ -67,6 +67,50 @@ class IdMapTest(unittest.TestCase):
         self.assertEqual(again.uidvalidity("folder-inbox"), 42 * 1000 + 1)
         again.close()
 
+    def _interleave(self, first, second, marker):
+        """Run `second`'s call right after `first` first reads the table named by `marker`."""
+        real = first.connection
+
+        class Proxy:
+            fired = False
+
+            def execute(self, sql, *args):
+                result = real.execute(sql, *args)
+                if not Proxy.fired and sql.lstrip().upper().startswith("SELECT") and marker in sql:
+                    Proxy.fired = True
+                    second()
+                return result
+
+            def commit(self):
+                return real.commit()
+
+            def close(self):
+                return real.close()
+
+        first.connection = Proxy()
+
+    def test_uid_survives_a_second_map_inserting_in_between(self):
+        first = IdMap(self.path)
+        second = IdMap(self.path)
+        self._interleave(first, lambda: second.uid("AAA="), "FROM ids")
+        try:
+            uid = first.uid("AAA=")
+            self.assertEqual(uid, second.uid("AAA="))
+        finally:
+            first.close()
+            second.close()
+
+    def test_uidvalidity_survives_a_second_map_inserting_in_between(self):
+        first = IdMap(self.path)
+        second = IdMap(self.path)
+        self._interleave(first, lambda: second.uidvalidity("folder-inbox"), "FROM folders")
+        try:
+            value = first.uidvalidity("folder-inbox")
+            self.assertEqual(value, second.uidvalidity("folder-inbox"))
+        finally:
+            first.close()
+            second.close()
+
     def test_adopt_conflict_raises(self):
         ids = IdMap(self.path)
         ids.adopt(5, "AAA=")

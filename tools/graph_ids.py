@@ -51,14 +51,16 @@ class IdMap:
         ensure_private_file(self.path)
 
     def uid(self, immutable_id: str) -> int:
-        row = self.connection.execute(
-            "SELECT uid FROM ids WHERE immutable_id = ?", (immutable_id,)).fetchone()
+        query = "SELECT uid FROM ids WHERE immutable_id = ?"
+        row = self.connection.execute(query, (immutable_id,)).fetchone()
         if row:
             return int(row[0])
-        cursor = self.connection.execute(
-            "INSERT INTO ids (immutable_id) VALUES (?)", (immutable_id,))
+        # Another process may map the same id between the read and the insert: ignore that
+        # collision and read the winner's row. (Reading first keeps AUTOINCREMENT gap-free.)
+        self.connection.execute(
+            "INSERT OR IGNORE INTO ids (immutable_id) VALUES (?)", (immutable_id,))
         self.connection.commit()
-        return int(cursor.lastrowid)
+        return int(self.connection.execute(query, (immutable_id,)).fetchone()[0])
 
     def immutable_id(self, uid: int) -> str | None:
         row = self.connection.execute(
@@ -82,15 +84,14 @@ class IdMap:
 
     def uidvalidity(self, folder_id: str) -> int:
         """This file's epoch folded with the folder's number (see the module docstring)."""
-        row = self.connection.execute(
-            "SELECT uidvalidity FROM folders WHERE folder_id = ?", (folder_id,)).fetchone()
-        if row:
-            number = int(row[0])
-        else:
-            cursor = self.connection.execute(
-                "INSERT INTO folders (folder_id) VALUES (?)", (folder_id,))
+        query = "SELECT uidvalidity FROM folders WHERE folder_id = ?"
+        row = self.connection.execute(query, (folder_id,)).fetchone()
+        if not row:
+            self.connection.execute(
+                "INSERT OR IGNORE INTO folders (folder_id) VALUES (?)", (folder_id,))
             self.connection.commit()
-            number = int(cursor.lastrowid)
+            row = self.connection.execute(query, (folder_id,)).fetchone()
+        number = int(row[0])
         # A folder number above 999 runs into the next epoch's range; it only collides when
         # a recreated map also drew that neighbouring epoch.
         return self.epoch * FOLDERS_PER_EPOCH + number
