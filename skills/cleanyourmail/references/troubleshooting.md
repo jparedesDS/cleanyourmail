@@ -84,7 +84,8 @@ The maintainer-level detail behind each message is in
   Todos> que pueda usar con seguridad, así que me he parado."
 - Next action: stop. The tool never guesses a folder. Run `python <mail.py> doctor` to see which
   folders exist. If it is Archive, plan with folders instead (`plan --mode folders`). If it is Junk,
-  leave spam out (`plan --category newsletter --category promotion`). Otherwise offer the manual
+  leave spam out (`plan --category newsletter --category promotion --category social
+  --category notification --category cold`). Otherwise offer the manual
   guide.
 
 ## `uidvalidity_changed`
@@ -120,8 +121,9 @@ The maintainer-level detail behind each message is in
 - What to tell the person (EN / ES): "I didn't contact this unsubscribe address because it isn't
   safe. You can use the sender's own settings page instead." / "No contacté esta dirección para
   darte de baja porque no es segura. Puedes usar la página de ajustes del remitente."
-- Next action: leave it. Never fetch it yourself or work around the check. The folder keeps catching
-  that sender's mail.
+- Next action: leave it. Never fetch it yourself or work around the check. Tell the person that new
+  mail from that sender still arrives in the inbox: the rules for new mail (step 7) can file it, or
+  it moves in a later batch.
 
 ## `unknown`
 

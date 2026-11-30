@@ -24,7 +24,8 @@ puede deshacer / this cannot be undone".
 2. List the senders in plain words, say it cannot be undone, and ask: all / some / none.
 3. All: `python <mail.py> unsubscribe --yes`.
    Some: `python <mail.py> unsubscribe --yes --group <group> --group <group>`, one `--group` per
-   chosen sender, in one command (group keys are in the dry-run output). The others are not sent.
+   chosen sender, in one command. Group keys are the `group` field of
+   `python <mail.py> unsubscribe --json`. The others are not sent.
    None: `python <mail.py> unsubscribe --skip` (sends nothing; `status` moves on).
 4. Report each result in plain words (below). Then run `status` again.
 
@@ -37,7 +38,7 @@ puede deshacer / this cannot be undone".
 | `sent` (one-click) | A standard web request asked the sender to stop. | "Request sent. Some senders take a few days." |
 | `sent` (mailto) | A short automatic email asked the sender to stop. | "Request sent by email from your account." |
 | `manual` | The tool will not open this link itself (redirect, no one-click, unknown address). | "Open this link yourself, check it is the sender's site, and confirm there." |
-| `failed` | The request was not accepted (gone, rate limited, network). | "That sender's link did not work. Use their preferences page, or let the folder catch their mail." |
+| `failed` | The request was not accepted (gone, rate limited, network). | "That sender's link did not work. Use their preferences page. Their new mail still arrives in the inbox; rules for new mail can file it." |
 | `skipped` | The target was unsafe (private address, wrong scheme) or already requested in the last 30 days. | "I did not contact that address because it is not safe / already done." |
 
 Manual links: show them to the person; never open, fetch or paste them into a command yourself. They
@@ -62,4 +63,5 @@ python <mail.py> unsubs --check
 ```
 
 Run this after about 7 days (`unsubscribe.verify_days`). "No new mail since the request" is evidence,
-not proof. If mail continues, the folder or a rule keeps catching it; do not send repeated requests.
+not proof. If mail continues, it arrives in the inbox: the rules for new mail (step 7) can file it,
+or it moves in a later batch. Do not send repeated requests.

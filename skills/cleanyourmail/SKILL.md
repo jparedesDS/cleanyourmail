@@ -23,7 +23,7 @@ If the CLI and this file disagree, stop and ask. Never improvise a destructive s
    person wants a message checked, they open it in their own mail app.
 2. **Never permanently delete.** The only changes are moves: into a `CleanYourMail/...` folder, into
    Junk, or out of the inbox (archive). CleanYourMail never uses the Trash. Never empty Trash or
-   Junk. If the server cannot move safely (no UIDPLUS or MOVE), the tool refuses; so do you.
+   Junk. If the server cannot move safely (neither UIDPLUS nor MOVE), the tool refuses; so do you.
 3. **Plan before change.** `plan` changes nothing. `apply`, `unsubscribe` and `undo` need `--yes`.
    Show the person what will happen before you add `--yes`.
 4. **Protected mail stays put.** Banks, payments, invoices, orders, security codes, password resets,
@@ -35,7 +35,8 @@ If the CLI and this file disagree, stop and ask. Never improvise a destructive s
 6. **Unsubscribe only through the message headers,** never through links in the text. Links the tool
    cannot use safely are shown for the person to open; never fetch them yourself.
 7. **Never ask for a password, app password, token or code in the chat.** The tool saves secrets
-   itself. If the person pastes one, tell them to revoke it and make a new one.
+   itself, never in the config or on a command line. If the person pastes one, tell them to revoke
+   it and make a new one.
 8. **One account, one plan.** A plan is tied to its account and to the mailbox numbering
    (UIDVALIDITY). If the tool refuses a plan, scan and plan again. Never edit a plan by hand.
 9. **Small batches.** Move, let the person check, then unsubscribe. Stop at the first unexpected
@@ -64,7 +65,8 @@ If you have no shell, or the shell is a cloud sandbox (the home folder is not th
 that this is not supported there and point them to Claude Code on their computer, or offer the
 manual guide (`references/manual/<provider>.md`).
 
-**Python check.** Run `python --version` (on Windows also try `py -3 --version`). If Python is
+**Python check.** Run `python --version`. On Windows, if only `py -3 --version` works, use `py -3`
+wherever this file says `python`. If Python is
 missing or older than 3.11, explain that the tool needs it and ask permission to install it:
 `winget install Python.Python.3.12` on Windows, `brew install python@3.12` on macOS, the system
 package manager on Linux (for example `sudo apt install python3`). Open a new terminal afterwards.
@@ -154,14 +156,18 @@ Every kept message has a reason; say it.
 ```bash
 python <mail.py> plan --senders 5
 python <mail.py> apply --dry-run
-python <mail.py> apply --yes --action move --limit 50
+python <mail.py> apply --yes --action move
 ```
 
-1. `plan --senders 5` plans only the five biggest senders. Show it as a table: sender, what it is,
-   messages, destination folder, messages kept and why. Add `--category newsletter`,
+1. `plan --senders 5` plans only the five biggest senders. Add `--category newsletter`,
    `--category promotion` or `--category spam` to match their answer in step 3 ("All of it": none).
-   Batches stop between senders, never inside one.
-2. Ask "Shall I move these?" Only on yes, run `apply --yes --action move --limit 50`.
+   Show it as a table with the exact counts from the plan: sender, what it is, messages to move,
+   destination folder, messages kept and why. If the plan moves more than about 200 messages, plan
+   again with fewer senders (`plan --senders 3`) so the first batch stays small.
+   Batches stop between senders, except that one very big sender moves its oldest messages first
+   and the rest waits for the next batch; say so when the plan shows it.
+2. Ask "Shall I move these?" Only on yes, run `apply --yes --action move`. It moves exactly the
+   plan you showed; no `--limit`, so the person gets what they approved.
 3. Say "Open the folder <name> and look." Names come from the glossary: `CleanYourMail/Newsletters`
    or `CleanYourMail/Boletines`, `CleanYourMail/Outreach` or `CleanYourMail/Comerciales`, and so on.
 4. Offer undo: "If anything is wrong I put it back with one command." Every move can be undone:
@@ -172,6 +178,7 @@ python <mail.py> apply --yes --action move --limit 50
 Run `status` and follow it, one batch at a time:
 
 - `verify_folder`: the person confirms the folder looks right, then `python <mail.py> scan`.
+  If it does not look right, offer `python <mail.py> undo --yes` before anything else.
 - `unsubscribe`: only after the moves are confirmed. Run `python <mail.py> unsubscribe` (shows the
   requests, sends nothing), list the senders, and say: "esto no se puede deshacer / this cannot be
   undone". On yes, `python <mail.py> unsubscribe --yes`.
@@ -186,18 +193,22 @@ Repeat until `status` says `rules`, `close_out` or `done`. Say how many senders 
 1. Show a table with three columns: **What I did** (moves per folder, unsubscribes sent),
    **What you might lose** (a wanted newsletter now in a folder; unsubscribed senders; spam in Junk
    that the provider will empty), **How to undo** (the command, or "cannot be undone").
-2. Give the undo command with the run ID from `python <mail.py> journal`:
-   `python <mail.py> undo --run <run> --yes`.
-3. Offer rules for new mail. Gmail: `python <mail.py> rules --format gmail --out .`, then the person
-   imports the file in Gmail settings (Filters). Fastmail and other Sieve servers:
-   `python <mail.py> rules --format sieve --out .`.
+2. Each batch is one run, and one undo restores one run. List every run of this session from
+   `python <mail.py> journal`, newest first, with one line each:
+   `python <mail.py> undo --run <run> --yes`. `undo --yes` alone restores only the last run.
+3. Ask the person to check that important mail is still in the inbox: a password reset, a bank
+   alert, a work email, a booking. If something is missing, undo that run first.
+4. Offer rules for new mail; without them, new mail keeps arriving in the inbox. The rules cover
+   every sender moved in this session and not undone:
+   Gmail: `python <mail.py> rules --from-journal --format gmail --out gmail-filters.xml`, then the
+   person imports the file in Gmail settings (Filters). Fastmail and other Sieve servers:
+   `python <mail.py> rules --from-journal --format sieve --out cleanyourmail.sieve`. Say where.
    On Outlook (Graph) `rules --format sieve` is refused: use `references/manual/outlook.md`.
    Yahoo, iCloud and others: the rules part of `references/manual/<provider>.md`.
-4. Close-out, before saying "done": remove the app password at the provider (Gmail: App passwords,
+5. Close-out, before saying "done": remove the app password at the provider (Gmail: App passwords,
    remove "CleanYourMail") and delete `~/.secrets/cleanyourmail.txt`; or, for Microsoft, remove
    CleanYourMail under Privacy, Apps and services, and delete `~/.secrets/cleanyourmail-oauth.json`.
-   Say that a later undo will need a new app password or sign-in. Keep the journal: it is the undo
-   record.
+   A later undo needs a new app password or sign-in. Keep the journal: it is the undo record.
 
 ## Stop conditions
 
@@ -233,5 +244,4 @@ Never empty the Trash or Junk.
 - Send, reply to or forward normal mail; change passwords or two-step verification.
 - Upload filters to the server: it exports them and the person imports them.
 - Bypass an organization's policy, or promise that unsubscribing stops all mail.
-- Send anything anywhere except the mail provider, Microsoft sign-in and header unsubscribe
-  requests. No telemetry.
+- Contact anything but the mail provider, Microsoft sign-in and header unsubscribe targets.

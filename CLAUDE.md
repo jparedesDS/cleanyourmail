@@ -5,7 +5,8 @@ It is not a hosted service: there is no server, database service, telemetry or t
 separate opt-in feedback helper posts only when run with `--yes`.
 
 This file is the short context for Claude Code. [`AGENTS.md`](AGENTS.md) is the full maintainer
-guide; [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md) is the procedure the cleaning agent follows.
+guide; [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md) is the procedure the
+cleaning agent follows.
 
 ## What the project does
 
@@ -116,7 +117,8 @@ The suite must pass on Windows, macOS and Linux without a real mailbox or networ
 ## Read next
 
 - [`AGENTS.md`](AGENTS.md) — full maintainer guide and repository map.
-- [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md) — the procedure the cleaning agent follows.
+- [`skills/cleanyourmail/SKILL.md`](skills/cleanyourmail/SKILL.md) — the procedure the cleaning
+  agent follows.
 - [`docs/SAFETY.md`](docs/SAFETY.md) — safety model and invariants.
 - [`docs/PROVIDERS.md`](docs/PROVIDERS.md) — provider hosts, authentication and quirks.
 - [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) — common failures.

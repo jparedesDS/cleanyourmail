@@ -1,19 +1,19 @@
 # AGENTS.md
 
 Instructions for coding agents working **on this repository**. If you are here to clean a mailbox,
-stop: read [SKILL.md](skills/cleanyourmail/SKILL.md) or [PROMPT.md](PROMPT.md) and follow those instead. This file is for
-changing the repo.
+stop: read [SKILL.md](skills/cleanyourmail/SKILL.md) or [PROMPT.md](PROMPT.md) and follow those
+instead. This file is for changing the repo.
 
 ## What this project is
 
-CleanYourMail is a **skill**, not a hosted service. People give `skills/cleanyourmail/SKILL.md` to their coding agent; the
-agent uses `tools/mail.py` over IMAP/SMTP to scan headers, classify mail, file it into folders or
+CleanYourMail is a **skill**, not a hosted service. People give `skills/cleanyourmail/SKILL.md` to
+their coding agent; the agent uses `tools/mail.py` over IMAP/SMTP to scan headers, classify mail, file it into folders or
 labels, archive it, and send unsubscribe requests. There is no server, no database service, no
 telemetry and no third-party API. The separate opt-in feedback helper is the only exception: it
 posts a reviewed payload to a Cloudflare Worker only when a person runs it with `--yes`.
 
-The product is the text in `skills/cleanyourmail/SKILL.md` plus the guardrails in `tools/`. A change that makes the skill
-longer without making it safer or clearer is probably a bad change.
+The product is the text in `skills/cleanyourmail/SKILL.md` plus the guardrails in `tools/`. A
+change that makes the skill longer without making it safer or clearer is probably a bad change.
 
 ## Repo map
 
@@ -165,6 +165,6 @@ message and exit code 2 when the config or connection is wrong.
 
 ## Where to ask
 
-Open a GitHub Discussion for questions. Open an issue before changing `skills/cleanyourmail/SKILL.md` safety rules, the
-protected-mail policy, the deletion policy or the unsubscribe guard. Security problems go privately,
+Open a GitHub Discussion for questions. Open an issue before changing
+`skills/cleanyourmail/SKILL.md` safety rules, the protected-mail policy, the deletion policy or the unsubscribe guard. Security problems go privately,
 per [SECURITY.md](SECURITY.md).

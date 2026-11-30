@@ -54,7 +54,7 @@ line and keep the glossary's one name per thing ([glossary.md](glossary.md)).
 ## 3. Two questions
 
 - EN: What bothers you most? Newsletters / Promotions / Spam / All of it.
-- ES: ¿Qué te molesta más? Boletines / Promociones / Spam / Todo.
+- ES: ¿Qué te molesta más? Boletines / Promociones / Correo no deseado (Spam) / Todo.
 - EN: Which senders must I never touch? For example your bank, family, work or doctor.
 - ES: ¿Qué remitentes no debo tocar nunca? Por ejemplo tu banco, tu familia, el trabajo o el médico.
 - EN (defaults): I'll file mail into folders under CleanYourMail. I won't move anything newer than 30
@@ -75,8 +75,13 @@ line and keep the glossary's one name per thing ([glossary.md](glossary.md)).
 
 ## 5. First small cleanup
 
-- EN: Here's a small first batch: 5 senders, <n> messages. Shall I move them?
-- ES: Esta es una primera tanda pequeña: 5 remitentes, <n> mensajes. ¿Los muevo?
+- EN: Here's a small first batch: <s> senders, <n> messages, exactly as in this table. Shall I move
+  them?
+- ES: Esta es una primera tanda pequeña: <s> remitentes, <n> mensajes, tal como en esta tabla. ¿Los
+  muevo?
+- EN (big sender): <sender> has many messages; I'll move the oldest <n> now and the rest next time.
+- ES (remitente grande): <remitente> tiene muchos mensajes; muevo ahora los <n> más antiguos y el
+  resto la próxima vez.
 - EN: Done. Open the folder <folder> and look. Is everything right?
 - ES: Hecho. Abre la carpeta <carpeta> y mira. ¿Está todo bien?
 - EN: If anything is wrong, I put it back with one command. Every move can be undone.
@@ -97,10 +102,16 @@ line and keep the glossary's one name per thing ([glossary.md](glossary.md)).
 
 ## 7. Close
 
-- EN: Here's what I did, what you might miss, and how to undo it.
-- ES: Esto es lo que hice, lo que podrías echar de menos y cómo deshacerlo.
-- EN: Do you want rules so new mail is sorted automatically?
-- ES: ¿Quieres reglas para que el correo nuevo se ordene solo?
+- EN: Here's what I did, what you might miss, and how to undo it. Each batch has its own undo line.
+- ES: Esto es lo que hice, lo que podrías echar de menos y cómo deshacerlo. Cada tanda tiene su
+  propia línea para deshacer.
+- EN: Please check that a password reset, a bank alert and a work email are still in your inbox.
+- ES: Comprueba que un correo de cambio de contraseña, un aviso del banco y uno del trabajo siguen
+  en tu bandeja de entrada.
+- EN: Without rules, new mail from these senders still lands in your inbox. Do you want rules so it
+  is sorted automatically?
+- ES: Sin reglas, el correo nuevo de estos remitentes sigue llegando a tu bandeja. ¿Quieres reglas
+  para que se ordene solo?
 - EN: Last step: remove the app password "CleanYourMail" at <provider>. If you ever want to undo
   later, we'll make a new one.
 - ES: Último paso: quita la contraseña de aplicación "CleanYourMail" en <proveedor>. Si algún día
@@ -109,8 +120,10 @@ line and keep the glossary's one name per thing ([glossary.md](glossary.md)).
   and services).
 - ES (Microsoft): Último paso: quita el acceso de CleanYourMail en tu cuenta Microsoft (Privacidad,
   Aplicaciones y servicios).
-- EN: Done. Your mail is in the CleanYourMail folders. Nothing was deleted.
-- ES: Listo. Tu correo está en las carpetas de CleanYourMail. No se borró nada.
+- EN: Done. Your mail is in the CleanYourMail folders. Nothing was deleted (spam stays in Junk until
+  your provider empties it).
+- ES: Listo. Tu correo está en las carpetas de CleanYourMail. No se borró nada (el spam se queda en
+  Correo no deseado hasta que tu proveedor lo vacíe).
 
 ## Refusals
 
