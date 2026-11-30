@@ -18,6 +18,7 @@ _TEXT = {
     "policy": "kept because your settings say so",
     "group_limit": "kept because of the per-sender limit for one run",
     "run_limit": "kept for a later run because of the per-run limit",
+    "deferred": "kept for a later batch: only the largest senders were chosen this time",
 }
 
 KEPT_CODES: tuple[str, ...] = tuple(_TEXT)

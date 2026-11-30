@@ -170,9 +170,10 @@ def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
     }
     chosen: set[str] | None = None
     if senders is not None:
-        candidates = [g for g in groups if g.actionable and not g.protected
-                      and g.uids and g.folder]
-        candidates.sort(key=lambda g: (-g.actionable, -g.count, g.category, g.domain))
+        # Groups with moves rank by what they move; unsubscribe-only groups by their size.
+        candidates = [g for g in groups if _movable(g) or _unsubscribable(g, config)]
+        candidates.sort(key=lambda g: (-(g.actionable if _movable(g) else g.count), -g.count,
+                                       g.category, g.domain))
         chosen = {g.key for g in candidates[:max(0, senders)]}
         for group in candidates:
             if group.key not in chosen:
@@ -183,13 +184,25 @@ def build_plan(messages: list[StoredMessage], config, mode: str = "folders",
         if action["type"] == "move":
             moved[action["group"]] += len(action["uids"])
     for group in plan.groups:
-        if group.uids and group.folder and not group.protected:
+        if _movable(group):
             left = group.actionable - moved[group.key]
             if left > 0:
-                group.skipped["run_limit"] = left
+                group.skipped["deferred" if group.deferred else "run_limit"] = left
     plan.stats["stays"] = _stays(plan.groups)
     plan.stats["deferred_groups"] = sum(1 for g in plan.groups if g.deferred)
     return plan
+
+
+def _movable(group: Group) -> bool:
+    return bool(group.actionable and not group.protected and group.uids and group.folder)
+
+
+def _unsubscribable(group: Group, config) -> bool:
+    """Same conditions as the unsubscribe actions in _actions."""
+    unsub = group.unsub or {}
+    return bool(not group.protected and group.category not in KEEP_CATEGORIES
+                and group.category != "spam" and unsub.get("automatic")
+                and config.unsubscribe.enabled and (unsub.get("url") or unsub.get("address")))
 
 
 def select_within(actions: list[dict], limit: int) -> list[dict]:

@@ -13,6 +13,10 @@ class ReasonsTest(unittest.TestCase):
         self.assertEqual(explain("too_recent", 12),
                          "12 kept because they are newer than your minimum age")
 
+    def test_deferred_and_protected_sender_text(self):
+        self.assertEqual(explain("deferred", 3), "3 kept for a later batch: only the largest "
+                         "senders were chosen this time")
+
     def test_unknown_code_raises(self):
         with self.assertRaises(KeyError):
             explain("nope", 1)

@@ -499,8 +499,44 @@ class PlanningTest(unittest.TestCase):
         self.assertEqual({a["group"] for a in plan.actions}, {plan.groups[0].key})
         self.assertEqual(plan.stats["deferred_groups"], 1)
         self.assertTrue(plan.groups[1].deferred)
-        self.assertEqual(plan.groups[1].skipped["run_limit"], 2)
-        self.assertEqual(plan.stats["stays"]["run_limit"], 2)
+        self.assertEqual(plan.groups[1].skipped["deferred"], 2)
+        self.assertEqual(plan.stats["stays"]["deferred"], 2)
+        self.assertNotIn("run_limit", plan.stats["stays"])
+
+    def test_senders_counts_unsubscribe_only_groups(self):
+        recent = to_iso(utcnow() - dt.timedelta(days=1))
+        big = [message(i, from_addr="a@a.example", date=recent,
+                       list_unsub="<https://a.example/u>", list_unsub_post="List-Unsubscribe=One-Click")
+               for i in range(1, 6)]
+        small = [message(i, from_addr="b@b.example") for i in range(6, 8)]
+        for senders, chosen_domain, deferred_domain in ((1, "a.example", "b.example"),
+                                                        (2, None, None)):
+            with self.subTest(senders=senders):
+                plan = build_plan(big + small, config(), senders=senders)
+                by_domain = {g.domain: g for g in plan.groups}
+                self.assertEqual(by_domain["a.example"].actionable, 0)
+                kinds = {(a["type"], a["group"]) for a in plan.actions}
+                if chosen_domain:
+                    self.assertIn(("unsubscribe", by_domain[chosen_domain].key), kinds)
+                    self.assertTrue(by_domain[deferred_domain].deferred)
+                    self.assertEqual(by_domain[deferred_domain].skipped["deferred"], 2)
+                    self.assertEqual(plan.stats["deferred_groups"], 1)
+                else:
+                    self.assertIn(("unsubscribe", by_domain["a.example"].key), kinds)
+                    self.assertIn(("move", by_domain["b.example"].key), kinds)
+                    self.assertEqual(plan.stats["deferred_groups"], 0)
+
+    def test_senders_marks_a_skipped_unsubscribe_only_group_deferred(self):
+        recent = to_iso(utcnow() - dt.timedelta(days=1))
+        unsub_only = [message(i, from_addr="a@a.example", date=recent,
+                              list_unsub="<https://a.example/u>",
+                              list_unsub_post="List-Unsubscribe=One-Click") for i in range(1, 3)]
+        movers = [message(i, from_addr="b@b.example") for i in range(3, 8)]
+        plan = build_plan(unsub_only + movers, config(), senders=1)
+        by_domain = {g.domain: g for g in plan.groups}
+        self.assertTrue(by_domain["a.example"].deferred)
+        self.assertEqual({a["group"] for a in plan.actions}, {by_domain["b.example"].key})
+        self.assertEqual(plan.stats["deferred_groups"], 1)
 
     def test_select_within_passes_other_actions_and_honours_zero(self):
         # A4-12
